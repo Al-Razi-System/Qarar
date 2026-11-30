@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { BadgeCheck, Headphones, ShieldCheck } from "lucide-react";
 import { LoginForm } from "@/features/authentication/ui/login-form";
 import { FullLogo } from "@/shared/ui/logo";
-import { requireQararSession } from "@/shared/api/qarar-server";
+import { qararRpc, requireQararSession } from "@/shared/api/qarar-server";
 
 export const metadata: Metadata = { title: "تسجيل الدخول" };
 
@@ -12,7 +12,8 @@ export default async function LoginPage() {
   let destination: string | null = null;
   try {
     await requireQararSession();
-    destination = "/admin";
+    const accessContext = await qararRpc<Record<string, unknown> | null>("get_current_user_access_context", {});
+    if (accessContext) destination = "/admin";
   } catch (error) {
     if (error instanceof Error && error.message === "MFA_REQUIRED") destination = "/mfa";
   }
