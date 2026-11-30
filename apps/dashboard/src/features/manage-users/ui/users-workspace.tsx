@@ -17,12 +17,16 @@ export function UsersWorkspace({
   roles,
   units,
   canManageSubmissionScopes,
+  canSetTemporaryPassword = false,
+  currentUserId,
 }: {
   users: ManagedUser[];
   total: number;
   roles: RoleOption[];
   units: UnitOption[];
   canManageSubmissionScopes: boolean;
+  canSetTemporaryPassword?: boolean;
+  currentUserId?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const ready = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
@@ -39,7 +43,7 @@ export function UsersWorkspace({
     <>
       <PageHeader title="المستخدمون" description="إدارة الحسابات والعضويات وحالات الوصول ضمن نطاق المنظمة." meta="إدارة الهوية والوصول" actions={<Button disabled={!ready} title={!ready ? "جارٍ تجهيز إنشاء الحساب…" : undefined} onClick={() => setIsOpen(true)}><Plus size={17} /> إنشاء حساب جديد</Button>} />
 
-      <UsersTable users={users} total={total} canManageSubmissionScopes={canManageSubmissionScopes} />
+      <UsersTable users={users} total={total} canManageSubmissionScopes={canManageSubmissionScopes} canSetTemporaryPassword={canSetTemporaryPassword} currentUserId={currentUserId} />
 
       {isOpen && <Dialog title="إنشاء حساب جديد" description="إدارة الهوية والوصول" onClose={() => setIsOpen(false)} size="xl" scrollContent><CreateUserForm roles={roles} units={units} canManageSubmissionScopes={canManageSubmissionScopes} onComplete={() => setIsOpen(false)} /></Dialog>}
     </>

@@ -122,6 +122,10 @@ const json = (request: Request, dependencies: IamAdminDependencies, body: unknow
 })
 
 const api = (client: any) => typeof client.schema === "function" ? client.schema("api_v1") : client
+const apiV2 = (client: any) => typeof client.schema === "function" ? client.schema("api_v2") : client
+const isStrongTemporaryPassword = (password: unknown): password is string =>
+  typeof password === "string" && password.length >= 12 && password.length <= 128
+  && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password)
 
 const requirePermission = async (caller: any, code: string) => {
   const { data, error } = await api(caller).rpc("has_permission", { permission_code: code })
@@ -314,6 +318,36 @@ export const createIamAdminHandler = (dependencies: IamAdminDependencies) => asy
       })
       if (revokeError) throw new Error(revokeError.message)
       return json(request, dependencies, { revoked: true, session_id: payload.session_id, auth_sessions_revoked: revokedCount })
+    }
+
+    if (payload.action === "set_temporary_password") {
+      await requirePermission(caller, "iam.users.manage")
+      if (!payload.user_id) return json(request, dependencies, { error: "user_id_required" }, 400)
+      const { data: context, error: contextError } = await api(caller).rpc("get_current_user_access_context", {})
+      if (contextError || context?.is_system_admin !== true) {
+        return json(request, dependencies, { error: "temporary_reset_forbidden", code: "42501", message: "تعيين كلمة مرور مؤقتة متاح لمدير النظام فقط." }, 403)
+      }
+      if (!isStrongTemporaryPassword(payload.temporary_password)) {
+        return json(request, dependencies, { error: "temporary_password_invalid", code: "22023", message: "كلمة المرور المؤقتة يجب أن تكون 12 حرفًا على الأقل وتجمع حرفًا كبيرًا وصغيرًا ورقمًا ورمزًا." }, 400)
+      }
+      await requireRateLimit(admin, actorUserId, "iam.set_temporary_password", 5, 900)
+      // 1) Lock the account into the replacement path and revoke its sessions before the password changes.
+      const { error: beginError } = await apiV2(admin).rpc("service_begin_temporary_password_reset_v2", { p_actor_user_id: actorUserId, p_user_id: payload.user_id })
+      if (beginError) {
+        const code = typeof beginError.code === "string" ? beginError.code : undefined
+        const arabic = typeof beginError.message === "string" && /[\u0600-\u06ff]/.test(beginError.message) ? beginError.message : undefined
+        if (code && ["42501", "22023", "55000"].includes(code) && arabic) {
+          return json(request, dependencies, { error: "temporary_reset_rejected", code, message: arabic }, code === "42501" ? 403 : 409)
+        }
+        throw new Error(`temporary reset begin failed: ${beginError.message}`)
+      }
+      // 2) Change the Auth password. If this fails the account stays in the replacement path.
+      const { error: updateError } = await admin.auth.admin.updateUserById(payload.user_id, { password: payload.temporary_password, email_confirm: true })
+      if (updateError) throw Object.assign(new Error(`temporary password update failed: ${updateError.message}`), { status: 503 })
+      // 3) Record the new baseline and the audit event.
+      const { data: confirmed, error: confirmError } = await apiV2(admin).rpc("service_confirm_temporary_password_reset_v2", { p_actor_user_id: actorUserId, p_user_id: payload.user_id })
+      if (confirmError || confirmed?.must_change_password !== true) throw Object.assign(new Error(`temporary reset confirm failed: ${confirmError?.message ?? "missing receipt"}`), { status: 503 })
+      return json(request, dependencies, { user_id: payload.user_id, must_change_password: true, expires_at: confirmed.expires_at ?? null })
     }
 
     if (["resend_invitation", "send_password_reset"].includes(payload.action)) {

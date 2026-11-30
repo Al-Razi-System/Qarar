@@ -20,6 +20,7 @@ const build = (options: {
   originConfigurationValid?: boolean
   isProduction?: boolean
   systemAdmin?: boolean
+  updateError?: string
 } = {}) => {
   const calls: Array<{ name: string; args?: any }> = []
   const caller = {
@@ -43,7 +44,7 @@ const build = (options: {
       },
       deleteUser: async (id: string) => { calls.push({ name: "deleteUser", args: id }); return { error: null } },
       getUserById: async () => ({ data: { user: { id: "target-id", banned_until: null } }, error: null }),
-      updateUserById: async (id: string, args: any) => { calls.push({ name: "updateUserById", args: { id, ...args } }); return { error: null } },
+      updateUserById: async (id: string, args: any) => { calls.push({ name: "updateUserById", args: { id, ...args } }); return { error: options.updateError ? { message: options.updateError } : null } },
       generateLink: async (args: any) => { calls.push({ name: "generateLink", args }); return { data: { properties: { action_link: "https://safe.test/action" } }, error: null } },
     } },
     rpc: async (name: string, args: any) => {
@@ -59,6 +60,8 @@ const build = (options: {
       if (name === "service_apply_user_status") return { data: { user_id: args.p_user_id, status: args.p_status, auth_sessions_revoked: 2 }, error: null }
       if (name === "service_revoke_auth_sessions") return { data: 1, error: null }
       if (name === "service_record_iam_event") return { data: "audit-id", error: null }
+      if (name === "service_begin_temporary_password_reset_v2") return { data: { user_id: args.p_user_id, must_change_password: true }, error: null }
+      if (name === "service_confirm_temporary_password_reset_v2") return { data: { user_id: args.p_user_id, must_change_password: true, expires_at: "2026-12-07T00:00:00Z" }, error: null }
       return { data: null, error: null }
     },
   }
@@ -99,6 +102,43 @@ test("temporary creation validates password before creating Auth", async () => {
   const { handler, calls } = build()
   assert.equal((await handler(request({ action: "create_user", creation_mode: "temporary_password", temporary_password: "weak", email: "new@example.test", full_name_ar: "مستخدم جديد" }))).status, 400)
   assert.ok(!calls.some(c => c.name === "createUser"))
+})
+
+test("system admin sets a temporary password: lock first, then change, then confirm", async () => {
+  const { handler, calls } = build()
+  const response = await handler(request({ action: "set_temporary_password", user_id: "target-id", temporary_password: "TemporaryPassword42!" }))
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.equal(result.must_change_password, true)
+  assert.ok(!JSON.stringify(result).includes("TemporaryPassword42!"))
+  const order = calls.map(c => c.name).filter(name => ["service_begin_temporary_password_reset_v2", "updateUserById", "service_confirm_temporary_password_reset_v2"].includes(name))
+  assert.deepEqual(order, ["service_begin_temporary_password_reset_v2", "updateUserById", "service_confirm_temporary_password_reset_v2"])
+  const update = calls.find(c => c.name === "updateUserById")!.args
+  assert.equal(update.id, "target-id")
+  assert.equal(update.password, "TemporaryPassword42!")
+  assert.equal(update.email_confirm, true)
+  assert.deepEqual(calls.find(c => c.name === "service_begin_temporary_password_reset_v2")!.args, { p_actor_user_id: "actor-id", p_user_id: "target-id" })
+})
+test("temporary password reset rejects delegated managers before touching the account", async () => {
+  const { handler, calls } = build({ systemAdmin: false })
+  const response = await handler(request({ action: "set_temporary_password", user_id: "target-id", temporary_password: "TemporaryPassword42!" }))
+  assert.equal(response.status, 403)
+  assert.equal((await response.json()).code, "42501")
+  assert.ok(!calls.some(c => c.name === "service_begin_temporary_password_reset_v2" || c.name === "updateUserById"))
+})
+test("temporary password reset validates the password before touching the account", async () => {
+  const { handler, calls } = build()
+  const response = await handler(request({ action: "set_temporary_password", user_id: "target-id", temporary_password: "weak" }))
+  assert.equal(response.status, 400)
+  assert.equal((await response.json()).code, "22023")
+  assert.ok(!calls.some(c => c.name === "service_begin_temporary_password_reset_v2" || c.name === "updateUserById"))
+})
+test("a failed Auth change does not confirm the temporary password", async () => {
+  const { handler, calls } = build({ updateError: "auth unavailable" })
+  const response = await handler(request({ action: "set_temporary_password", user_id: "target-id", temporary_password: "TemporaryPassword42!" }))
+  assert.equal(response.status, 503)
+  assert.ok(calls.some(c => c.name === "service_begin_temporary_password_reset_v2"))
+  assert.ok(!calls.some(c => c.name === "service_confirm_temporary_password_reset_v2"))
 })
 
 test("parses only canonical exact origins from ALLOWED_ORIGINS", () => {

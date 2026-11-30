@@ -10,6 +10,7 @@ const allowedActions = new Set([
   "update_user_status",
   "resend_invitation",
   "send_password_reset",
+  "set_temporary_password",
 ]);
 
 export async function POST(

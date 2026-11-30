@@ -63,4 +63,25 @@ describe("UsersTable", () => {
     expect(await screen.findByText("تعذر تحميل المستخدمين حالياً.")).toBeVisible();
     vi.useRealTimers();
   });
+  it("يعرض تعيين كلمة مرور مؤقتة لمدير النظام فقط ولا يعرضه على حسابه", async () => {
+    const actor = userEvent.setup();
+    const { rerender } = render(<UsersTable users={firstPage.slice(0, 2)} total={2} />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    expect(screen.queryByRole("button", { name: "تعيين كلمة مرور مؤقتة" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "إغلاق قائمة العمليات" }));
+    rerender(<UsersTable users={firstPage.slice(0, 2)} total={2} canSetTemporaryPassword currentUserId={firstPage[1].id} />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 2" }));
+    expect(screen.queryByRole("button", { name: "تعيين كلمة مرور مؤقتة" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "إغلاق قائمة العمليات" }));
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    await actor.click(screen.getByRole("button", { name: "تعيين كلمة مرور مؤقتة" }));
+    expect(screen.getByRole("dialog", { name: "تعيين كلمة مرور مؤقتة" })).toBeVisible();
+  });
+  it("يشرح أن الحساب المقفل يحتاج فك القفل قبل تعيين كلمة مؤقتة", async () => {
+    const actor = userEvent.setup();
+    render(<UsersTable users={[{ ...firstPage[0], status: "suspended" }]} total={1} canSetTemporaryPassword />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    expect(screen.queryByRole("button", { name: "تعيين كلمة مرور مؤقتة" })).not.toBeInTheDocument();
+    expect(screen.getByText("تعيين كلمة مرور مؤقتة يتطلب حسابًا نشطًا؛ فك القفل أولًا.")).toBeVisible();
+  });
 });

@@ -262,3 +262,16 @@ preview and creation all obey the enabled scoped capability. Any independent
 legacy membership permission remains additive: disabling this capability alone
 does not withdraw a permission granted by another role. Existing topics, route
 instances, identity status and password requirements remain unchanged.
+
+
+## Temporary password for an existing user (Edge `iam-admin`, action `set_temporary_password`)
+
+Body: `{ "action": "set_temporary_password", "user_id": "<uuid>", "temporary_password": "<12–128 chars, upper, lower, digit, symbol>" }`.
+Only an active system administrator with `iam.users.manage`, for another active user of the same organization.
+Steps: `api_v2.service_begin_temporary_password_reset_v2(p_actor_user_id, p_user_id)` sets `must_change_password`
+and revokes the user's sessions; Auth `updateUserById` changes the password; `api_v2.service_confirm_temporary_password_reset_v2`
+records the new baseline and audits `iam.temporary_password.reset`. Both contracts are `service_role` only. A failure
+after the first step leaves the account in the replacement path. The user replaces the password through the existing
+temporary-password login within 7 days of issue (`qarar_iam.users.temporary_password_issued_at`). Rejections return
+`code` 42501 (not a system administrator / other organization), 22023 (weak password / own account) or 55000
+(inactive account) with an Arabic `message`. Migration `20261130040000`; regression file 167.

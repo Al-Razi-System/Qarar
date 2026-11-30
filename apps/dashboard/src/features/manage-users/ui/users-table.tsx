@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { TemporaryPasswordDialog } from "./temporary-password-dialog";
 import {
   Ellipsis,
   KeyRound,
@@ -90,12 +91,18 @@ export function UsersTable({
   users,
   total,
   canManageSubmissionScopes = false,
+  canSetTemporaryPassword = false,
+  currentUserId,
 }: {
   users: ManagedUser[];
   total: number;
   canManageSubmissionScopes?: boolean;
+  /** Only a system administrator may give another active user a temporary password. */
+  canSetTemporaryPassword?: boolean;
+  currentUserId?: string;
 }) {
   const router = useRouter();
+  const [temporaryFor, setTemporaryFor] = useState<ManagedUser | null>(null);
   const [query, setQuery] = useState("");
   const [displayedUsers, setDisplayedUsers] = useState(users);
   const [displayedTotal, setDisplayedTotal] = useState(total);
@@ -478,6 +485,19 @@ export function UsersTable({
                 );
               },
             )}
+            {canSetTemporaryPassword && openMenu.user.id !== currentUserId && (openMenu.user.status === "active"
+              ? <button
+                  type="button"
+                  onClick={() => { setTemporaryFor(openMenu.user); setOpenMenu(null); }}
+                  className="flex w-full items-center gap-3 rounded-q-control px-3 py-2.5 text-right text-q-caption font-bold text-q-primary hover:bg-q-bg"
+                >
+                  <KeyRound size={16} />
+                  تعيين كلمة مرور مؤقتة
+                </button>
+              : <p className="m-0 flex items-start gap-3 px-3 py-2.5 text-q-caption text-q-text-2">
+                  <KeyRound size={16} className="shrink-0" />
+                  تعيين كلمة مرور مؤقتة يتطلب حسابًا نشطًا؛ فك القفل أولًا.
+                </p>)}
           </div>
         </>
       )}
@@ -609,6 +629,13 @@ export function UsersTable({
             </div>
           </form>
         </div>
+      )}
+      {temporaryFor && (
+        <TemporaryPasswordDialog
+          user={temporaryFor}
+          onClose={() => setTemporaryFor(null)}
+          onDone={() => router.refresh()}
+        />
       )}
       {pending &&
         (() => {
