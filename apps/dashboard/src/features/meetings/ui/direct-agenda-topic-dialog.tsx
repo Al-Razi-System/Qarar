@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FilePicker } from "@/shared/ui/file-picker";
 import { CircleDot, FileText, MessageSquareText } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
@@ -64,16 +65,14 @@ export function DirectAgendaTopicDialog({ pending, error, onClose, onSubmit }: {
       </select>
     </label>
     <div className="grid gap-2 text-q-ui font-bold text-q-text">
-      <label className="grid gap-2">مرفقات الموضوع <span className="text-q-caption font-normal text-q-text-2">اختيارية · PDF أو PNG أو JPEG أو DOCX · حتى {MAX_FILES} ملفات، لكل منها 25 ميجابايت</span>
-        <input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.docx" aria-label="مرفقات الموضوع" disabled={pending} onChange={(event) => {
-          const picked = Array.from(event.target.files ?? []);
+      <FilePicker label="مرفقات الموضوع" multiple accept=".pdf,.png,.jpg,.jpeg,.docx" disabled={pending} chosen={files}
+        hint={`اختيارية · PDF أو PNG أو JPEG أو DOCX · حتى ${MAX_FILES} ملفات، لكل منها 25 ميجابايت`}
+        onChange={(picked) => {
           if (picked.length > MAX_FILES) { setFileError(`اختر ${MAX_FILES} ملفات على الأكثر.`); setFiles([]); return; }
           if (picked.some((file) => file.size === 0 || file.size > MAX_BYTES)) { setFileError("كل ملف يجب ألا يكون فارغًا ولا يتجاوز 25 ميجابايت."); setFiles([]); return; }
           setFileError(null); setFiles(picked);
-        }} className="rounded-q-control border border-q-border bg-q-surface p-2 font-normal"/>
-      </label>
+        }} />
       {fileError && <InlineMessage tone="error">{fileError}</InlineMessage>}
-      {files.length > 0 && <ul className="m-0 list-disc ps-5 text-q-caption font-normal text-q-text-2">{files.map((file) => <li key={`${file.name}-${file.size}`}>{file.name}</li>)}</ul>}
     </div>
     <label className="flex cursor-pointer items-start gap-3 rounded-q-card border border-q-border bg-q-surface p-4">
       <input type="checkbox" checked={requiresVoting} onChange={(event) => setRequiresVoting(event.target.checked)} aria-label="يتطلب تصويت المجلس" className="mt-1 h-5 w-5 accent-q-primary"/>

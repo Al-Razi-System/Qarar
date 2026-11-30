@@ -1,6 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/shared/ui/confirm-dialog";
+import { FilePicker } from "@/shared/ui/file-picker";
 import { Card as QCard } from "@/shared/ui/card";
 import { Badge as QBadge } from "@/shared/ui/badge";
 
@@ -1487,26 +1488,22 @@ export function PolicyManagementWorkspace({
                   }
                 />
               </Field>
-              <Field
+              <FilePicker
                 label="رفع ملف من الجهاز"
                 hint="PDF أو PNG أو JPEG أو DOCX، بحد أقصى 25 ميجابايت"
-              >
-                <input
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.docx"
-                  className={`${input} py-2`}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    setAttachmentFile(file);
-                    if (file)
-                      setAttachmentForm({
-                        ...attachmentForm,
-                        name: file.name,
-                        mime: file.type,
-                      });
-                  }}
-                />
-              </Field>
+                accept=".pdf,.png,.jpg,.jpeg,.docx"
+                chosen={attachmentFile ? [attachmentFile] : []}
+                onChange={(files) => {
+                  const file = files[0] ?? null;
+                  setAttachmentFile(file);
+                  if (file)
+                    setAttachmentForm({
+                      ...attachmentForm,
+                      name: file.name,
+                      mime: file.type,
+                    });
+                }}
+              />
               <Field label="نوع الملف">
                 <input
                   dir="ltr"

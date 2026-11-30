@@ -174,7 +174,8 @@ export function DecisionCard({ decision, open, onToggle, detail, detailError, on
     <li>
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          {/* At least 16rem for the text, so on a phone the badges move to their own line instead of squeezing it. */}
+          <div className="min-w-0 flex-1 basis-64">
             <p className="m-0 text-q-caption font-bold text-q-text-2">
               <span dir="ltr">{decision.decision_no}</span>
               {decision.council_name_ar && <> · {decision.council_name_ar}</>}

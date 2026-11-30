@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { FilePicker } from "@/shared/ui/file-picker";
 import { useRouter } from "next/navigation";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
@@ -39,7 +40,7 @@ export function AvatarPanel({ name, initialRevision = 0, initialHasImage = false
   return <Card className="p-6 sm:p-8">
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center"><SelfAvatar name={name} large />
       <div className="min-w-0 flex-1"><h2 className="text-q-h3 font-bold">الصورة الشخصية</h2><p className="mt-2 text-q-ui text-q-text-2">PNG أو JPEG، حتى 2 ميجابايت. تُحفظ نسخة مربعة مصغرة دون بيانات التصوير.</p>
-        <label className="mt-4 block text-q-ui font-bold">اختيار الصورة<input key={revision} type="file" accept="image/png,image/jpeg" disabled={pending||uncertain} onChange={e=>{setFile(e.target.files?.[0]??null);setFeedback(null);}} className="mt-2 block min-h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 py-2 text-q-ui file:me-3 file:rounded-q-control file:border-0 file:bg-q-surface-2 file:p-2 file:text-q-link" /></label>
+        <FilePicker key={revision} className="mt-4" label="اختيار الصورة" accept="image/png,image/jpeg" disabled={pending||uncertain} chosen={file?[file]:[]} onChange={files=>{setFile(files[0]??null);setFeedback(null);}} />
         <div className="mt-4 flex flex-wrap gap-3"><Button onClick={()=>void save(false)} disabled={!file||uncertain} pending={pending} pendingLabel="جارٍ الحفظ…">حفظ الصورة</Button>{hasImage&&<Button variant="ghost" disabled={pending||uncertain} onClick={()=>setConfirmRemove(true)}>إزالة الصورة</Button>}</div>
         {!file&&!uncertain&&<p className="mt-2 text-q-caption text-q-text-3">اختر صورة لتفعيل الحفظ.</p>}
       </div>

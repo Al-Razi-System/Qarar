@@ -5,8 +5,8 @@ import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } 
 Font.register({
   family: "QararArabic",
   fonts: [
-    { src: path.join(process.cwd(), "src/assets/fonts/ReadexPro-Regular.ttf"), fontWeight: 400 },
-    { src: path.join(process.cwd(), "src/assets/fonts/ReadexPro-Bold.ttf"), fontWeight: 700 },
+    { src: path.join(process.cwd(), "src/assets/fonts/NotoKufiArabic-Regular.ttf"), fontWeight: 400 },
+    { src: path.join(process.cwd(), "src/assets/fonts/NotoKufiArabic-Bold.ttf"), fontWeight: 700 },
   ],
 });
 Font.registerHyphenationCallback((word) => [word]);
@@ -41,7 +41,7 @@ const s = StyleSheet.create({
   td: { paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, textAlign: "right" },
   item: { marginTop: 10, borderWidth: 1, borderColor: c.line },
   itemHead: { flexDirection: "row-reverse", alignItems: "center", backgroundColor: c.soft, paddingVertical: 6, paddingHorizontal: 8, gap: 8 },
-  itemNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.navy, color: "#ffffff", fontSize: 9.5, fontWeight: 700, textAlign: "center", paddingTop: 5 },
+  itemNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.navy, color: "#ffffff", fontSize: 9.5, fontWeight: 700, textAlign: "center", lineHeight: 2.3 },
   itemTitle: { flex: 1, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right" },
   itemRef: { fontSize: 7.5, color: c.muted },
   field: { flexDirection: "row-reverse", borderTopWidth: 1, borderTopColor: c.line },

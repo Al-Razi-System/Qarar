@@ -1,20 +1,21 @@
 /* Storybook has no Next RootLayout: load the same local faces for the preview. */
 @font-face {
-  font-family: "Readex Pro";
-  src: url("../src/assets/fonts/ReadexPro-Regular.ttf") format("truetype");
-  font-weight: 400;
+  font-family: "Alexandria";
+  src: url("../src/assets/fonts/Alexandria-Variable.ttf") format("truetype");
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Readex Pro";
-  src: url("../src/assets/fonts/ReadexPro-Bold.ttf") format("truetype");
-  font-weight: 700;
+  font-family: "Noto Kufi Arabic";
+  src: url("../src/assets/fonts/NotoKufiArabic-Variable.ttf") format("truetype");
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --font-qarar: "Readex Pro";
+  --font-qarar: "Alexandria";
+  --font-qarar-text: "Noto Kufi Arabic";
 }

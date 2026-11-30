@@ -1,5 +1,6 @@
 "use client";
 import {useRef,useState} from "react";
+import { FilePicker } from "@/shared/ui/file-picker";
 import Link from "next/link";
 import {Button} from "@/shared/ui/button";
 import {InlineMessage} from "@/shared/ui/inline-message";
@@ -28,7 +29,7 @@ export function TopicSubmissionAttachments({topicId,required}:{topicId:string;re
   return <section className="mt-6 border-t border-q-border pt-6" aria-label="مرفقات الموضوع">
     <h3 className="text-q-h3 font-bold">استكمال المرفقات</h3>
     <p className="mt-2 text-q-ui text-q-text-2">{required>0?`تم رفع ${count} من ${required} مرفقات مطلوبة في هذه الجلسة. المراجعة لا تبدأ قبل اكتمال المتطلبات.`:"المرفقات اختيارية لهذا التصنيف."}</p>
-    <label className="mt-4 block text-q-ui font-bold">اختيار مرفق<input key={count} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" disabled={pending||uncertain} onChange={event=>{setFile(event.target.files?.[0]??null);setFeedback(null);}} className="mt-2 block min-h-11 w-full rounded-q-control border border-q-border bg-q-surface p-3 text-q-ui"/></label>
+    <FilePicker key={count} className="mt-4" label="اختيار مرفق" accept=".pdf,.png,.jpg,.jpeg,.docx" disabled={pending||uncertain} chosen={file?[file]:[]} onChange={files=>{setFile(files[0]??null);setFeedback(null);}} />
     <p className="mt-2 text-q-caption text-q-text-2">PDF أو PNG أو JPEG أو DOCX، حتى 25 ميجابايت لكل ملف.</p>
     <Button className="mt-4" variant="secondary" disabled={!file||uncertain} pending={pending} pendingLabel="جارٍ رفع المرفق…" onClick={()=>void upload()}>رفع المرفق</Button>
     {!file&&!uncertain&&<p className="mt-2 text-q-caption text-q-text-3">اختر ملفًا لتفعيل الرفع.</p>}

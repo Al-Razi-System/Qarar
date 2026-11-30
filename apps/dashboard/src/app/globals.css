@@ -155,7 +155,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-qarar), "Readex Pro", Tahoma, Arial, sans-serif;
+  --font-sans: var(--font-qarar), "Alexandria", Tahoma, Arial, sans-serif;
+  --font-text: var(--font-qarar-text), "Noto Kufi Arabic", var(--font-qarar), Tahoma, Arial, sans-serif;
 
   --color-q-bg: var(--q-bg);
   --color-q-surface: var(--q-surface);
@@ -202,7 +203,8 @@
   --text-q-ui: 0.9375rem;
   --text-q-ui--line-height: 1.7;
   --text-q-body: 1.0625rem;
-  --text-q-body--line-height: 1.85;
+  /* Reading text is set in Noto Kufi Arabic, whose glyphs reach 1.9em; 2 keeps lines from touching. */
+  --text-q-body--line-height: 2;
   --text-q-h3: 1.25rem;
   --text-q-h3--line-height: 1.6;
   --text-q-h2: 1.5rem;
@@ -236,7 +238,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-qarar), "Readex Pro", Tahoma, Arial, sans-serif;
+  font-family: var(--font-qarar), "Alexandria", Tahoma, Arial, sans-serif;
   /* Figures line up in tables and counters. */
   font-variant-numeric: tabular-nums;
 }
@@ -343,4 +345,11 @@ button:disabled {
   --qarar-navy: var(--q-text);
   --qarar-snow: var(--q-surface-2);
   --qarar-primary: var(--q-link);
+}
+
+/* Long reading text (a decision, the minutes, instructions) uses the university's supporting text font. */
+.text-q-body:not(button, a, label, input, select, h1, h2, h3, h4),
+.q-instructions,
+.q-reading {
+  font-family: var(--font-text);
 }

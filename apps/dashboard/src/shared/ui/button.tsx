@@ -3,7 +3,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/utils";
 
 const buttonStyles = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-q-control font-sans font-bold transition-colors disabled:cursor-not-allowed",
+  // max-w-full: a long Arabic label wraps inside its container instead of pushing the page sideways.
+  "inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-q-control text-center font-sans font-bold transition-colors disabled:cursor-not-allowed",
   {
     variants: {
       variant: {
