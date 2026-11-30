@@ -10,6 +10,7 @@ import {
   isAgendaEditable, meetingStatusLabels as statusLabels, meetingStatusTone as statusTone,
   type AgendaCandidate, type Meeting, type MeetingDetail, type MeetingFormOptions,
   type MeetingMinutes, type MeetingReadiness, type MeetingStartTiming, type MeetingTopicAttachment, type MinuteApproval, type ScheduledAgendaSuggestion, type SignatureStrokes,
+  type MeetingKind,
 } from "../model/meeting";
 import { Button } from "@/shared/ui/button";
 import { MeetingQuorumField } from "./meeting-quorum-field";
@@ -144,6 +145,8 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
   const [recurring, setRecurring] = useState(false);
   const [recurrenceFrequency, setRecurrenceFrequency] = useState<MeetingSeries["frequency"]>("monthly");
   const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState("");
+  const [meetingKind, setMeetingKind] = useState<MeetingKind>("regular");
+  const kindTypes = (kind: MeetingKind) => (meetingOptions?.meeting_types ?? []).filter((type) => (type.kind ?? "regular") === kind);
   const [meetingOptions, setMeetingOptions] = useState<MeetingFormOptions | null>(null);
   const [meetingOptionsLoading, setMeetingOptionsLoading] = useState(false);
   const [agendaCandidates, setAgendaCandidates] = useState<AgendaCandidate[]>([]);
@@ -378,6 +381,10 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     try {
       const options = await rpc<MeetingFormOptions>("get_sprint02_form_options");
       setMeetingOptions(options);
+      // A regular meeting is the usual choice; with one regular type there is nothing more to pick.
+      const regular = (options.meeting_types ?? []).filter((type) => (type.kind ?? "regular") === "regular");
+      setMeetingKind("regular");
+      setSelectedMeetingTypeId(regular.length === 1 ? regular[0].id : "");
     } catch (err) {
       setMeetingOptions(null);
       setNotice({ kind: "error", text: err instanceof Error ? err.message : "تعذر تحميل الجهات وأنواع الاجتماعات المتاحة." });
@@ -596,7 +603,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
         p_end_time: null,
         p_location_type: fd.get("location_type") || "onsite",
         p_location_details: fd.get("location_details") || null,
-        p_governance_mode: fd.get("governance_mode") || "governed",
+        ...(meetingKind === "extraordinary" ? { p_extraordinary_reason: String(fd.get("extraordinary_reason") ?? "").trim() } : {}),
       };
       const values = recurring ? {
         ...common,
@@ -619,6 +626,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       setRecurring(false);
       setRecurrenceFrequency("monthly");
       setSelectedMeetingTypeId("");
+      setMeetingKind("regular");
       setNotice({ kind: "success", text: recurring ? "تم إنشاء سلسلة الاجتماعات وجميع مواعيدها بنجاح." : "تم إنشاء الاجتماع بنجاح." });
       await loadMeetings();
       const firstMeetingId = created.occurrences?.[0]?.id ?? created.id;
@@ -963,21 +971,27 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
               <p className="text-q-caption leading-6 text-q-text-2">يُحدد وقت البداية والنهاية عند تجهيز الدعوات، وليس عند إنشاء الاجتماع.</p>
               <MeetingQuorumField disabled={creating}/>
               <fieldset className="grid gap-3 rounded-q-card border border-q-border p-4">
-                <legend className="px-2 text-q-ui font-bold text-q-text">حوكمة جدول الأعمال</legend>
-                <label className="flex cursor-pointer items-start gap-3 rounded-q-control border border-q-border bg-q-surface p-3 has-[:checked]:border-q-primary has-[:checked]:bg-q-surface-2">
-                  <input type="radio" name="governance_mode" value="governed" defaultChecked className="mt-1 h-5 w-5 accent-q-primary"/>
-                  <span><strong className="block text-q-ui text-q-text">اجتماع محكوم</strong><span className="mt-1 block text-q-caption leading-6 text-q-text-2">يعرض الموضوعات الواردة عبر مسارات المجالس، ويمكن للرئيس أيضاً إضافة موضوع مباشر خاص بالاجتماع.</span></span>
-                </label>
-                <label className="flex cursor-pointer items-start gap-3 rounded-q-control border border-q-border bg-q-surface p-3 has-[:checked]:border-q-primary has-[:checked]:bg-q-surface-2">
-                  <input type="radio" name="governance_mode" value="custom" className="mt-1 h-5 w-5 accent-q-primary"/>
-                  <span><strong className="block text-q-ui text-q-text">اجتماع غير محكوم</strong><span className="mt-1 block text-q-caption leading-6 text-q-text-2">جدول أعمال مستقل يبنيه الرئيس من موضوعات مباشرة، من دون لائحة أو تصنيف أو مسار اعتماد.</span></span>
-                </label>
+                <legend className="px-2 text-q-ui font-bold text-q-text">نوع الاجتماع *</legend>
+                {([
+                  { kind: "regular" as const, title: "اجتماع محوكم", text: "ضمن خطة دورة المجلس. يُدرج فيه أي موضوع: موضوعات مسارات المجالس والموضوعات المباشرة." },
+                  { kind: "extraordinary" as const, title: "اجتماع استثنائي", text: "اجتماع طارئ خارج خطة الدورة، بسبب مكتوب. لا تنطبق عليه مواعيد الدورة، ولا يُنشأ كسلسلة." },
+                ]).map((option) => <label key={option.kind} className="flex cursor-pointer items-start gap-3 rounded-q-control border border-q-border bg-q-surface p-3 has-[:checked]:border-q-primary has-[:checked]:bg-q-surface-2">
+                  <input type="radio" name="meeting_kind" value={option.kind} checked={meetingKind === option.kind} disabled={!kindTypes(option.kind).length}
+                    onChange={() => { setMeetingKind(option.kind); const types = kindTypes(option.kind); setSelectedMeetingTypeId(types.length === 1 ? types[0].id : ""); if (option.kind === "extraordinary") setRecurring(false); }}
+                    className="mt-1 h-5 w-5 accent-q-primary"/>
+                  <span><strong className="block text-q-ui text-q-text">{option.title}</strong><span className="mt-1 block text-q-caption leading-6 text-q-text-2">{option.text}</span>
+                    {!kindTypes(option.kind).length && !meetingOptionsLoading && <span className="mt-1 block text-q-caption font-bold text-q-warning">لا يوجد نوع نشط من هذا الصنف؛ أضفه من «أنواع الاجتماعات».</span>}</span>
+                </label>)}
+                {meetingKind === "extraordinary" && <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">سبب الانعقاد الطارئ *</span>
+                  <textarea required minLength={5} maxLength={1000} name="extraordinary_reason" rows={2} placeholder="مثال: قرار عاجل يتعلق بالعام الدراسي لا يحتمل انتظار اجتماع الدورة" className="w-full rounded-q-control border border-q-border bg-q-surface p-3 text-q-ui outline-none focus:border-q-primary"/></label>}
               </fieldset>
               <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">المجلس أو الجهة *</span><select required name="governance_unit_id" disabled={meetingOptionsLoading || !(meetingOptions?.meeting_units?.length)} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui outline-none focus:border-q-primary disabled:cursor-not-allowed disabled:bg-q-surface-2"><option value="">{meetingOptionsLoading ? "جارٍ تحميل الجهات…" : meetingOptions?.meeting_units?.length ? "اختر المجلس أو الجهة" : "لا توجد جهة متاحة ضمن صلاحياتك"}</option>{meetingOptions?.meeting_units?.map((unit) => <option key={unit.id} value={unit.id}>{unit.name_ar}{unit.status === "inactive" ? " — غير مفعّل" : ""}</option>)}</select><small className="mt-1 block text-q-caption text-q-text-2">تظهر الجهات التي تملك صلاحية إنشاء اجتماع فيها فقط، وتُميّز الجهة غير المفعّلة صراحةً.</small></label>
-              <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">نوع الاجتماع *</span><select required name="meeting_type_id" value={selectedMeetingTypeId} onChange={(event) => { const meetingTypeId = event.target.value; setSelectedMeetingTypeId(meetingTypeId); const meetingType = meetingOptions?.meeting_types?.find((type) => type.id === meetingTypeId); if (meetingType?.name_ar.includes("دوري")) setRecurring(true); }} disabled={meetingOptionsLoading || !(meetingOptions?.meeting_types?.length)} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui outline-none focus:border-q-primary disabled:cursor-not-allowed disabled:bg-q-surface-2"><option value="">{meetingOptionsLoading ? "جارٍ تحميل الأنواع…" : meetingOptions?.meeting_types?.length ? "اختر نوع الاجتماع" : "لا توجد أنواع اجتماعات نشطة"}</option>{meetingOptions?.meeting_types?.map((type) => <option key={type.id} value={type.id}>{type.name_ar}</option>)}</select><small className="mt-1 block text-q-caption text-q-text-2">عند اختيار «اجتماع دوري» ستظهر إعدادات دورة الانعقاد تلقائياً.</small></label>
+              {kindTypes(meetingKind).length > 1
+                ? <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">صنف الاجتماع *</span><select required name="meeting_type_id" value={selectedMeetingTypeId} onChange={(event) => { const meetingTypeId = event.target.value; setSelectedMeetingTypeId(meetingTypeId); const meetingType = meetingOptions?.meeting_types?.find((type) => type.id === meetingTypeId); if (meetingKind === "regular" && meetingType?.name_ar.includes("دوري")) setRecurring(true); }} disabled={meetingOptionsLoading} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui outline-none focus:border-q-primary disabled:cursor-not-allowed disabled:bg-q-surface-2"><option value="">اختر صنف الاجتماع</option>{kindTypes(meetingKind).map((type) => <option key={type.id} value={type.id}>{type.name_ar}</option>)}</select></label>
+                : <input type="hidden" name="meeting_type_id" value={selectedMeetingTypeId} />}
               <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">عنوان الاجتماع *</span><input required name="title_ar" placeholder="مثال: الاجتماع الثالث لمجلس القسم" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui outline-none focus:border-q-primary" /></label>
-              <label className={`flex cursor-pointer items-center justify-between rounded-q-card border p-4 transition ${recurring ? "border-q-primary bg-q-surface-2 ring-2 ring-q-primary/20" : "border-q-border bg-q-surface-2"}`}><span><strong className="block text-q-caption text-q-text-2">تفعيل التكرار التلقائي</strong><small className="mt-1 block text-q-caption text-q-text-2">ينشئ النظام جميع مواعيد الدورة ويربطها في سلسلة واحدة.</small></span><span className={`relative h-6 w-11 rounded-full transition ${recurring ? "bg-q-primary" : "bg-q-neutral-soft"}`}><input aria-label="تفعيل الاجتماع الدوري" type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} className="sr-only"/><span className={`absolute top-1 h-4 w-4 rounded-full bg-q-surface shadow transition ${recurring ? "right-6" : "right-1"}`}/></span></label>
-              {recurring && <div className="grid gap-3 rounded-q-card border border-q-border bg-q-surface-2 p-4 sm:grid-cols-3"><label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">دورة الاجتماع</span><select name="frequency" value={recurrenceFrequency} onChange={(event) => setRecurrenceFrequency(event.target.value as MeetingSeries["frequency"])} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option><option value="quarterly">ربعية (كل 3 أشهر)</option><option value="semiannual">نصف سنوية (كل 6 أشهر)</option><option value="annual">سنوية</option><option value="custom">مخصصة</option></select></label>{recurrenceFrequency === "custom" ? <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">التكرار كل كم يوم؟</span><input name="interval_count" type="number" min="1" max="365" defaultValue="14" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui" /></label> : <input type="hidden" name="interval_count" value="1"/>}<label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">عدد الاجتماعات</span><input name="occurrence_count" type="number" min="2" max="36" defaultValue="6" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui" /></label><p className="self-end text-q-caption leading-5 text-q-text-2">سيبدأ التكرار من تاريخ أول اجتماع، ويمكن تعديل كل موعد لاحقاً قبل انعقاده.</p></div>}
+              {meetingKind === "regular" && <><label className={`flex cursor-pointer items-center justify-between rounded-q-card border p-4 transition ${recurring ? "border-q-primary bg-q-surface-2 ring-2 ring-q-primary/20" : "border-q-border bg-q-surface-2"}`}><span><strong className="block text-q-caption text-q-text-2">تفعيل التكرار التلقائي</strong><small className="mt-1 block text-q-caption text-q-text-2">ينشئ النظام جميع مواعيد الدورة ويربطها في سلسلة واحدة.</small></span><span className={`relative h-6 w-11 rounded-full transition ${recurring ? "bg-q-primary" : "bg-q-neutral-soft"}`}><input aria-label="تفعيل الاجتماع الدوري" type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} className="sr-only"/><span className={`absolute top-1 h-4 w-4 rounded-full bg-q-surface shadow transition ${recurring ? "right-6" : "right-1"}`}/></span></label>
+              {recurring && <div className="grid gap-3 rounded-q-card border border-q-border bg-q-surface-2 p-4 sm:grid-cols-3"><label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">دورة الاجتماع</span><select name="frequency" value={recurrenceFrequency} onChange={(event) => setRecurrenceFrequency(event.target.value as MeetingSeries["frequency"])} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option><option value="quarterly">ربعية (كل 3 أشهر)</option><option value="semiannual">نصف سنوية (كل 6 أشهر)</option><option value="annual">سنوية</option><option value="custom">مخصصة</option></select></label>{recurrenceFrequency === "custom" ? <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">التكرار كل كم يوم؟</span><input name="interval_count" type="number" min="1" max="365" defaultValue="14" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui" /></label> : <input type="hidden" name="interval_count" value="1"/>}<label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">عدد الاجتماعات</span><input name="occurrence_count" type="number" min="2" max="36" defaultValue="6" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui" /></label><p className="self-end text-q-caption leading-5 text-q-text-2">سيبدأ التكرار من تاريخ أول اجتماع، ويمكن تعديل كل موعد لاحقاً قبل انعقاده.</p></div>}</>}
               <div className="grid gap-4 sm:grid-cols-3">
                 <label><span className="mb-1.5 block text-q-caption font-bold text-q-text-2">التاريخ *</span><input required type="date" name="scheduled_date" className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui outline-none focus:border-q-primary" /></label>
               </div>

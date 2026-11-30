@@ -52,6 +52,8 @@ export type Meeting = {
   governance_unit_name_ar?: string;
   governance_unit_status?: "active" | "inactive" | "archived" | string | null;
   meeting_type_name_ar?: string;
+  /** Regular (in the plan cycle) or extraordinary (an emergency meeting outside it). */
+  meeting_kind?: MeetingKind;
   agenda_count?: number;
   agenda_item_count?: number;
   member_count?: number;
@@ -86,6 +88,8 @@ export type AgendaItem = {
 export type MeetingDetail = Meeting & {
   title_en?: string | null;
   meeting_type_id?: string;
+  meeting_kind?: MeetingKind;
+  meeting_type_name_ar?: string;
   governance_unit_id?: string;
   capabilities?: MeetingCapabilities;
   agenda_items?: AgendaItem[];
@@ -179,7 +183,9 @@ export type AgendaCandidate = {
   source_minutes_status?: string | null;
   source_minutes_approved_at?: string | null;
 };
-export type MeetingReference = { id: string; name_ar: string; code?: string; status?: "active" | "inactive" | "archived" | string };
+/** A regular meeting belongs to the council's plan cycle; an extraordinary one is an emergency meeting outside it. */
+export type MeetingKind = "regular" | "extraordinary";
+export type MeetingReference = { id: string; name_ar: string; code?: string; status?: "active" | "inactive" | "archived" | string; kind?: MeetingKind };
 export type MeetingFormOptions = { meeting_units?: MeetingReference[]; meeting_types?: MeetingReference[]; location_types?: string[] };
 
 export const meetingStatusLabels: Record<string, string> = {

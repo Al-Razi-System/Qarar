@@ -52,9 +52,11 @@ export function MeetingRow({ meeting, today, onOpen }: { meeting: Meeting; today
   return <Button variant="ghost" type="button" onClick={onOpen} className="group flex w-full items-center gap-4 px-4 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-q-primary">
     <DateTile meeting={meeting} missed={missed}/>
     <span className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-q-ui font-bold text-q-text">{meeting.title_ar}</span>
+      <span className="flex flex-wrap items-center gap-2"><span className="text-q-ui font-bold text-q-text">{meeting.title_ar}</span>{meeting.meeting_kind === "extraordinary" && <Badge tone="info">استثنائي</Badge>}</span>
+      {/* On a phone the status sits under the title; beside it, it left the title one word per line. */}
+      <span className="sm:hidden"><Badge tone={missed ? "warning" : meetingStatusTone[meeting.status] ?? "neutral"}>{statusLabel}</Badge></span>
       {isFromPreviousCycle(meeting, today) && <span className="text-q-caption font-bold text-q-warning">من دورة سابقة · لم تنتهِ جلستها</span>}
-      {meeting.schedule_exception_reason && !isFromPreviousCycle(meeting, today) && <span className="text-q-caption font-bold text-q-warning">منعقد خارج موعد الدورة</span>}
+      {meeting.schedule_exception_reason && meeting.meeting_kind !== "extraordinary" && !isFromPreviousCycle(meeting, today) && <span className="text-q-caption font-bold text-q-warning">منعقد خارج موعد الدورة</span>}
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-q-caption text-q-text-2">
         {council && <span className="inline-flex flex-wrap items-center gap-1"><Users size={14} aria-hidden="true"/>{council}{meeting.governance_unit_status === "inactive" && <Badge tone="warning">المجلس غير مفعّل</Badge>}</span>}
         {session && <span className="inline-flex items-center gap-1"><Hash size={14} aria-hidden="true"/>{session}</span>}
@@ -63,7 +65,7 @@ export function MeetingRow({ meeting, today, onOpen }: { meeting: Meeting; today
         <span className="inline-flex items-center gap-1"><ListChecks size={14} aria-hidden="true"/>{items === 0 ? "لا بنود بعد" : `${items} بند`}</span>
       </span>
     </span>
-    <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+    <span className="hidden shrink-0 items-center gap-3 sm:flex">
       <Badge tone={missed ? "warning" : meetingStatusTone[meeting.status] ?? "neutral"}>{statusLabel}</Badge>
       <ChevronLeft size={18} aria-hidden="true" className="hidden text-q-text-3 transition-transform group-hover:-translate-x-0.5 sm:block"/>
     </span>

@@ -1,8 +1,8 @@
 begin;
 create extension if not exists pgtap;
-select plan(25);
+select plan(24);
 
-select has_column('qarar_meetings','meetings','governance_mode','meeting stores its governed or custom mode');
+select has_column('qarar_meetings','meetings','governance_mode','meeting keeps its (now always governed) mode column');
 select has_column('qarar_topics','topics','meeting_scope_id','direct topic is scoped to one meeting');
 select has_function('api_v2','create_direct_agenda_topic_v2',array['uuid','text','text','text','boolean','uuid'],'direct agenda contract exists');
 
@@ -37,7 +37,7 @@ select '32000000-0000-0000-0000-000000000001','32000000-0000-0000-0000-000000000
 from public.permissions where organization_id='32000000-0000-0000-0000-000000000001' and code in('meetings.manage','meetings.create');
 
 insert into qarar_meetings.meetings(id,organization_id,meeting_no,governance_unit_id,meeting_type_id,title_ar,scheduled_date,created_by_user_id,governance_mode) values
-('32000000-0000-0000-0000-000000000051','32000000-0000-0000-0000-000000000001','MTG-S132-1','32000000-0000-0000-0000-000000000022','32000000-0000-0000-0000-000000000023','اجتماع غير محكوم',current_date,'32000000-0000-0000-0000-000000000011','custom'),
+('32000000-0000-0000-0000-000000000051','32000000-0000-0000-0000-000000000001','MTG-S132-1','32000000-0000-0000-0000-000000000022','32000000-0000-0000-0000-000000000023','اجتماع بموضوعات مباشرة',current_date,'32000000-0000-0000-0000-000000000011','governed'),
 ('32000000-0000-0000-0000-000000000052','32000000-0000-0000-0000-000000000001','MTG-S132-2','32000000-0000-0000-0000-000000000022','32000000-0000-0000-0000-000000000023','اجتماع محكوم',current_date,'32000000-0000-0000-0000-000000000011','governed');
 
 select set_config('request.jwt.claims','{"sub":"32000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
@@ -46,12 +46,12 @@ select lives_ok($$select api_v2.save_meeting_with_quorum_v2('create',jsonb_build
   'p_governance_unit_id','32000000-0000-0000-0000-000000000022','p_meeting_type_id','32000000-0000-0000-0000-000000000023',
   'p_title_ar','اجتماع مستقل من نموذج الإنشاء','p_scheduled_date',current_date,'p_location_type','onsite',
   'p_governance_mode','custom','p_client_request_id','32000000-0000-0000-0000-000000000064'),51)$$,
-  'meeting creation contract accepts the custom mode');
+  'meeting creation still accepts the retired custom choice from older callers');
 select lives_ok($$select api_v2.create_direct_agenda_topic_v2('32000000-0000-0000-0000-000000000051','موضوع مباشر للاجتماع','وصف الموضوع المباشر','high',true,'32000000-0000-0000-0000-000000000061')$$,'chair adds a voting direct topic to a custom meeting');
 select lives_ok($$select api_v2.create_direct_agenda_topic_v2('32000000-0000-0000-0000-000000000051','موضوع مباشر للاجتماع','وصف الموضوع المباشر','high',true,'32000000-0000-0000-0000-000000000061')$$,'same request replays safely');
 select lives_ok($$select api_v2.create_direct_agenda_topic_v2('32000000-0000-0000-0000-000000000052','موضوع إحاطة مباشر','موضوع لا يحتاج إلى تصويت','medium',false,'32000000-0000-0000-0000-000000000062')$$,'chair also adds a discussion-only direct topic to a governed meeting');
 reset role;
-select is((select governance_mode from qarar_meetings.meetings where client_request_id='32000000-0000-0000-0000-000000000064'),'custom','created meeting persists its custom mode');
+select is((select governance_mode from qarar_meetings.meetings where client_request_id='32000000-0000-0000-0000-000000000064'),'governed','the retired custom choice is saved as governed (owner decision 2026-11-30)');
 
 select is((select count(*)::integer from qarar_topics.topics where meeting_scope_id='32000000-0000-0000-0000-000000000051'),1,'idempotency prevents duplicate topics');
 select is((select governance_source from qarar_topics.topics where meeting_scope_id='32000000-0000-0000-0000-000000000051'),'custom','direct topic is marked custom');
@@ -62,11 +62,10 @@ select is((select requires_voting from qarar_meetings.agenda_items where meeting
 select is((select requires_voting from qarar_meetings.agenda_items where meeting_id='32000000-0000-0000-0000-000000000052'),false,'discussion-only choice is persisted');
 
 set local role authenticated;
-select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000051')->>'governance_mode'),'custom','meeting details expose the mode');
+select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000051')->>'governance_mode'),'governed','every meeting accepts route and direct topics');
 select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000051')#>>'{capabilities,can_add_direct_topic}')::boolean,true,'chair sees the direct-topic action');
 select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000051')#>>'{agenda_items,0,requires_voting}')::boolean,true,'direct item participates in voting');
 select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000051')#>>'{agenda_items,0,voting_available_now}')::boolean,true,'direct item can be voted without a workflow');
-select is((api_v1.search_eligible_agenda_topics('32000000-0000-0000-0000-000000000051',null,25,0)->>'total')::integer,0,'custom meeting has no governed proposals');
 select is((api_v1.get_meeting_detail('32000000-0000-0000-0000-000000000052')#>>'{agenda_items,0,requires_voting}')::boolean,false,'discussion-only item is exposed without a vote requirement');
 reset role;
 select throws_ok($$insert into qarar_voting.voting_rounds(
