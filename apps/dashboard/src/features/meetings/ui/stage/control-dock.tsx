@@ -47,7 +47,7 @@ export function ControlDock({ item, actions, note, busy, blockers, onAction, onC
     <section
       aria-label="شريط تحكم رئيس المجلس"
       className={cn(
-        "bottom-3 z-30 flex min-w-0 flex-col gap-3 rounded-q-card border border-q-border bg-q-surface p-3 font-sans text-q-text shadow-xl @3xl/room:static @3xl/room:shadow-sm @2xl:flex-row @2xl:items-stretch",
+        "bottom-3 z-30 flex min-w-0 shrink-0 flex-col gap-3 rounded-q-card border border-q-border bg-q-surface p-3 font-sans text-q-text shadow-xl @3xl/room:static @3xl/room:shadow-sm @2xl:flex-row @2xl:items-stretch",
         pinned ? "fixed inset-x-3" : "sticky",
       )}
     >

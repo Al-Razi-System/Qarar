@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Maximize2, Minimize2, Moon, Presentation, Sun } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { OverflowMenu } from "@/shared/ui/overflow-menu";
@@ -54,13 +54,17 @@ type Props = {
   presentation?: { active: boolean; onToggle: () => void };
   /** Given to everyone else: fills the screen with the meeting they follow. */
   fullscreen?: { active: boolean; onToggle: () => void };
+  /** The room's sections (agenda, attendance, my attendance), shown inside the bar instead of a row of their own. */
+  sections?: ReactNode;
+  /** Why the chair continued below quorum; one line under the title instead of a banner across the room. */
+  continuationReason?: string | null;
 };
 
 /**
  * One compact bar above the room: the meeting, the live clock, the quorum and
  * who is looking. Everything else on the screen belongs to the meeting itself.
  */
-export function RoomTopBar({ session, startedAt, dark, onToggleTheme, presentation, fullscreen }: Props) {
+export function RoomTopBar({ session, startedAt, dark, onToggleTheme, presentation, fullscreen, sections, continuationReason }: Props) {
   const now = useNow(Boolean(startedAt));
   const clock = elapsedClock(startedAt, now);
   const manager = session.viewer.can_manage_session;
@@ -79,13 +83,21 @@ export function RoomTopBar({ session, startedAt, dark, onToggleTheme, presentati
 
   return (
     <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-q-card border border-q-border border-t-4 border-t-q-primary bg-q-surface px-4 py-2.5 font-sans text-q-text sm:px-5">
-      <div className="flex min-w-0 grow basis-56 items-center gap-3">
-        <h1 className="m-0 line-clamp-2 min-w-0 text-q-h3 font-bold leading-snug lg:truncate" title={session.meeting.title_ar}>{session.meeting.title_ar}</h1>
-        <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-q-live-soft px-3 py-1 text-q-caption font-bold text-q-live" role="status" aria-label={clock ? `جلسة حية منذ ${clock}` : "جلسة حية"}>
-          <span aria-hidden="true" className="q-live-dot inline-block h-2 w-2 rounded-full bg-q-live" />
-          مباشر{clock && <> · <span dir="ltr">{clock}</span></>}
-        </span>
+      <div className="flex min-w-[min(100%,20rem)] grow basis-80 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="m-0 line-clamp-2 min-w-0 text-q-h3 font-bold leading-snug lg:truncate" title={session.meeting.title_ar}>{session.meeting.title_ar}</h1>
+          <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-q-live-soft px-3 py-1 text-q-caption font-bold text-q-live" role="status" aria-label={clock ? `جلسة حية منذ ${clock}` : "جلسة حية"}>
+            <span aria-hidden="true" className="q-live-dot inline-block h-2 w-2 rounded-full bg-q-live" />
+            مباشر{clock && <> · <span dir="ltr">{clock}</span></>}
+          </span>
+        </div>
+        {continuationReason && (
+          <p className="m-0 line-clamp-2 text-q-caption font-bold text-q-warning" title={continuationReason}>
+            يُعقد بنصاب غير مكتمل بقرار رئيس المجلس، وتُتخذ قراراته كذلك. السبب: {continuationReason}
+          </p>
+        )}
       </div>
+      {sections}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2" title={required ?? undefined}>
           <QuorumRing present={present} eligible={eligible} met={met} />

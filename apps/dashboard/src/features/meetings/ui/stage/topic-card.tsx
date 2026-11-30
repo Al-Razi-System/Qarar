@@ -180,20 +180,22 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
         <p className="m-0 rounded-q-control bg-q-surface-2 p-3 text-q-ui text-q-text-2">لا تعليمات ولا مرفقات ولا قرارات سابقة مسجلة لهذا الموضوع.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {tabs.length > 1 && tab && (
-              <div className="min-w-0 flex-1">
-                <SegmentedControl label="مواد الموضوع" options={tabs} value={tab} onChange={choose} disabled={locked} />
-              </div>
-            )}
+          {/* The material tabs keep the whole width; folding and enlarging are icon buttons beside them,
+              so the row never pushes the column sideways. */}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="min-w-0 flex-1 overflow-x-auto">
+              {tabs.length > 1 && tab
+                ? <SegmentedControl label="مواد الموضوع" options={tabs} value={tab} onChange={choose} disabled={locked} className="w-max min-w-full" />
+                : <h3 className="m-0 text-q-ui font-bold text-q-text-2">{tabs[0]?.label}</h3>}
+            </div>
             {tab && (
-              <button type="button" onClick={() => setFolded(!folded)} aria-expanded={!folded} aria-label={folded ? "عرض المواد" : "طي المواد"} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-q-control border border-q-border bg-q-surface px-3 font-sans text-q-ui font-bold text-q-link hover:bg-q-surface-2">
-                {folded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}{folded ? "عرض" : "طي"}
+              <button type="button" onClick={() => setFolded(!folded)} aria-expanded={!folded} aria-label={folded ? "عرض المواد" : "طي المواد"} title={folded ? "عرض المواد" : "طي المواد"} className="grid h-11 w-11 shrink-0 place-items-center rounded-q-control border border-q-border bg-q-surface text-q-link hover:bg-q-surface-2">
+                {folded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
               </button>
             )}
             {tab && !folded && (
-              <button type="button" onClick={() => setExpanded(true)} aria-label={expandLabel} title={expandLabel} className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-q-control border border-q-border bg-q-surface px-3 font-sans text-q-caption font-bold text-q-link hover:bg-q-surface-2", tabs.length === 1 && "ms-auto")}>
-                <Expand size={16} aria-hidden="true" />تكبير
+              <button type="button" onClick={() => setExpanded(true)} aria-label={expandLabel} title={expandLabel} className="grid h-11 w-11 shrink-0 place-items-center rounded-q-control border border-q-border bg-q-surface text-q-link hover:bg-q-surface-2">
+                <Expand size={18} aria-hidden="true" />
               </button>
             )}
           </div>

@@ -10,7 +10,7 @@ import { RoomTopBar } from "./room-top-bar";
 import { useRoomTheme } from "./use-room-theme";
 
 /** The agenda side of the live room as each role sees it, under the council-table scene. */
-type RoomProps = { mode: "chair" | "rapporteur" | "member"; agenda: AgendaDiscussionItem[]; rounds: VotingRound[]; decisions?: Decision[]; presenting?: boolean; voting?: boolean; referred?: boolean; referring?: boolean; assigning?: boolean; documentOpen?: boolean };
+type RoomProps = { mode: "chair" | "rapporteur" | "member"; agenda: AgendaDiscussionItem[]; rounds: VotingRound[]; decisions?: Decision[]; presenting?: boolean; voting?: boolean; referred?: boolean; referring?: boolean; assigning?: boolean; documentOpen?: boolean; /** The chair continued below quorum, on a laptop-height screen. */ shortScreen?: boolean };
 
 const names = ["د. منصور", "د. هدى", "د. خالد", "د. ريم", "د. فهد", "د. نورة", "د. ماجد", "د. أمل", "د. سامي"];
 const attendance: Attendance[] = names.map((name, index) => ({ id: `att-${index}`, user_id: `u${index}`, full_name_ar: name, status: "present", verification_status: "verified", updated_at: "2026-10-10T08:00:00Z" }));
@@ -117,14 +117,24 @@ const SESSION_STARTED_AT = "2026-10-15T08:00:00Z";
 /** Read once when the stories load, so the timers show the same scene on every render. */
 const FIXED_NOW = Date.parse(new Date().toISOString());
 
-function Room({ mode, agenda, rounds, decisions = [], presenting = false, voting: hasBallot = false, referred = false, referring = false, assigning = false, documentOpen = false }: RoomProps) {
+function Room({ mode, agenda, rounds, decisions = [], presenting = false, voting: hasBallot = false, referred = false, referring = false, assigning = false, documentOpen = false, shortScreen = false }: RoomProps) {
   const theme = useRoomTheme();
   const [broadcast, setBroadcast] = useState<MeetingBroadcast>(() => ({ ...broadcastFor(mode, "a2"), ...(documentOpen ? { panel: "attachments", attachment_id: "f1", page: 1 } : {}) }));
-  const live = session(mode);
+  const live = shortScreen
+    ? { ...session(mode), meeting: { ...session(mode).meeting, quorum_continuation: { reason: "اجتماع طارئ يجب تنفيذه" } as never },
+        quorum: { eligible_members: 10, present_members: 3, actual_percentage: 30, required_percentage: 51, quorum_status: "not_met" } }
+    : session(mode);
+  const sections = mode === "chair" ? (
+    <nav aria-label="أقسام غرفة الاجتماع" className="flex w-full gap-1 overflow-x-auto rounded-q-control bg-q-surface-2 p-1 sm:w-auto">
+      {["جدول الأعمال والتصويت", "إدارة الحضور", "حضوري الشخصي"].map((label, index) => (
+        <button key={label} type="button" className={`flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-q-control px-3 text-q-ui font-bold sm:flex-none ${index === 0 ? "bg-q-primary text-q-on-primary" : "bg-transparent text-q-text"}`}>{label}</button>
+      ))}
+    </nav>
+  ) : undefined;
   const noop = () => undefined;
   return (
-    <div data-theme={theme.dark ? "dark" : undefined} className={`flex flex-col gap-3 bg-q-bg p-3 font-sans text-q-text ${mode !== "member" ? "lg:h-[860px]" : ""}`}>
-      <RoomTopBar session={live} startedAt={SESSION_STARTED_AT} dark={theme.dark} onToggleTheme={theme.toggle} presentation={mode === "chair" ? { active: presenting, onToggle: noop } : undefined} fullscreen={mode === "chair" ? undefined : { active: false, onToggle: noop }} />
+    <div data-theme={theme.dark ? "dark" : undefined} className={`flex flex-col gap-3 bg-q-bg p-3 font-sans text-q-text ${mode !== "member" ? shortScreen ? "lg:h-[720px]" : "lg:h-[860px]" : ""}`}>
+      <RoomTopBar session={live} startedAt={SESSION_STARTED_AT} dark={theme.dark} onToggleTheme={theme.toggle} presentation={mode === "chair" ? { active: presenting, onToggle: noop } : undefined} fullscreen={mode === "chair" ? undefined : { active: false, onToggle: noop }} sections={sections} continuationReason={live.meeting.quorum_continuation?.reason ?? null} />
       <div className="min-h-0 flex-1">
         <AgendaWorkspace session={live} agenda={agenda} attachments={attachments} topicHistory={{}} rounds={rounds} decisions={decisions} busy={false} presenting={presenting}
           stage={<RoomStage session={live} agenda={agenda} rounds={rounds} decisions={decisions} referrals={referralsFor(referred).referrals} profiles={profiles(mode)} />}
@@ -161,3 +171,4 @@ export const RapporteurSummary: Story = { name: "المقرر: الملخص ال
 export const MemberVoting: Story = { name: "العضو: بطاقة التصويت", args: { mode: "member", agenda: voting, rounds: [openRound], voting: true } };
 export const Presentation: Story = { name: "وضع العرض على الشاشة", args: { mode: "chair", agenda: voting, rounds: [openRound], presenting: true } };
 export const MemberDocument: Story = { name: "العضو: مرفق مبثوث قابل للتكبير", args: { mode: "member", agenda: discussing, rounds: [], documentOpen: true } };
+export const ChairRejectedShortScreen: Story = { name: "الرئيس: بعد تصويت بالرفض على شاشة قصيرة", args: { mode: "chair", agenda: voting, rounds: [{ ...closedRound, result: "rejected", approve_count: 1, reject_count: 2, abstain_count: 0 }], shortScreen: true } };

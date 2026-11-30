@@ -8,8 +8,10 @@ import { TextArea } from "@/shared/ui/text-area";
 import { quorumMet } from "../model/agenda-flow";
 import type { LiveMeetingSession } from "../model/live-meeting";
 
-export function QuorumDecisionGate({ session, busy, onChoose }: {
+export function QuorumDecisionGate({ session, busy, onChoose, showContinuation = true }: {
   session: LiveMeetingSession; busy: boolean;
+  /** The room shows a recorded continuation in its title bar; other screens keep the full notice. */
+  showContinuation?: boolean;
   onChoose: (action: "continue" | "postpone", reason: string) => Promise<boolean>;
 }) {
   const needed = session.meeting.status === "in_progress" && session.meeting.attendance_locked && !quorumMet(session) && !session.meeting.quorum_continuation;
@@ -29,6 +31,7 @@ export function QuorumDecisionGate({ session, busy, onChoose }: {
       setError("تعذر الاتصال؛ قرارك لم يُؤكد. حدّث الجلسة قبل إعادة المحاولة.");
     } finally { sending.current = false; }
   }
+  if (session.meeting.quorum_continuation && !showContinuation) return null;
   if (session.meeting.quorum_continuation) return <InlineMessage tone="warning">انعقد هذا الاجتماع واتُخذت قراراته بنصاب غير مكتمل، بقرار رئيس المجلس. السبب: {session.meeting.quorum_continuation.reason}</InlineMessage>;
   if (!needed) return null;
   return <>
