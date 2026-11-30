@@ -2,7 +2,8 @@
 
 Read-only contracts behind `/admin/performance`. Both are `Content-Profile: api_v2`, for a signed-in user, and return
 figures computed at request time. A caller sees only councils they lead (chair or rapporteur) or follow through an
-oversight assignment.
+oversight assignment. An active system administrator sees every non-archived council in their organization for
+performance reading only; this does not create leadership, an oversight assignment, or council command authority.
 
 ## `POST /rest/v1/rpc/get_my_oversight_overview_v2`
 
@@ -42,7 +43,7 @@ Returns `{academic_year_start, council, sessions, violations}`. `council` is the
 sequence_no, planned_on, due_on, scheduled_on, held_on, status, outcome, late_days, present, recorded,
 minutes_approved_on, decisions, link}`. `violations` lists the council's open violations, escalated first.
 
-Errors: `42501` when the council is outside what the caller leads or follows; `P0002` when it does not exist.
+Errors: `42501` when the council is outside the caller's performance scope; `P0002` when it does not exist.
 
 ## `POST /rest/v1/rpc/get_council_activity_v2`
 

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(32);
+select plan(36);
 
 -- "Today" as the contracts see it, and the academic year that contains it.
 create temporary table clock as
@@ -115,6 +115,10 @@ insert into seen select 'amal', api_v2.get_my_oversight_overview_v2((select y fr
   api_v2.get_council_activity_v2('61000000-0000-0000-0000-000000000501', (select y from clock));
 set local "request.jwt.claims"='{"sub":"61000000-0000-0000-0000-000000000102","role":"authenticated"}';
 insert into seen select 'walid', api_v2.get_my_oversight_overview_v2((select y from clock)), null, null;
+set local "request.jwt.claims"='{"sub":"61000000-0000-0000-0000-000000000103","role":"authenticated"}';
+insert into seen select 'system_admin', api_v2.get_my_oversight_overview_v2((select y from clock)),
+  api_v2.get_council_performance_v2('61000000-0000-0000-0000-000000000501', (select y from clock)),
+  api_v2.get_council_activity_v2('61000000-0000-0000-0000-000000000501', (select y from clock));
 reset role;
 
 create temporary view a as select c from seen, jsonb_array_elements(overview->'councils') c where who='amal' and c->>'name_ar'='مجلس الكلية';
@@ -177,6 +181,15 @@ select is((select jsonb_agg(jsonb_build_object('no', k->>'action_no', 'overdue',
   'activity lists tasks with who executes them and which are late, without cancelled ones');
 
 select is((select (overview->'summary'->>'total')::int from seen where who='walid'), 0, 'a plain member follows nothing and sees no council');
+select is((select (overview->'summary'->>'total')::int from seen where who='system_admin'), 5,
+  'a system administrator sees every council in their organization without an oversight assignment');
+select ok((select bool_and(not (c->>'leads')::boolean and not (c->>'follows')::boolean)
+    from seen, jsonb_array_elements(overview->'councils') c where who='system_admin'),
+  'organization-wide performance visibility does not invent council leadership or oversight assignments');
+select is((select jsonb_array_length(council->'sessions') from seen where who='system_admin'), 6,
+  'a system administrator may read the performance details of any council in their organization');
+select is((select jsonb_array_length(activity->'topics') from seen where who='system_admin'), 3,
+  'a system administrator may read the activity behind any council in their organization');
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"61000000-0000-0000-0000-000000000102","role":"authenticated"}';
 select throws_ok($$select api_v2.get_council_performance_v2('61000000-0000-0000-0000-000000000501'), api_v2.get_council_activity_v2('61000000-0000-0000-0000-000000000501')$$, '42501', null,

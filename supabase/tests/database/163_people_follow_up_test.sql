@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(10);
 
 create temporary table clock as
 select d t, make_date(extract(year from d)::integer - case when extract(month from d) < 9 then 1 else 0 end, 9, 1) y
@@ -8,12 +8,13 @@ from (select (now() at time zone 'Asia/Riyadh')::date d) x;
 grant all on clock to public;
 
 insert into qarar_core.organizations(id,code,name_ar) values('63000000-0000-0000-0000-000000000001','pp163','الأعضاء');
-insert into auth.users(id,email) select ('63000000-0000-0000-0000-0000000001'||lpad(n::text,2,'0'))::uuid,'u'||n||'@pp163.test' from generate_series(1,4) n;
+insert into auth.users(id,email) select ('63000000-0000-0000-0000-0000000001'||lpad(n::text,2,'0'))::uuid,'u'||n||'@pp163.test' from generate_series(1,5) n;
 insert into qarar_iam.users(id,organization_id,email,full_name_ar,is_system_admin) values
 ('63000000-0000-0000-0000-000000000101','63000000-0000-0000-0000-000000000001','u1@pp163.test','أمل',false),
 ('63000000-0000-0000-0000-000000000102','63000000-0000-0000-0000-000000000001','u2@pp163.test','وليد',false),
 ('63000000-0000-0000-0000-000000000103','63000000-0000-0000-0000-000000000001','u3@pp163.test','سارة',false),
-('63000000-0000-0000-0000-000000000104','63000000-0000-0000-0000-000000000001','u4@pp163.test','خارج النطاق',false);
+('63000000-0000-0000-0000-000000000104','63000000-0000-0000-0000-000000000001','u4@pp163.test','خارج النطاق',false),
+('63000000-0000-0000-0000-000000000105','63000000-0000-0000-0000-000000000001','u5@pp163.test','مسؤول النظام',true);
 insert into qarar_core.governance_unit_types(id,organization_id,code,name_ar,is_council_type) values
 ('63000000-0000-0000-0000-000000000202','63000000-0000-0000-0000-000000000001','c163','مجلس',true);
 insert into qarar_core.governance_units(id,organization_id,unit_type_id,code,name_ar,status) values
@@ -67,6 +68,8 @@ set local "request.jwt.claims"='{"sub":"63000000-0000-0000-0000-000000000101","r
 insert into seen select 'amal', api_v2.get_my_people_follow_up_v2((select y from clock));
 set local "request.jwt.claims"='{"sub":"63000000-0000-0000-0000-000000000102","role":"authenticated"}';
 insert into seen select 'walid', api_v2.get_my_people_follow_up_v2((select y from clock));
+set local "request.jwt.claims"='{"sub":"63000000-0000-0000-0000-000000000105","role":"authenticated"}';
+insert into seen select 'system_admin', api_v2.get_my_people_follow_up_v2((select y from clock));
 reset role;
 create temporary view pp as select p from seen, jsonb_array_elements(f->'people') p where who='amal';
 
@@ -84,6 +87,8 @@ select ok((select f::text !~ 'reject|approve|vote_value' from seen where who='am
 select is((select f->'summary' from seen where who='amal'),
   '{"total":3,"attention":3,"regular":0,"no_activity":0,"present":3,"recorded":4,"voted":1,"eligible":3,"pending_signatures":1,"tasks":2,"tasks_done":1,"tasks_overdue":1}'::jsonb, 'the summary adds the members up');
 select is((select (f->'summary'->>'total')::int from seen where who='walid'), 0, 'a plain member follows no one');
+select is((select (f->'summary'->>'total')::int from seen where who='system_admin'), 4,
+  'a system administrator sees members across every council in their organization');
 select ok(not has_function_privilege('anon','api_v2.get_my_people_follow_up_v2(date)','execute')
   and not has_function_privilege('authenticated','qarar_voting.member_votes_v2(uuid,uuid[])','execute'), 'only signed-in users reach it, and only through api_v2');
 

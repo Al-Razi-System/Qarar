@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(10);
+select plan(11);
 
 create temporary table clock as
 select d t, make_date(extract(year from d - 20)::integer - case when extract(month from d - 20) < 9 then 1 else 0 end, 9, 1) y
@@ -9,10 +9,11 @@ grant all on clock to public;
 create function pg_temp.noon(d date) returns timestamptz language sql as $$ select (d::timestamp + interval '12 hours') at time zone 'Asia/Riyadh' $$;
 
 insert into qarar_core.organizations(id,code,name_ar) values('62000000-0000-0000-0000-000000000001','tf162','الموضوعات');
-insert into auth.users(id,email) select ('62000000-0000-0000-0000-0000000001'||lpad(n::text,2,'0'))::uuid,'u'||n||'@tf162.test' from generate_series(1,2) n;
+insert into auth.users(id,email) select ('62000000-0000-0000-0000-0000000001'||lpad(n::text,2,'0'))::uuid,'u'||n||'@tf162.test' from generate_series(1,3) n;
 insert into qarar_iam.users(id,organization_id,email,full_name_ar,is_system_admin) values
 ('62000000-0000-0000-0000-000000000101','62000000-0000-0000-0000-000000000001','u1@tf162.test','أمل',false),
-('62000000-0000-0000-0000-000000000102','62000000-0000-0000-0000-000000000001','u2@tf162.test','وليد',false);
+('62000000-0000-0000-0000-000000000102','62000000-0000-0000-0000-000000000001','u2@tf162.test','وليد',false),
+('62000000-0000-0000-0000-000000000103','62000000-0000-0000-0000-000000000001','u3@tf162.test','مسؤول النظام',true);
 insert into qarar_core.governance_unit_types(id,organization_id,code,name_ar,is_council_type) values
 ('62000000-0000-0000-0000-000000000202','62000000-0000-0000-0000-000000000001','c162','مجلس',true);
 insert into qarar_core.governance_units(id,organization_id,unit_type_id,code,name_ar,status) values
@@ -58,6 +59,9 @@ set local "request.jwt.claims"='{"sub":"62000000-0000-0000-0000-000000000101","r
 insert into seen select 'amal', api_v2.get_my_topics_follow_up_v2((select y from clock));
 set local "request.jwt.claims"='{"sub":"62000000-0000-0000-0000-000000000102","role":"authenticated"}';
 insert into seen select 'walid', api_v2.get_my_topics_follow_up_v2((select y from clock));
+set local "request.jwt.claims"='{"sub":"62000000-0000-0000-0000-000000000103","role":"authenticated"}';
+insert into seen select 'system_admin', api_v2.get_my_topics_follow_up_v2((select y from clock));
+set local "request.jwt.claims"='{"sub":"62000000-0000-0000-0000-000000000102","role":"authenticated"}';
 reset role;
 create temporary view tp as select t from seen, jsonb_array_elements(f->'topics') t where who='amal';
 
@@ -80,6 +84,8 @@ select is((select f->'by_council' from seen where who='amal'),
 select is((select f->'by_category'->0 from seen where who='amal'),
   '{"name_ar":"بلا تصنيف","total":2,"finished":1,"avg_days_to_finish":15.0}'::jsonb, 'topics are grouped by category, uncategorised ones together');
 select is((select (f->'summary'->>'total')::int from seen where who='walid'), 0, 'someone who leads and follows nothing sees no topic, even ones they submitted');
+select is((select (f->'summary'->>'total')::int from seen where who='system_admin'), 4,
+  'a system administrator sees topics across every council in their organization');
 select is((select jsonb_array_length(api_v2.get_my_topics_follow_up_v2(((select y from clock) + interval '5 years')::date)->'topics') from seen where who='walid'), 0, 'the contract answers for a year without topics');
 select ok(not has_function_privilege('anon','api_v2.get_my_topics_follow_up_v2(date)','execute')
   and not has_function_privilege('authenticated','qarar_governance.get_my_topics_follow_up_v2(date)','execute'), 'only signed-in users reach it, and only through api_v2');
