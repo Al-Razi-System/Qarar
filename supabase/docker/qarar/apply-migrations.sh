@@ -13,10 +13,22 @@ case "$apply_seed" in
     ;;
 esac
 
+# A fresh volume has no auth.sessions until GoTrue starts, and GoTrue starts only
+# after this runner. Migration 20261112050000 copies live sign-ins out of that
+# table once; it has run on shared databases, so it cannot be edited. On a fresh
+# volume only, an empty, marked stand-in lets that copy find nothing, and is
+# always dropped before GoTrue creates the real table. An existing table is never
+# touched: the drop only removes the table carrying this runner's marker.
+drop_migration_stand_ins() {
+  psql -Atq -c "do \$\$ begin if obj_description(to_regclass('auth.sessions'),'pg_class') = 'qarar-migration-stand-in' then drop table auth.sessions; end if; end \$\$;" >/dev/null 2>&1 || true
+  psql -Atq -c "do \$\$ begin if obj_description(to_regnamespace('cron'),'pg_namespace') = 'qarar-migration-stand-in' then drop schema cron cascade; end if; end \$\$;" >/dev/null 2>&1 || true
+}
+
 lock_output=$(mktemp)
 lock_pid=''
 lock_backend_pid=''
 release_migration_lock() {
+  drop_migration_stand_ins
   if [ -n "$lock_backend_pid" ]; then
     psql -Atq -c "select pg_terminate_backend($lock_backend_pid)" >/dev/null 2>&1 || true
   fi
@@ -183,6 +195,27 @@ for applied_version in $applied_versions; do
     exit 1
   fi
 done
+
+psql -v ON_ERROR_STOP=1 -Atq <<'SQL'
+do $$
+begin
+  if to_regclass('auth.sessions') is null then
+    create table auth.sessions(id uuid primary key, user_id uuid, created_at timestamptz, updated_at timestamptz,
+      not_after timestamptz, refreshed_at timestamp, user_agent text, ip inet);
+    comment on table auth.sessions is 'qarar-migration-stand-in';
+  end if;
+  -- Migrations 20261112084000 and 20261112085000 schedule jobs without checking for
+  -- pg_cron, unlike the migrations before them. Where pg_cron is absent (the
+  -- isolated E2E stack), a marked no-op lets them apply; no job runs there.
+  if not exists(select 1 from pg_extension where extname = 'pg_cron') and to_regnamespace('cron') is null then
+    create schema cron;
+    comment on schema cron is 'qarar-migration-stand-in';
+    create function cron.schedule(job_name text, schedule text, command text) returns bigint
+      language sql as 'select 0::bigint';
+  end if;
+end
+$$;
+SQL
 
 for migration in $(find /migrations -maxdepth 1 -type f -name '*.sql' | sort); do
   version=$(basename "$migration" .sql)
