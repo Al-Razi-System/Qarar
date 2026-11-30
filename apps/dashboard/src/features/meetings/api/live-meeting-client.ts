@@ -13,7 +13,15 @@ export async function liveMeetingRpc<T>(contract: string, params: Record<string,
     keepalive: true,
     ...(options.signal ? { signal: options.signal } : {}),
   });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error?.message ?? "تعذر تنفيذ العملية.");
+  // A gateway in front of the app answers a slow request with an HTML page, not JSON. Its parser
+  // message ("Unexpected token '<'…") must never reach the screen.
+  const payload = await response.json().catch(() => null) as { data?: T; error?: { message?: string } } | null;
+  if (!response.ok) {
+    if (payload?.error?.message) throw new Error(payload.error.message);
+    throw new Error(response.status === 502 || response.status === 503 || response.status === 504
+      ? "تأخر خادم قرار في الرد، ولم يُتأكد من تنفيذ العملية. أعد تحميل الغرفة ثم حاول مجددًا."
+      : "تعذر تنفيذ العملية.");
+  }
+  if (!payload) throw new Error("تعذر قراءة رد الخادم. أعد تحميل الغرفة.");
   return payload.data as T;
 }

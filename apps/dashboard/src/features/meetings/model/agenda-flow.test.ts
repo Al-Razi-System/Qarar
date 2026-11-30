@@ -80,11 +80,18 @@ describe("chairActions", () => {
       .toMatch(/^تعادلت الأصوات، فبقي الموضوع في مرحلته من مساره\./);
   });
 
-  it("offers no decision for a rejected result", () => {
+  it("offers the rejection decision after a rejected vote, so assignments can follow", () => {
     const rejected = kinds(item({ agenda_status: "discussed" }), session(), [{ ...approved, result: "rejected" }]);
-    expect(rejected.actions).toEqual([]);
-    expect(rejected.note).toMatch(/^تم توثيق نتيجة التصويت لهذا البند\./);
-    expect(rejected.note).toMatch(/البند التالي/);
+    expect(rejected.actions[0]).toMatchObject({ kind: "decision", label: "صياغة قرار عدم الموافقة" });
+    expect(rejected.note).toMatch(/عند إنهاء الجلسة/);
+  });
+  it("offers the council's decision for a discussed item without a vote", () => {
+    const discussed = kinds(item({ agenda_status: "discussed", requires_voting: false }), session());
+    expect(discussed.actions[0]).toMatchObject({ kind: "decision", label: "صياغة قرار المجلس" });
+  });
+  it("offers nothing more once the discussion-only item has its decision", () => {
+    const decided = kinds(item({ agenda_status: "discussed", requires_voting: false }), session(), [], [{ id: "d", decision_no: "DEC-1", agenda_item_id: "a1", decision_status: "ready_for_approval", decision_text: "أحيط المجلس علماً." }]);
+    expect(decided.actions.some((action) => action.kind === "decision")).toBe(false);
   });
 });
 

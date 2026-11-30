@@ -144,7 +144,7 @@ export function councilMetrics(row: CouncilRow): Metric[] {
 }
 
 const outcome: Record<string, { label: string; tone: Share["tone"] }> = {
-  approval: { label: "موافقة", tone: "primary" }, rejection: { label: "رفض", tone: "danger" }, postponement: { label: "تأجيل", tone: "accent" },
+  approval: { label: "موافقة", tone: "primary" }, rejection: { label: "رفض", tone: "danger" }, acknowledgement: { label: "إحاطة", tone: "link" }, postponement: { label: "تأجيل", tone: "accent" },
   referral: { label: "إحالة", tone: "link" }, return: { label: "إعادة", tone: "warning" }, undecided: { label: "بلا حسم", tone: "muted" },
 };
 

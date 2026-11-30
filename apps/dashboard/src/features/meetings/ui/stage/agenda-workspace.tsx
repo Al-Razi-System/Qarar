@@ -69,7 +69,8 @@ type Props = {
   onRequestReferral?: (item: AgendaDiscussionItem) => void;
   onOpenRound: (item: AgendaDiscussionItem) => void;
   onCloseRound: (round: VotingRound) => void;
-  onCreateDecision: (round: VotingRound, item: AgendaDiscussionItem) => void;
+  /** `round` is the closed round of a voted item, or null for a discussion-only item. */
+  onCreateDecision: (round: VotingRound | null, item: AgendaDiscussionItem) => void;
   onEditDecision: (decision: Decision, item: AgendaDiscussionItem, round: VotingRound | null) => void;
   onComplete: () => void;
 };
@@ -133,7 +134,7 @@ export function AgendaWorkspace({ session, agenda, attachments, topicHistory, ro
     else if (action.kind === "refer") onRequestReferral?.(selected);
     else if (action.kind === "open_round") onOpenRound(selected);
     else if (action.kind === "close_round" && flow.open) onCloseRound(flow.open);
-    else if (action.kind === "decision" && flow.closed) onCreateDecision(flow.closed, selected);
+    else if (action.kind === "decision") onCreateDecision(flow.closed ?? null, selected);
     else if (action.kind === "next_item" && nextItem) { if (controls && onBroadcast) onBroadcast(nextItem.id, "instructions"); else setPicked({ whileCurrent: currentId, itemId: nextItem.id }); }
     else if (action.kind === "edit_decision" && flow.decision) onEditDecision(flow.decision, selected, flow.closed);
   }
@@ -179,7 +180,7 @@ export function AgendaWorkspace({ session, agenda, attachments, topicHistory, ro
   const assignmentNeedsDecision = !flow.decision && manager && !presenting && Boolean(assignments?.data && (assignments.data.viewer.can_issue || assignments.data.viewer.can_propose));
   const decisionTools = assignmentNeedsDecision ? <div className="flex flex-wrap items-center gap-2">
     <Button variant="secondary" disabled>{assignments?.data?.viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>
-    <span className="text-q-caption text-q-text-2">{flow.hasVoting ? "يرتبط التكليف بقرار البند؛ يُتاح بعد حفظ قرار معتمد له." : "هذا البند للمناقشة فقط بلا تصويت، فلا يصدر له قرار ولا يُبنى عليه تكليف. أضف الموضوع بخيار «يتطلب تصويت المجلس» إن أردت قراراً وتكليفاً."}</span>
+    <span className="text-q-caption text-q-text-2">يرتبط التكليف بقرار البند؛ يُتاح بعد صياغة القرار.</span>
   </div> : flow.decision && !presenting && assignments ? <div className="flex flex-wrap items-center gap-2">
     {assignments.error ? <><span className="text-q-caption text-q-danger">{assignments.error}</span><Button variant="secondary" onClick={assignments.onRetry}>إعادة تحميل التكليفات</Button></> : assignments.data && (assignments.data.viewer.can_issue || assignments.data.viewer.can_propose) && assignments.data.options && <Button variant="secondary" disabled={busy} onClick={() => setAssignmentEditorItemId(selected.id)}>{assignments.data.viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>}
   </div> : null;
@@ -232,7 +233,7 @@ export function AgendaWorkspace({ session, agenda, attachments, topicHistory, ro
   if (follower) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-3">
-        {bar}
+        {bar && <div className="overflow-hidden rounded-q-control">{bar}</div>}
         <div className="grid min-h-0 items-start gap-4 lg:flex-1 lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
           <div className="min-w-0">{topic}</div>
           <aside aria-label="طاولة المجلس وجدول الأعمال" className="flex min-w-0 flex-col gap-4">
@@ -257,16 +258,21 @@ export function AgendaWorkspace({ session, agenda, attachments, topicHistory, ro
   return (
     <div className="@container/room h-full min-h-0">
       <div className={cn(
-        "grid gap-4 @3xl/room:h-full @3xl/room:min-h-0 @3xl/room:grid-cols-[4.5rem_minmax(0,1fr)_minmax(19rem,22rem)] @6xl/room:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)_minmax(20rem,25rem)]",
+        "grid gap-3 @3xl/room:h-full @3xl/room:min-h-0 @3xl/room:grid-cols-[4.5rem_minmax(0,1fr)_minmax(20rem,23rem)] @6xl/room:grid-cols-[minmax(13rem,15rem)_minmax(0,1fr)_minmax(22rem,25rem)]",
         presenting && manager && "pb-64 @3xl/room:pb-0",
       )}>
         <div className="order-3 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto">{timeline}</div>
         <div className="@container order-1 flex min-w-0 flex-col gap-3 @3xl/room:order-none @3xl/room:min-h-0">
-          {bar}
-          {stage && <div className="min-h-0 @3xl/room:flex-1">{typeof stage === "function" ? stage(selected.id) : stage}</div>}
+          {/* The table keeps to its own box: on a short screen it scrolls inside it instead of running under the dock. */}
+          {(bar || stage) && (
+            <section aria-label="طاولة المجلس" className="flex min-w-0 flex-col overflow-hidden rounded-q-card border border-q-border bg-q-surface @3xl/room:min-h-0 @3xl/room:flex-1">
+              {bar && <div className="shrink-0 border-b border-q-border">{bar}</div>}
+              {stage && <div className="min-h-0 flex-1 overflow-y-auto">{typeof stage === "function" ? stage(selected.id) : stage}</div>}
+            </section>
+          )}
           {manager && <ControlDock pinned={presenting} item={selected} actions={actions} note={note} busy={busy} blockers={blockers} onAction={run} onComplete={onComplete} decisionTools={decisionTools} progress={{ done: settled, total: ordered.length }} />}
         </div>
-        <div className="order-2 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto">{topic}</div>
+        <div className="order-2 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto @3xl/room:overflow-x-hidden">{topic}</div>
       </div>
     </div>
   );

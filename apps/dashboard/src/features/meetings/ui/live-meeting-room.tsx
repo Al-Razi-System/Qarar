@@ -359,8 +359,9 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       // if someone else saved meanwhile, the server refuses instead of overwriting them.
       return perform(() => roomRpc("update_meeting_decision_text", { p_decision_id: decision.id, p_decision_text: text, p_expected_updated_at: decision.updated_at }), "تم حفظ التعديل على نص القرار.");
     }
-    if (!round) return Promise.resolve(false);
-    return perform(() => roomRpc("create_decision_from_voting_round", { p_voting_round_id: round.id, p_decision_text: text, p_requires_approval: true }), "تم حفظ صياغة القرار وإحالته للاعتماد.");
+    if (round?.result === "approved") return perform(() => roomRpc("create_decision_from_voting_round", { p_voting_round_id: round.id, p_decision_text: text, p_requires_approval: true }), "تم حفظ صياغة القرار وإحالته للاعتماد.");
+    // A rejected vote or a discussion-only item: the server decides the kind of decision from the item's state.
+    return perform(() => roomRpc("record_agenda_item_decision_v2", { p_agenda_item_id: decisionDraft.item.id, p_decision_text: text }), "تم حفظ القرار وإحالته للاعتماد؛ يمكنك الآن إضافة التكليفات.");
   }
 
   async function resolveRejectedVote(resolution: "final_reject" | "return_previous", reason: string) {
@@ -512,6 +513,26 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const steering = session.viewer.mode !== "member" || session.viewer.can_manage_voting;
   const stageProps = { session, agenda, rounds, decisions, referrals: referrals?.referrals, profiles, profilesError };
 
+  const sectionNav = !presenting && tabs.length > 1 ? (
+    <nav aria-label="أقسام غرفة الاجتماع" className="flex w-full gap-1 overflow-x-auto rounded-q-control bg-q-surface-2 p-1 sm:w-auto">
+      {tabs.map((entry) => (
+        <button
+          key={entry.value}
+          type="button"
+          onClick={() => setTab(entry.value)}
+          aria-current={activeTab === entry.value ? "page" : undefined}
+          className={cn(
+            "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-q-control px-3 text-q-ui font-bold transition-colors sm:flex-none",
+            activeTab === entry.value ? "bg-q-primary text-q-on-primary" : "bg-transparent text-q-text hover:bg-q-surface",
+          )}
+        >
+          {entry.label}
+          {entry.count ? <Badge tone="danger">{entry.count}</Badge> : null}
+        </button>
+      ))}
+    </nav>
+  ) : null;
+
   return (
     <div
       ref={roomRef}
@@ -534,31 +555,13 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         onToggleTheme={theme.toggle}
         presentation={session.viewer.can_manage_session ? { active: presenting, onToggle: togglePresentation } : undefined}
         fullscreen={session.viewer.can_manage_session ? undefined : { active: fullscreen, onToggle: toggleFullscreen }}
+        sections={sectionNav}
+        continuationReason={session.meeting.quorum_continuation?.reason ?? null}
       />
 
       {!presenting && activeTab !== "agenda" && ballots}
 
-      {!presenting && tabs.length > 1 && (
-        <nav aria-label="أقسام غرفة الاجتماع" className="flex flex-wrap gap-1 rounded-q-card border border-q-border bg-q-surface p-1">
-          {tabs.map((entry) => (
-            <button
-              key={entry.value}
-              type="button"
-              onClick={() => setTab(entry.value)}
-              aria-current={activeTab === entry.value ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-q-control px-4 text-q-ui font-bold transition-colors",
-                activeTab === entry.value ? "bg-q-primary text-q-on-primary" : "bg-transparent text-q-text hover:bg-q-surface-2",
-              )}
-            >
-              {entry.label}
-              {entry.count ? <Badge tone="danger">{entry.count}</Badge> : null}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      <QuorumDecisionGate session={session} busy={busy} onChoose={async (action, reason) => {
+      <QuorumDecisionGate session={session} busy={busy} showContinuation={false} onChoose={async (action, reason) => {
         const saved = await perform(() => roomRpc("apply_quorum_failure", { p_meeting_id: meetingId, p_action: action, p_reason: reason, p_expected_updated_at: session.meeting.updated_at }), action === "postpone" ? "أُجل الاجتماع لعدم اكتمال النصاب." : "سُجل قرار المتابعة بنصاب غير مكتمل وسيظهر في القرارات والمحضر.");
         if (saved && action === "postpone") router.push("/admin/meetings");
         return saved;

@@ -161,6 +161,11 @@ export function chairActions(
     if (options.nextItemId) actions.push({ kind: "next_item", label: "الانتقال إلى البند التالي" });
     if (flow.decision.can_edit_text) actions.push({ kind: "edit_decision", label: "تعديل القرار" });
     note = `${flow.decision.decision_no} · تم إنشاء القرار. ${nextStepAfterResult(item, flow.closed, true)}`;
+  } else if (flow.closed?.result === "rejected") {
+    // A rejection is a decision of the council too: it is numbered, approved with the minutes, and may carry assignments.
+    actions.push({ kind: "decision", label: "صياغة قرار عدم الموافقة" });
+    if (options.nextItemId) actions.push({ kind: "next_item", label: "الانتقال إلى البند التالي" });
+    note = "انتهى التصويت بعدم الموافقة. صُغ القرار الآن لتضيف عليه التكليفات، وإلا أنشأه النظام بنص عام عند إنهاء الجلسة.";
   } else if (flow.closed) {
     note = `${flow.closed.result === "tied" ? "تعادلت الأصوات، فبقي الموضوع في مرحلته من مساره." : "تم توثيق نتيجة التصويت لهذا البند."} ${nextStepAfterResult(item, flow.closed, false)}`;
   } else if (status === "discussed" && flow.hasVoting) {
@@ -179,7 +184,10 @@ export function chairActions(
   } else if (status === "postponed") {
     note = "أُجّل هذا البند بسبب موثق.";
   } else if (status === "discussed") {
-    note = "اكتملت مناقشة هذا البند.";
+    // A discussion-only item ends with the council's acknowledgement decision (owner decision, 30 November 2026).
+    actions.push({ kind: "decision", label: "صياغة قرار المجلس" });
+    if (options.nextItemId) actions.push({ kind: "next_item", label: "الانتقال إلى البند التالي" });
+    note = "اكتملت مناقشة هذا البند. صُغ ما قرره المجلس (إحاطة أو توصية) لتضيف عليه التكليفات، وإلا سُجل «أحيط المجلس علماً» عند إنهاء الجلسة.";
   }
 
   return { actions, note };

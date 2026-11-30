@@ -18,3 +18,11 @@ it("cancels a stalled vote request without retrying an uncertain write", async (
   await expect(result).rejects.toHaveProperty("name", "AbortError");
   expect(fetcher).toHaveBeenCalledOnce();
 });
+it("says in Arabic that the server is slow when a gateway returns an HTML page instead of JSON", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<!DOCTYPE html><html><body>504 Gateway Time-out</body></html>", { status: 504, headers: { "Content-Type": "text/html" } })));
+  await expect(liveMeetingRpc("set_meeting_broadcast_v2", { p_meeting_id: "m1" })).rejects.toThrow("تأخر خادم قرار في الرد، ولم يُتأكد من تنفيذ العملية. أعد تحميل الغرفة ثم حاول مجددًا.");
+});
+it("never shows a parser message for an unreadable success body", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html></html>", { status: 200 })));
+  await expect(liveMeetingRpc("get_meeting_detail", {})).rejects.toThrow("تعذر قراءة رد الخادم. أعد تحميل الغرفة.");
+});

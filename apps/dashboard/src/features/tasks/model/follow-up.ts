@@ -86,6 +86,7 @@ export function decisionStatusLabel(status: string) {
 export const OUTCOME_KIND_LABEL: Record<string, string> = {
   approval: "موافقة",
   rejection: "عدم موافقة",
+  acknowledgement: "إحاطة",
   undecided: "لم يُحسم",
   postponement: "تأجيل",
   referral: "إحالة",
