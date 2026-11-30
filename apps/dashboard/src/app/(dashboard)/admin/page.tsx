@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { HomeDashboard, type HomeData } from "@/features/home/ui/home-dashboard";
-import { qararRpcV2 } from "@/shared/api/qarar-server";
+import { QararApiError, qararRpcV2 } from "@/shared/api/qarar-server";
 import { logEvent } from "@/shared/observability/logger";
 import { InlineMessage } from "@/shared/ui/inline-message";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -10,17 +11,32 @@ export const metadata: Metadata = { title: "لوحة التحكم" };
 // Every number is the signed-in person's own; never serve another user's cached page.
 export const dynamic = "force-dynamic";
 
-async function loadHome(): Promise<HomeData | null> {
+type HomeLoadResult =
+  | { state: "loaded"; data: HomeData }
+  | { state: "unauthenticated" }
+  | { state: "failed" };
+
+function isAuthenticationFailure(error: unknown) {
+  if (error instanceof Error && error.message === "UNAUTHENTICATED") return true;
+  return error instanceof QararApiError
+    && error.code === "42501"
+    && error.message.trim().toLowerCase() === "authentication required";
+}
+
+async function loadHome(): Promise<HomeLoadResult> {
   try {
-    return await qararRpcV2<HomeData>("get_my_home_v2", {});
+    return { state: "loaded", data: await qararRpcV2<HomeData>("get_my_home_v2", {}) };
   } catch (error) {
+    if (isAuthenticationFailure(error)) return { state: "unauthenticated" };
     logEvent("error", "home.load_failed", { cause: error instanceof Error ? error.message : "unknown" });
-    return null;
+    return { state: "failed" };
   }
 }
 
 export default async function AdminDashboardPage() {
-  const data = await loadHome();
+  const result = await loadHome();
+  if (result.state === "unauthenticated") redirect("/login?next=/admin");
+  const data = result.state === "loaded" ? result.data : null;
   const name = data?.user?.name_ar;
   return (
     <div className="mx-auto max-w-[1480px]">
