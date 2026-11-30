@@ -116,7 +116,7 @@ select is(jsonb_array_length(api_v1.get_attendance_history((select member1_atten
  'attendance history exposes initialization and latest change');
 select throws_ok(
  format('select api_v1.verify_attendance(%L,%L,%L,%L)',(select member2_attendance from s03_state),'present','Stale update','2000-01-01T00:00:00Z'),
- '40001','attendance was modified; refresh before verification','stale attendance verification is blocked');
+ 'PT409','attendance was modified; refresh before verification','stale attendance verification is blocked');
 select is((api_v1.recalculate_meeting_quorum('44000000-0000-0000-0000-000000000081',true)->>'quorum_status'),'met','quorum uses attendance roster snapshot');
 select is((select present_members from public.quorum_snapshots where meeting_id='44000000-0000-0000-0000-000000000081' order by calculated_at desc,id desc limit 1),2,'quorum snapshot stores present count');
 select cmp_ok((select actual_percentage from public.quorum_snapshots where meeting_id='44000000-0000-0000-0000-000000000081' order by calculated_at desc,id desc limit 1),'>=',66.66::numeric,'quorum snapshot stores actual percentage');

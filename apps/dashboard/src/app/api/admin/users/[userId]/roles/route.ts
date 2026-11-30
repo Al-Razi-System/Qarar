@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isConflictCode } from "@/shared/api/conflict";
 import { qararRpcV2 } from "@/shared/api/qarar-server";
 import { logEvent } from "@/shared/observability/logger";
 import { safeAdminError } from "@/shared/security/admin-error";
@@ -8,7 +9,7 @@ type Context = { params: Promise<{ userId: string }> };
 const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 function failure(error: unknown) {
  const traceId=crypto.randomUUID(); const safe=safeAdminError(error,"تعذر تنفيذ إدارة الأدوار. أعد تحميل القائمة للتحقق.",500);
- const status=safe.code==="40001"?409:safe.code==="42501"?403:safe.code==="P0002"?404:["22023","23514","23P01","23505"].includes(safe.code)?400:safe.status;
+ const status=isConflictCode(safe.code)?409:safe.code==="42501"?403:safe.code==="P0002"?404:["22023","23514","23P01","23505"].includes(safe.code)?400:safe.status;
  logEvent("warn","users.roles.failed",{traceId,code:safe.code,cause:error instanceof Error?error.message:"unknown"});
  return NextResponse.json({message:safe.message,traceId},{status,headers:{"Cache-Control":"no-store"}});
 }

@@ -24,7 +24,7 @@ select ok(qarar_iam.actor_can_submit_scoped_v2('83000000-0000-0000-0000-00000000
 select isnt(qarar_iam.actor_can_submit_scoped_v2('83000000-0000-0000-0000-000000000003','83000000-0000-0000-0000-000000000022'),true,'unrelated denied');
 select is((select count(*) from qarar_iam.memberships where user_id='83000000-0000-0000-0000-000000000003'),0::bigint,'no fabricated council membership');
 select lives_ok($$select api_v2.save_user_submission_scope_v2('83000000-0000-0000-0000-000000000003',0,'83000000-0000-0000-0000-000000000010','[{"kind":"council","target_id":"83000000-0000-0000-0000-000000000020","include_descendants":true}]','83000000-0000-0000-0000-000000000030')$$,'immediate retry safely replays');
-select throws_ok($$select api_v2.save_user_submission_scope_v2('83000000-0000-0000-0000-000000000003',0,null,'[]',gen_random_uuid())$$,'40001',null,'stale save denied');
+select throws_ok($$select api_v2.save_user_submission_scope_v2('83000000-0000-0000-0000-000000000003',0,null,'[]',gen_random_uuid())$$,'PT409',null,'stale save denied');
 set local "request.jwt.claims"='{"sub":"83000000-0000-0000-0000-000000000003","role":"authenticated"}';
 select ok(qarar_iam.has_permission('topics.create','83000000-0000-0000-0000-000000000021'),'current user can submit');
 select isnt(qarar_iam.has_permission('topics.vote','83000000-0000-0000-0000-000000000021'),true,'grant cannot widen another permission');
@@ -53,7 +53,7 @@ select is(jsonb_array_length(api_v2.get_user_submission_scope_v2('83000000-0000-
 select lives_ok($$select api_v2.set_user_submission_enabled_v2('83000000-0000-0000-0000-000000000003',2,false,'83000000-0000-0000-0000-000000000070')$$,'same disable request safely replays');
 select lives_ok($$select api_v2.save_user_submission_scope_v2('83000000-0000-0000-0000-000000000003',3,null,'[{"kind":"council","target_id":"83000000-0000-0000-0000-000000000020","include_descendants":true}]',gen_random_uuid())$$,'edit scope of disabled submitter');
 select is(api_v2.get_user_submission_scope_v2('83000000-0000-0000-0000-000000000003')->>'submission_enabled','false','saving scope never silently reenables role');
-select throws_ok($$select api_v2.set_user_submission_enabled_v2('83000000-0000-0000-0000-000000000003',2,true,gen_random_uuid())$$,'40001',null,'stale role enable denied');
+select throws_ok($$select api_v2.set_user_submission_enabled_v2('83000000-0000-0000-0000-000000000003',2,true,gen_random_uuid())$$,'PT409',null,'stale role enable denied');
 select lives_ok($$select api_v2.set_user_submission_enabled_v2('83000000-0000-0000-0000-000000000003',4,true,gen_random_uuid())$$,'enable preserved submitter role');
 set local "request.jwt.claims"='{"sub":"83000000-0000-0000-0000-000000000003","role":"authenticated"}';
 select throws_ok($$select api_v2.set_user_submission_enabled_v2('83000000-0000-0000-0000-000000000003',4,false,gen_random_uuid())$$,'42501',null,'ordinary submitter cannot manage its role');

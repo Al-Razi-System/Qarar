@@ -43,7 +43,7 @@ select throws_ok($$select api_v1.admin_move_council(
  '23503',null,'cross-tenant parents are rejected');
 select throws_ok($$select api_v1.admin_move_council(
  '56000000-0000-0000-0000-000000000032','56000000-0000-0000-0000-000000000034',
- 'stale','2000-01-01')$$,'40001',null,'stale moves are rejected');
+ 'stale','2000-01-01')$$,'PT409',null,'stale moves are rejected');
 select lives_ok($$select api_v1.admin_move_council(
  '56000000-0000-0000-0000-000000000032','56000000-0000-0000-0000-000000000034',
  'إعادة تنظيم',(select updated_at from qarar_core.governance_units where id='56000000-0000-0000-0000-000000000032'))$$,

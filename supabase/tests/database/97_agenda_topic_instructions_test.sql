@@ -89,7 +89,7 @@ set local role authenticated;
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000011","role":"authenticated"}';
 select lives_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','تعليمات خاصة لهذا الموضوع',pg_temp.token())$$,'chair saves per-topic instructions');
 select is(api_v1.get_meeting_detail('97000000-0000-0000-0000-000000000081')#>>'{agenda_items,0,discussion_instructions}','تعليمات خاصة لهذا الموضوع','following stage reads the override');
-select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','قديم','2000-01-01'::timestamptz)$$,'40001',null,'stale token rejected');
+select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','قديم','2000-01-01'::timestamptz)$$,'PT409',null,'stale token rejected');
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000012","role":"authenticated"}';
 select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','مقرر',pg_temp.token())$$,'42501',null,'rapporteur cannot customize');
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000015","role":"authenticated"}';
@@ -102,7 +102,7 @@ delete from qarar_meetings.agenda_items where id='97000000-0000-0000-0000-000000
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000011","role":"authenticated"}';
 select lives_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','نص عند الإدراج',null)$$,'insertion and customization are atomic');
-select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','نص مكرر',null)$$,'40001',null,'duplicate insertion cannot overwrite saved instructions');
+select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','نص مكرر',null)$$,'PT409',null,'duplicate insertion cannot overwrite saved instructions');
 select is(api_v1.get_meeting_detail('97000000-0000-0000-0000-000000000081')#>>'{agenda_items,0,discussion_instructions}','نص عند الإدراج','inserted instructions reach meeting detail');
 reset role;
 update qarar_meetings.meetings set status='scheduled' where id='97000000-0000-0000-0000-000000000081';

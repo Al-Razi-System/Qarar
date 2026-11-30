@@ -68,7 +68,7 @@ select throws_ok($$select api_v1.admin_update_council(
  (select id from qarar_core.governance_units where organization_id=
  '55000000-0000-0000-0000-000000000001' and code='ai_council'),
  'Stale',null,null,'55000000-0000-0000-0000-000000000021',
- null,1,false,'2000-01-01'::timestamptz)$$,'40001',null,
+ null,1,false,'2000-01-01'::timestamptz)$$,'PT409',null,
  'stale council updates are rejected');
 select throws_ok($$select api_v1.admin_create_council(
  'cross_tenant','Cross Tenant',null,null,

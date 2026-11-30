@@ -42,7 +42,7 @@ select ok((select bool_and(status='draft') from qarar_meetings.meetings where go
 create temp table pg_temp.initial_plan_meeting_count as
 select count(*)::integer value from qarar_meetings.meetings where governance_unit_id='93000000-0000-0000-0000-000000000021';
 select is(api_v2.admin_get_council_detail_v2('93000000-0000-0000-0000-000000000021')->'meeting_plan'->>'recurrence','monthly','detail returns saved plan');
-select throws_ok($call$select pg_temp.save_plan('2026-11-01',(select updated_at from qarar_core.governance_units where id='93000000-0000-0000-0000-000000000021'))$call$,'40001','للمجلس خطة اجتماعات محفوظة؛ حدّث بياناته قبل الحفظ','repeat cannot create another draft');
+select throws_ok($call$select pg_temp.save_plan('2026-11-01',(select updated_at from qarar_core.governance_units where id='93000000-0000-0000-0000-000000000021'))$call$,'PT409','للمجلس خطة اجتماعات محفوظة؛ حدّث بياناته قبل الحفظ','repeat cannot create another draft');
 select throws_ok($call$select api_v2.admin_update_council_v2('93000000-0000-0000-0000-000000000022',
  '{"name_ar":"لا يحفظ","unit_type_id":"93000000-0000-0000-0000-000000000020","minimum_active_members":3,"allow_dual_leadership":false}',
  (select updated_at from qarar_core.governance_units where id='93000000-0000-0000-0000-000000000022'),
@@ -52,7 +52,7 @@ select is((select name_ar from qarar_core.governance_units where id='93000000-00
 select is((select count(*)::integer from qarar_meetings.council_meeting_plans_v2 where governance_unit_id='93000000-0000-0000-0000-000000000022'),0,'failed plan creates no record');
 select throws_ok($call$select api_v2.admin_update_council_v2('93000000-0000-0000-0000-000000000022',
  '{"name_ar":"نسخة قديمة","unit_type_id":"93000000-0000-0000-0000-000000000020","minimum_active_members":3,"allow_dual_leadership":false}',
- '2000-01-01T00:00:00Z',null)$call$,'40001','تم تعديل المجلس؛ حدّث البيانات','stale metadata cannot overwrite');
+ '2000-01-01T00:00:00Z',null)$call$,'PT409','تم تعديل المجلس؛ حدّث البيانات','stale metadata cannot overwrite');
 select lives_ok($call$select api_v2.admin_update_council_v2('93000000-0000-0000-0000-000000000021',
  '{"name_ar":"المجلس بعد التعديل","unit_type_id":"93000000-0000-0000-0000-000000000020","minimum_active_members":3,"allow_dual_leadership":false}',
  (select updated_at from qarar_core.governance_units where id='93000000-0000-0000-0000-000000000021'),null)$call$,'metadata edit preserves existing plan');

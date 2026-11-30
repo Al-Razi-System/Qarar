@@ -159,7 +159,7 @@ select is(pg_temp.s104_task((select id from s104_ids where name='proposal'))->>'
 select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0) $$,'42501',null,'the rapporteur cannot confirm');
 select throws_ok($$ select api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='chair'),1) $$,'42501',null,'the rapporteur cannot withdraw an issued assignment');
 select pg_temp.s104_as('a5000000-0000-0000-0000-000000000011');
-select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),5) $$,'40001',null,'a stale screen cannot confirm');
+select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),5) $$,'PT409',null,'a stale screen cannot confirm');
 select is(api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0)->>'status','active','the chair confirms the proposal');
 select is(pg_temp.s104_task((select id from s104_ids where name='proposal'))->>'assigned_unit_id','a5000000-0000-0000-0000-000000000023','the confirmed proposal executes, assigned to the unit');
 select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),1) $$,'23514',null,'an issued assignment is not confirmed twice');

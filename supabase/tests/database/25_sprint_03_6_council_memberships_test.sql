@@ -52,7 +52,7 @@ select is((select role_id from qarar_iam.memberships where organization_id='5700
  '57000000-0000-0000-0000-000000000021'::uuid,'update preserves the role identity');
 select throws_ok($$select api_v1.admin_update_council_membership(
  (select id from qarar_iam.memberships where user_id='57000000-0000-0000-0000-000000000012'),
- null,current_date,current_date+1,'2000-01-01')$$,'40001',null,'stale updates are rejected');
+ null,current_date,current_date+1,'2000-01-01')$$,'PT409',null,'stale updates are rejected');
 select lives_ok($$select api_v1.admin_end_council_membership(
  (select id from qarar_iam.memberships where user_id='57000000-0000-0000-0000-000000000012'),
  current_date+11,'إلغاء التكليف',

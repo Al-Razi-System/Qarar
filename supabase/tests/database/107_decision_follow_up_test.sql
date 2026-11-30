@@ -99,7 +99,7 @@ select throws_ok($$ select api_v2.extend_task_due_date_v2('a8000000-0000-0000-00
 select pg_temp.s107_as('a8000000-0000-0000-0000-000000000011');
 select throws_ok($$ select api_v2.cancel_task_v2('a8000000-0000-0000-0000-0000000000b2','No',pg_temp.s107_token('a8000000-0000-0000-0000-0000000000b2')) $$,'22023',null,'a cancellation needs a reason');
 select throws_ok($$ select api_v2.extend_task_due_date_v2('a8000000-0000-0000-0000-0000000000b1',current_date-1,'Need more time',pg_temp.s107_token('a8000000-0000-0000-0000-0000000000b1')) $$,'22023',null,'a new due date is not in the past');
-select throws_ok($$ select api_v2.extend_task_due_date_v2('a8000000-0000-0000-0000-0000000000b1',current_date+60,'Need more time',now()-interval '1 day') $$,'40001',null,'a stale screen cannot extend');
+select throws_ok($$ select api_v2.extend_task_due_date_v2('a8000000-0000-0000-0000-0000000000b1',current_date+60,'Need more time',now()-interval '1 day') $$,'PT409',null,'a stale screen cannot extend');
 select is(api_v2.extend_task_due_date_v2('a8000000-0000-0000-0000-0000000000b1',current_date+60,'Awaiting the budget',pg_temp.s107_token('a8000000-0000-0000-0000-0000000000b1'))->>'due_date',(current_date+60)::text,'the chair extends the due date');
 select pg_temp.s107_as('a8000000-0000-0000-0000-000000000014');
 select is(api_v2.reassign_task_v2('a8000000-0000-0000-0000-0000000000b1',null,'a8000000-0000-0000-0000-000000000023','The registry owns this',pg_temp.s107_token('a8000000-0000-0000-0000-0000000000b1'))->>'assigned_unit_id','a8000000-0000-0000-0000-000000000023','a governance officer reassigns the task to a unit');

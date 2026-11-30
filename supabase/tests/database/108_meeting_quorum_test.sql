@@ -17,7 +17,7 @@ select is((select quorum_percentage from qarar_meetings.meetings where client_re
 select is((select quorum_percentage from public.governance_units where id='a9000000-0000-0000-0000-000000000022'),80,'council unchanged');
 set local role authenticated;
 select lives_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values(),30)$$,'same receipt replays');
-select throws_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values(),40)$$,'40001',null,'receipt cannot rewrite quorum');
+select throws_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values(),40)$$,'PT409',null,'receipt cannot rewrite quorum');
 select throws_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values(),0)$$,'22023',null,'zero rejected');
 select throws_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values(),101)$$,'22023',null,'over 100 rejected');
 select lives_ok($$select api_v2.save_meeting_with_quorum_v2('create',pg_temp.s108_values()||'{"p_client_request_id":"a9000000-0000-0000-0000-000000000042"}',null)$$,'optional quorum');
@@ -29,7 +29,7 @@ create function pg_temp.s108_edit() returns jsonb language sql security definer 
 set local role authenticated;
 select lives_ok($$select api_v2.save_meeting_with_quorum_v2('update',pg_temp.s108_edit(),60)$$,'edit own draft atomically');
 select is((api_v1.get_meeting_detail((pg_temp.s108_edit()->>'p_meeting_id')::uuid)->>'quorum_percentage')::integer,60,'details expose saved quorum');
-select throws_ok($$select api_v2.save_meeting_with_quorum_v2('update',pg_temp.s108_edit()||'{"p_expected_updated_at":"2000-01-01T00:00:00Z"}',70)$$,'40001',null,'stale edit rejected');
+select throws_ok($$select api_v2.save_meeting_with_quorum_v2('update',pg_temp.s108_edit()||'{"p_expected_updated_at":"2000-01-01T00:00:00Z"}',70)$$,'PT409',null,'stale edit rejected');
 select lives_ok($$select api_v2.save_meeting_with_quorum_v2('series',pg_temp.s108_values()||jsonb_build_object('p_first_date',current_date,'p_frequency','monthly','p_interval_count',1,'p_occurrence_count',2),40)$$,'series stores a quorum for each occurrence');
 reset role;
 select is((select count(*)::integer from qarar_meetings.meetings where organization_id='a9000000-0000-0000-0000-000000000001' and quorum_percentage=40),2,'both occurrences saved');

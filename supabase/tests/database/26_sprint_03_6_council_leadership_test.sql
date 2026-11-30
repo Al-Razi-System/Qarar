@@ -42,7 +42,7 @@ select is((select count(*)::integer from qarar_iam.memberships m join qarar_iam.
 select throws_ok($$select api_v1.admin_assign_council_leadership(
  '58000000-0000-0000-0000-000000000041','58000000-0000-0000-0000-000000000012',
  '58000000-0000-0000-0000-000000000013',current_date,'إعادة',
- '2000-01-01')$$,'40001',null,'stale leadership concurrency token is rejected');
+ '2000-01-01')$$,'PT409',null,'stale leadership concurrency token is rejected');
 select throws_ok($$select api_v1.admin_assign_council_leadership(
  '58000000-0000-0000-0000-000000000041','58000000-0000-0000-0000-000000000012',
  '58000000-0000-0000-0000-000000000012',current_date,'ازدواج',

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isConflictCode } from "@/shared/api/conflict";
 import { NextResponse } from "next/server";
 import { qararRpcV2 } from "@/shared/api/qarar-server";
 import { normalizeAvatar, MAX_AVATAR_BYTES } from "@/shared/security/avatar-image";
@@ -12,7 +13,7 @@ function failure(error: unknown) {
   const traceId = randomUUID();
   const safe = safeAdminError(error, "تعذر تحديث الصورة. أعد تحميلها قبل المحاولة مجددًا.", 503);
   logEvent("warn", "account.avatar.failed", { traceId, code: safe.code, cause: error instanceof Error ? error.message : "unknown" });
-  return NextResponse.json({ message: safe.message, traceId }, { status: safe.code === "40001" ? 409 : safe.status, headers });
+  return NextResponse.json({ message: safe.message, traceId }, { status: isConflictCode(safe.code) ? 409 : safe.status, headers });
 }
 export async function GET(request: Request) {
   try {

@@ -100,7 +100,7 @@ select throws_ok(
         and code='technical_council'),
     'قديم','Stale','Stale','2000-01-01'::timestamptz
   )$$,
-  '40001', null,
+  'PT409', null,
   'stale updates are rejected'
 );
 

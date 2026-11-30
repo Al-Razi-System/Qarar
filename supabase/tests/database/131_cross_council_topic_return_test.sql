@@ -90,7 +90,7 @@ select set_config('request.jwt.claims','{"sub":"d4000000-0000-0000-0000-00000000
 select is((api_v1.get_topic_return_option('d4000000-0000-0000-0000-000000000051','d4000000-0000-0000-0000-000000000071')->>'available')::boolean,true,'contextual chair can return an unlisted proposal');
 select is(api_v1.get_topic_return_option('d4000000-0000-0000-0000-000000000051','d4000000-0000-0000-0000-000000000071')->>'previous_unit_name_ar','المجلس الأول','the UI receives the exact return destination');
 select throws_ok($$select api_v1.return_topic_to_previous_council('d4000000-0000-0000-0000-000000000051','قصير',gen_random_uuid(),0)$$,'22023',null,'reason shorter than ten characters is rejected');
-select throws_ok($$select api_v1.return_topic_to_previous_council('d4000000-0000-0000-0000-000000000051','تحتاج المعاملة إلى استكمال الوثائق',gen_random_uuid(),9)$$,'40001',null,'stale version is rejected');
+select throws_ok($$select api_v1.return_topic_to_previous_council('d4000000-0000-0000-0000-000000000051','تحتاج المعاملة إلى استكمال الوثائق',gen_random_uuid(),9)$$,'PT409',null,'stale version is rejected');
 create temporary table s131_result(value jsonb);
 insert into s131_result select api_v1.return_topic_to_previous_council('d4000000-0000-0000-0000-000000000051','تحتاج المعاملة إلى استكمال الوثائق', 'd4000000-0000-0000-0000-000000000099',0);
 reset role;
@@ -130,7 +130,7 @@ select is((api_v1.get_topic_resubmission_option('d4000000-0000-0000-0000-0000000
 select throws_ok($$select api_v1.resubmit_returned_topic('d4000000-0000-0000-0000-000000000051',gen_random_uuid(),3)$$,'42501',null,'a non-submitter cannot resubmit');
 select set_config('request.jwt.claims','{"sub":"d4000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
 select is((api_v1.get_topic_resubmission_option('d4000000-0000-0000-0000-000000000051')->>'available')::boolean,true,'the submitter receives the resubmit action after return');
-select throws_ok($$select api_v1.resubmit_returned_topic('d4000000-0000-0000-0000-000000000051',gen_random_uuid(),99)$$,'40001',null,'resubmit rejects a stale workflow version');
+select throws_ok($$select api_v1.resubmit_returned_topic('d4000000-0000-0000-0000-000000000051',gen_random_uuid(),99)$$,'PT409',null,'resubmit rejects a stale workflow version');
 select lives_ok($$select api_v1.resubmit_returned_topic('d4000000-0000-0000-0000-000000000051','d4000000-0000-0000-0000-000000000097',3)$$,'submitter can resubmit the completed topic');
 reset role;
 select is((select status||':'||routing_status from qarar_topics.topics where id='d4000000-0000-0000-0000-000000000051'),'approved:routing_ready','resubmitted topic returns to the council proposal queue');

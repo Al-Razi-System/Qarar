@@ -46,7 +46,7 @@ select throws_ok(
   $$select qarar_governance.save_governance_bundle_draft_v2(
     null,null,'52000000-0000-0000-0000-000000000010',
     '{"classification":{"code":"different","name_ar":"تصنيف مختلف"},"topic_type":{"code":"different.topic","name_ar":"موضوع مختلف تماماً"},"version":{"is_governed":true,"acceptance_finality":"complete","rejection_finality":"complete"}}'::jsonb)$$,
-  '40001','استُخدم مفتاح التكرار نفسه لطلب مختلف',
+  'PT409','استُخدم مفتاح التكرار نفسه لطلب مختلف',
   'reusing an idempotency key for different content is rejected'
 );
 select throws_ok(
@@ -77,7 +77,7 @@ select throws_ok(
   $$select qarar_governance.save_governance_bundle_draft_v2(
     (select (payload->>'bundle_id')::uuid from first_save),1,'52000000-0000-0000-0000-000000000012',
     '{"classification":{"code":"academic","name_ar":"تعديل متعارض"},"topic_type":{"code":"academic.program","name_ar":"استحداث برنامج أكاديمي"},"version":{"is_governed":true,"acceptance_finality":"advance","rejection_finality":"complete"}}'::jsonb)$$,
-  '40001','تم تعديل الحزمة في جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة',
+  'PT409','تم تعديل الحزمة في جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة',
   'stale update is rejected with safe Arabic conflict copy'
 );
 

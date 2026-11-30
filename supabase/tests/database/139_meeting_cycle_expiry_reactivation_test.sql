@@ -88,7 +88,7 @@ select ok(exists(select 1 from qarar_audit.audit_logs where entity_id=(select id
 
 select throws_ok($$select api_v2.reactivate_cancelled_meeting_with_reason_v2((select id from cancelled),'قرر الرئيس عقد الاجتماع','2000-01-01')$$,'23514','لا يمكن إعادة تفعيل اجتماع غير ملغى.','a non-cancelled meeting cannot be reactivated');
 select api_v1.transition_meeting((select id from cancelled),'cancelled','إلغاء ثانٍ لاختبار التعارض',(select updated_at from qarar_meetings.meetings where id=(select id from cancelled)));
-select throws_ok($$select api_v2.reactivate_cancelled_meeting_with_reason_v2((select id from cancelled),'قرر الرئيس عقد الاجتماع','2000-01-01')$$,'40001',null,'a stale version is rejected');
+select throws_ok($$select api_v2.reactivate_cancelled_meeting_with_reason_v2((select id from cancelled),'قرر الرئيس عقد الاجتماع','2000-01-01')$$,'PT409',null,'a stale version is rejected');
 select set_config('request.jwt.claim.sub','63900000-0000-0000-0000-000000000011',true);
 select throws_ok($$select api_v2.reactivate_cancelled_meeting_with_reason_v2((select id from cancelled),'قرر الرئيس عقد الاجتماع',(select updated_at from qarar_meetings.meetings where id=(select id from cancelled)))$$,'42501',null,'a user without contextual management cannot reactivate');
 

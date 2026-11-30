@@ -82,7 +82,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select api_v1.review_topic((select topic_id from sprint01_state),'approve',null, now() - interval '1 day')$$,
-  '40001',
+  'PT409',
   'topic was modified; refresh before reviewing',
   'PB-004 rejects stale review'
 );

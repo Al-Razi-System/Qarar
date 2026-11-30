@@ -39,10 +39,10 @@ select lives_ok($call$select api_v2.set_role_permissions_direct_v2(
 select is((select count(*)::integer from qarar_audit.audit_logs where organization_id='93000000-0000-0000-0000-000000000001' and action='iam.role_permissions.direct_save'),1,'replay has no duplicate audit');
 select throws_ok($call$select api_v2.set_role_permissions_direct_v2(
 '93000000-0000-0000-0000-000000000030',array['topics.read'],array[]::text[],
-'93000000-0000-0000-0000-000000000099',null)$call$,'40001','استُخدم طلب الحفظ لبيانات أخرى؛ أعد تحميل الدور','changed replay denied');
+'93000000-0000-0000-0000-000000000099',null)$call$,'PT409','استُخدم طلب الحفظ لبيانات أخرى؛ أعد تحميل الدور','changed replay denied');
 select throws_ok($call$select api_v2.set_role_permissions_direct_v2(
 '93000000-0000-0000-0000-000000000030',array['topics.read'],array[]::text[],
-gen_random_uuid(),null)$call$,'40001','تغيّرت صلاحيات الدور في صفحة أخرى؛ أعد تحميله قبل الحفظ','stale tab cannot overwrite another save');
+gen_random_uuid(),null)$call$,'PT409','تغيّرت صلاحيات الدور في صفحة أخرى؛ أعد تحميله قبل الحفظ','stale tab cannot overwrite another save');
 select throws_ok($call$select api_v2.set_role_permissions_direct_v2(
 '93000000-0000-0000-0000-000000000030',array['not.real'],array['meetings.read'],
 gen_random_uuid(),null)$call$,'22023','إحدى الصلاحيات غير متاحة؛ أعد تحميل الدليل','unknown permission denied');

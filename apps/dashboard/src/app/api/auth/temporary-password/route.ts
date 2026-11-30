@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isConflictCode } from "@/shared/api/conflict";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { qararServiceRpc } from "@/shared/api/qarar-service";
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
     logEvent("warn", "account.temporary_password.failed", { traceId, userId, attempted, code: typeof code === "string" ? code : undefined, cause: error instanceof Error ? error.name : "unknown" });
-    if (code === "40001" && !attempted) return reply("توجد محاولة استبدال أخرى جارية. انتظر قليلًا ثم حاول مجددًا.", 409);
+    if (isConflictCode(typeof code === "string" ? code : null) && !attempted) return reply("توجد محاولة استبدال أخرى جارية. انتظر قليلًا ثم حاول مجددًا.", 409);
     return NextResponse.json({ traceId, uncertain: attempted, message: attempted ? "تعذر تأكيد اكتمال الاستبدال. سجّل الدخول بالكلمة الجديدة أولًا؛ الحساب يبقى محميًا حتى اكتمال العملية." : "تعذر التحقق من الحساب الآن. حاول لاحقًا." }, { status: 503, headers });
   } finally {
     if (claimed && !completed && userId) {

@@ -130,7 +130,7 @@ select is((api_v2.get_meeting_settings_v2()->>'archive_after_days')::integer,30,
 select is((api_v2.get_meeting_settings_v2()->>'academic_year_start_month')::integer,9,'the academic year starts in September by default');
 select throws_ok($$select api_v2.save_meeting_settings_v2(9,0,null)$$,'22023','مدة الأرشفة يجب أن تكون من 1 إلى 365 يومًا.','an archive delay of zero days is refused');
 select lives_ok($$select api_v2.save_meeting_settings_v2(8,10,null)$$,'a manager saves the settings');
-select throws_ok($$select api_v2.save_meeting_settings_v2(8,15,'2000-01-01')$$,'40001',null,'a stale settings version is refused');
+select throws_ok($$select api_v2.save_meeting_settings_v2(8,15,'2000-01-01')$$,'PT409',null,'a stale settings version is refused');
 -- With the year starting in August, 16 Aug–13 Sep 2027 is one year; a session
 -- already held keeps the number and year it was held under.
 select is((select session_sequence_no from weekly where scheduled_date='2027-09-06'),3,'moving the year start to August renumbers the sessions ahead');

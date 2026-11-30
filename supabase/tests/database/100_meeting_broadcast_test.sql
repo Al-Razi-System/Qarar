@@ -91,7 +91,7 @@ select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081
 select is(pg_temp.s100_state()->>'agenda_item_id','a1000000-0000-0000-0000-000000000092','every screen reads the broadcast item');
 select is(pg_temp.s100_state()->>'panel','attachments','every screen reads the broadcast panel');
 select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',0) $$,
-  '40001',null,'a stale revision is refused instead of overwriting the broadcast');
+  'PT409',null,'a stale revision is refused instead of overwriting the broadcast');
 select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000093','instructions',1) $$,
   '22023',null,'an item from another meeting cannot be broadcast');
 select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','minutes',1) $$,

@@ -112,7 +112,7 @@ select throws_ok($$update public.meetings set status='in_progress' where id='b20
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"b2000000-0000-0000-0000-000000000011","role":"authenticated"}';
 select throws_ok($$select api_v2.resume_postponed_meeting_v2('b2000000-0000-0000-0000-000000000081','x',(select updated_at from public.meetings where id='b2000000-0000-0000-0000-000000000081'))$$,'22023',null,'a reason of five characters is required');
-select throws_ok($$select api_v2.resume_postponed_meeting_v2('b2000000-0000-0000-0000-000000000081','تم التأجيل بالخطأ',now()-interval '1 day')$$,'40001',null,'a stale page cannot resume the meeting');
+select throws_ok($$select api_v2.resume_postponed_meeting_v2('b2000000-0000-0000-0000-000000000081','تم التأجيل بالخطأ',now()-interval '1 day')$$,'PT409',null,'a stale page cannot resume the meeting');
 set local "request.jwt.claims"='{"sub":"b2000000-0000-0000-0000-000000000013","role":"authenticated"}';
 select throws_ok($$select api_v2.resume_postponed_meeting_v2('b2000000-0000-0000-0000-000000000081','محاولة عضو غير مخول',(select updated_at from public.meetings where id='b2000000-0000-0000-0000-000000000081'))$$,'42501',null,'an ordinary member cannot resume it');
 select throws_ok($$select api_v1.get_meeting_detail('b2000000-0000-0000-0000-000000000081')$$,'42501',null,'and cannot even read the detail that would offer the action');

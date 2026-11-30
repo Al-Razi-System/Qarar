@@ -108,7 +108,7 @@ select ok(pg_temp.s102_timer('a3000000-0000-0000-0000-000000000092')->>'discussi
 select is((api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',15,0)->>'planned_minutes')::integer,15,'the chair plans a duration for an item');
 select is((pg_temp.s102_timer('a3000000-0000-0000-0000-000000000092')->>'planned_minutes')::integer,15,'every screen reads the planned duration');
 select is(pg_temp.s102_audits(),1::bigint,'planning a duration is audited');
-select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',20,0) $$,'40001',null,'a stale revision is refused');
+select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',20,0) $$,'PT409',null,'a stale revision is refused');
 select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',0,1) $$,'22023',null,'a duration below one minute is refused');
 select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',241,1) $$,'22023',null,'a duration above four hours is refused');
 select is(api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',null,1)->>'planned_minutes',null,'the chair may clear the planned duration');

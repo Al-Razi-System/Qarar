@@ -93,7 +93,7 @@ select pg_temp.s106_as('a7000000-0000-0000-0000-000000000013');
 select ok(pg_temp.s106_list('to_execute') ? 'a7000000-0000-0000-0000-0000000000b1','the assignee finds the task to execute');
 select ok((select (t->>'is_overdue')::boolean from jsonb_array_elements(api_v2.list_my_tasks_v2()->'to_execute') t where t->>'id'='a7000000-0000-0000-0000-0000000000b3'),'a task past its due date is overdue');
 select is(api_v2.get_task_v2('a7000000-0000-0000-0000-0000000000b1')->'viewer'->>'can_start','true','the assignee may start the task');
-select throws_ok($$ select api_v2.start_task_v2('a7000000-0000-0000-0000-0000000000b1',now()-interval '1 day') $$,'40001',null,'a stale screen cannot start the task');
+select throws_ok($$ select api_v2.start_task_v2('a7000000-0000-0000-0000-0000000000b1',now()-interval '1 day') $$,'PT409',null,'a stale screen cannot start the task');
 select is(api_v2.start_task_v2('a7000000-0000-0000-0000-0000000000b1',pg_temp.s106_token('a7000000-0000-0000-0000-0000000000b1'))->>'status','in_progress','the assignee starts the task');
 select throws_ok($$ select api_v2.update_task_progress_v2('a7000000-0000-0000-0000-0000000000b1',150,null,pg_temp.s106_token('a7000000-0000-0000-0000-0000000000b1')) $$,'22023',null,'progress stays within 0 to 99 before completion');
 select is((api_v2.update_task_progress_v2('a7000000-0000-0000-0000-0000000000b1',40,'Draft ready',pg_temp.s106_token('a7000000-0000-0000-0000-0000000000b1'))->>'progress_percent')::integer,40,'the assignee reports progress');

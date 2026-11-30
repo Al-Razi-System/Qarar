@@ -154,7 +154,7 @@ set local "request.jwt.claims"='{"sub":"87000000-0000-0000-0000-000000000012","r
 select throws_ok($$select api_v1.update_meeting_decision_text((select decision_id from s87_state),'Too short',pg_temp.s87_decision_token())$$,
  '22023',null,'a text under ten characters is rejected');
 select throws_ok($$select api_v1.update_meeting_decision_text((select decision_id from s87_state),'Stale wording of the decision.',pg_temp.s87_decision_token()-interval '1 second')$$,
- '40001',null,'a stale token is rejected so one editor cannot overwrite the other');
+ 'PT409',null,'a stale token is rejected so one editor cannot overwrite the other');
 
 -- Allowed: the rapporteur edits, then the chair edits with the new token.
 select is(api_v1.update_meeting_decision_text((select decision_id from s87_state),'Approve the proposal with the amended budget.',pg_temp.s87_decision_token())->>'changed','true','rapporteur edits the decision text');

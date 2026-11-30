@@ -49,7 +49,7 @@ select throws_ok($$select api_v2.reschedule_meeting_session_v2((select id from w
 select throws_ok($$select api_v2.reschedule_meeting_session_v2((select id from weekly_meeting),current_date-extract(dow from current_date)::integer-1,'10:00','12:00','onsite',null,'بسبب',(select updated_at from qarar_meetings.meetings where id=(select id from weekly_meeting)))$$,
   '22023',null,'a reason shorter than five characters is refused');
 select throws_ok($$select api_v2.reschedule_meeting_session_v2((select id from weekly_meeting),current_date-extract(dow from current_date)::integer-1,'10:00','12:00','onsite',null,'تعارض مع اختبارات الفصل','2000-01-01')$$,
-  '40001',null,'a stale version is refused');
+  'PT409',null,'a stale version is refused');
 select lives_ok($$select api_v2.reschedule_meeting_session_v2((select id from weekly_meeting),current_date-extract(dow from current_date)::integer-1,'10:00','12:00','onsite','القاعة الكبرى','تعارض مع اختبارات الفصل',(select updated_at from qarar_meetings.meetings where id=(select id from weekly_meeting)))$$,
   'a stated reason lets the meeting move off its planned day');
 select is((select schedule_exception_reason from qarar_meetings.meetings where id=(select id from weekly_meeting)),'تعارض مع اختبارات الفصل','the reason is kept on the meeting');

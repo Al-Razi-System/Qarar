@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
-vi.mock("../api/meetings-client", () => ({ meetingRpc: rpc }));
+vi.mock("../api/meetings-client", async (importOriginal) => ({ ...(await importOriginal<typeof import("../api/meetings-client")>()), meetingRpc: rpc }));
+import { MeetingApiError } from "../api/meetings-client";
 import { MeetingScheduleDialog } from "./meeting-schedule-dialog";
 
 const planned = {
@@ -73,4 +74,24 @@ it("refuses a day inside the next cycle before sending anything", async () => {
   fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
   expect(await screen.findByText("يقع هذا اليوم في دورة الاجتماع التالية؛ اختر يومًا حتى السبت، 7 نوفمبر 2026.")).toBeVisible();
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it("takes the meeting's current version on a conflict and keeps what the chair typed", async () => {
+  rpc.mockImplementation(async (contract: string, params: Record<string, unknown>) => {
+    if (contract === "reschedule_meeting_session_v2" && params.p_expected_updated_at === "2026-10-01T00:00:00Z") {
+      throw new MeetingApiError("عدّل شخص آخر هذا الاجتماع للتو. حدّث الصفحة ثم أعد المحاولة.", 409, "PT409");
+    }
+    if (contract === "get_meeting_detail") return { ...planned, updated_at: "2026-10-02T09:00:00Z" };
+    return { ...planned, scheduled_date: "2026-10-09" };
+  });
+  const onSaved = vi.fn();
+  render(<MeetingScheduleDialog meeting={planned as never} onClose={vi.fn()} onSaved={onSaved}/>);
+  fill("2026-10-09", "16:00", "18:00");
+  fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
+  expect(await screen.findByText(/تغيّر الاجتماع بعد فتح هذه النافذة/)).toBeVisible();
+  expect(screen.getByLabelText("تاريخ الانعقاد")).toHaveValue("2026-10-09");
+  expect(onSaved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(rpc).toHaveBeenLastCalledWith("reschedule_meeting_session_v2", expect.objectContaining({ p_expected_updated_at: "2026-10-02T09:00:00Z" }));
 });

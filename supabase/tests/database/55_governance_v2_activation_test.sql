@@ -64,7 +64,7 @@ set local "request.jwt.claims"='{"sub":"55000000-0000-0000-0000-000000000004","r
 select throws_ok(
  $$select qarar_governance.activate_governance_bundle_v2(
    (select (payload->>'bundle_id')::uuid from draft),3,current_date,'55000000-0000-0000-0000-000000000012')$$,
- '40001','تم تعديل الحزمة في جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة','stale activation is rejected'
+ 'PT409','تم تعديل الحزمة في جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة','stale activation is rejected'
 );
 create temporary table activated as select qarar_governance.activate_governance_bundle_v2(
  (select (payload->>'bundle_id')::uuid from draft),4,current_date,'55000000-0000-0000-0000-000000000013') payload;

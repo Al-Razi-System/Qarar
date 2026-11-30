@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isConflictCode } from "@/shared/api/conflict";
 import { QararApiError, qararRpc, qararRpcV2, requireQararSession } from "@/shared/api/qarar-server";
 import { logEvent } from "@/shared/observability/logger";
 import { apiError, apiSuccess, requestId } from "@/shared/api/response";
@@ -95,7 +96,7 @@ function errorMessage(code?: string, fallback?: string, hint?: string) {
   if (code === "23514" && raw.includes("policy_scope_assignments_check2")) {
     return "\u0627\u0644\u0646\u0637\u0627\u0642 \u0627\u0644\u0645\u062e\u062a\u0627\u0631 \u064a\u062d\u062a\u0627\u062c \u0625\u0644\u0649 \u062c\u0647\u0629 \u0623\u0648 \u062a\u0635\u0646\u064a\u0641 \u0623\u0648 \u0645\u0633\u062a\u0648\u0649 \u062a\u0646\u0638\u064a\u0645\u064a \u0635\u062d\u064a\u062d.";
   }
-  if (code === "40001") {
+  if (isConflictCode(code)) {
     return "حدث تعارض تزامن: تم تعديل البيانات من مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.";
   }
   if (

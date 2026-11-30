@@ -96,7 +96,7 @@ select is((api_v2.set_agenda_item_downloads_v2('a2000000-0000-0000-0000-00000000
 select is((pg_temp.s101_file()->>'download_allowed')::boolean,true,'the list reports the opened member download policy');
 select is(pg_temp.s101_download_audits(),1::bigint,'the decision is audited');
 select throws_ok($$ select api_v2.set_agenda_item_downloads_v2('a2000000-0000-0000-0000-000000000091',false,0) $$,
-  '40001',null,'a stale revision is refused instead of overwriting the decision');
+  'PT409',null,'a stale revision is refused instead of overwriting the decision');
 
 -- The contextual rapporteur may also decide; a global administrator may not.
 select pg_temp.s101_as('a2000000-0000-0000-0000-000000000012');
@@ -129,7 +129,7 @@ select throws_ok($$ select api_v2.set_meeting_broadcast_document_v2('a2000000-00
 select throws_ok($$ select api_v2.set_meeting_broadcast_document_v2('a2000000-0000-0000-0000-000000000081','a2000000-0000-0000-0000-0000000000a1',0,1) $$,
   '22023',null,'a page below 1 is refused');
 select throws_ok($$ select api_v2.set_meeting_broadcast_document_v2('a2000000-0000-0000-0000-000000000081','a2000000-0000-0000-0000-0000000000a1',4,0) $$,
-  '40001',null,'a stale revision is refused');
+  'PT409',null,'a stale revision is refused');
 select is((api_v2.set_meeting_broadcast_document_v2('a2000000-0000-0000-0000-000000000081','a2000000-0000-0000-0000-0000000000a1',4,1)->>'page')::integer,4,'the controller turns the page');
 
 -- Members follow; they cannot open or close a document.

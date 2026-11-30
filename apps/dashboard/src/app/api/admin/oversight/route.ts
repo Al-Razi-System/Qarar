@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isConflictCode } from "@/shared/api/conflict";
 import { QararApiError, qararRpcV2 } from "@/shared/api/qarar-server";
 import { logEvent } from "@/shared/observability/logger";
 import { isJsonObject, readJsonObject } from "@/shared/security/json-body";
@@ -41,7 +42,7 @@ function failure(error: unknown, contract: string) {
   }
   if (error instanceof QararApiError) {
     if (error.code === "42501" || error.status === 403) return { status: 403, message: "لا تملك صلاحية إدارة متابعة المجالس." };
-    if (error.code === "40001") return { status: 409, message: "تغيّر هذا التعيين منذ فتحته. أعد تحميل الصفحة ثم حاول مجددًا." };
+    if (isConflictCode(error.code)) return { status: 409, message: "تغيّر هذا التعيين منذ فتحته. أعد تحميل الصفحة ثم حاول مجددًا." };
     if (error.code === "P0002") return { status: 404, message: "لم يعد هذا التعيين موجودًا. أعد تحميل الصفحة." };
     if (error.code === "22023") {
       const match = validationMessages.find(([pattern]) => pattern.test(error.message));

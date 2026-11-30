@@ -102,7 +102,7 @@ set local "request.jwt.claims"='{"sub":"57000000-0000-0000-0000-000000000107","r
 set local role authenticated;
 select throws_ok($$select api_v2.admin_save_oversight_assignment_v2(null,'{"holder_kind":"user","target_mode":"subtree","root_unit_id":"57000000-0000-0000-0000-000000000401"}',null,gen_random_uuid())$$,'22023',null,'a person assignment must name the person');
 select throws_ok($$select api_v2.admin_save_oversight_assignment_v2(null,'{"holder_kind":"user","holder_user_id":"57000000-0000-0000-0000-000000000102","target_mode":"selected","council_ids":["57000000-0000-0000-0000-000000000509"]}',null,gen_random_uuid())$$,'22023',null,'a council of another organisation cannot be followed');
-select throws_ok(format($$select api_v2.admin_end_oversight_assignment_v2(%L,'انتهى التكليف',99)$$,(select result->>'id' from saved where name='grad')),'40001',null,'a stale version is rejected');
+select throws_ok(format($$select api_v2.admin_end_oversight_assignment_v2(%L,'انتهى التكليف',99)$$,(select result->>'id' from saved where name='grad')),'PT409',null,'a stale version is rejected');
 select lives_ok(format($$select api_v2.admin_end_oversight_assignment_v2(%L,'انتهى التكليف',%s)$$,(select result->>'id' from saved where name='grad'),(select result->>'version' from saved where name='grad')),'an assignment is ended with a reason');
 reset role;
 select is(pg_temp.scope('57000000-0000-0000-0000-000000000106'),'','an ended assignment grants nothing');

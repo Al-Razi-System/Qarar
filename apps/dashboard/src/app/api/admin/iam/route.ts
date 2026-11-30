@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isConflictCode } from "@/shared/api/conflict";
 import { qararRpc, qararRpcV2 } from "@/shared/api/qarar-server";
 import { safeAdminError } from "@/shared/security/admin-error";
 import { isJsonObject, readJsonObject } from "@/shared/security/json-body";
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
     const status =
       safeError.code === "42501"
         ? 403
-        : safeError.code === "40001" || safeError.code === "23505"
+        : isConflictCode(safeError.code) || safeError.code === "23505"
           ? 409
           : safeError.status;
     return NextResponse.json(

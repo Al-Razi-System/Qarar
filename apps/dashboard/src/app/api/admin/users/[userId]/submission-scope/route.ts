@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isConflictCode } from "@/shared/api/conflict";
 import { qararRpcV2 } from "@/shared/api/qarar-server";
 import { safeAdminError } from "@/shared/security/admin-error";
 import { readJsonObject } from "@/shared/security/json-body";
@@ -8,7 +9,7 @@ type Context = { params: Promise<{ userId: string }> };
 function failure(error: unknown) {
   const traceId = crypto.randomUUID(); const safe = safeAdminError(error, "تعذر حفظ أو تحميل نطاق التقديم.", 500);
   if (safe.status >= 500) console.error("user submission scope failure", { traceId, cause: error });
-  return NextResponse.json({ message: safe.message, traceId }, { status: safe.code === "40001" ? 409 : safe.code === "42501" ? 403 : safe.status });
+  return NextResponse.json({ message: safe.message, traceId }, { status: isConflictCode(safe.code) ? 409 : safe.code === "42501" ? 403 : safe.status });
 }
 export async function GET(_request: Request, context: Context) {
   try {

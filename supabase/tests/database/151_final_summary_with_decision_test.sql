@@ -113,7 +113,7 @@ select throws_ok($$select api_v1.apply_quorum_failure('b5000000-0000-0000-0000-0
 set local "request.jwt.claims"='{"sub":"b5000000-0000-0000-0000-000000000014","role":"authenticated"}';
 select throws_ok($$select api_v1.apply_quorum_failure('b5000000-0000-0000-0000-000000000081','continue','foreign test',now())$$,'P0002',null,'foreign tenant cannot find meeting');
 set local "request.jwt.claims"='{"sub":"b5000000-0000-0000-0000-000000000011","role":"authenticated"}';
-select throws_ok($$select api_v1.apply_quorum_failure('b5000000-0000-0000-0000-000000000081','continue','stale test',now()-interval '1 day')$$,'40001',null,'stale continuation cannot overwrite meeting');
+select throws_ok($$select api_v1.apply_quorum_failure('b5000000-0000-0000-0000-000000000081','continue','stale test',now()-interval '1 day')$$,'PT409',null,'stale continuation cannot overwrite meeting');
 select lives_ok($$select api_v1.apply_quorum_failure('b5000000-0000-0000-0000-000000000081','continue','استكمال الاختبار بقرار الرئيس',(select updated_at from public.meetings where id='b5000000-0000-0000-0000-000000000081'))$$,'chair explicitly continues without fabricating quorum');
 select is(api_v1.get_meeting_session_detail('b5000000-0000-0000-0000-000000000081')->'quorum'->>'quorum_status','not_met','quorum remains not met');
 select is(api_v1.get_meeting_session_detail('b5000000-0000-0000-0000-000000000081')->'meeting'->'quorum_continuation'->>'reason','استكمال الاختبار بقرار الرئيس','meeting exposes audited reason');

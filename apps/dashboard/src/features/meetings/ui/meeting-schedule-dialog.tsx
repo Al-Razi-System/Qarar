@@ -3,7 +3,8 @@ import { Card } from "@/shared/ui/card";
 
 import { useRef, useState } from "react";
 import type { MeetingDetail } from "../model/meeting";
-import { meetingRpc } from "../api/meetings-client";
+import { MeetingApiError, meetingRpc } from "../api/meetings-client";
+import { isConflictCode } from "@/shared/api/conflict";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { InlineMessage } from "@/shared/ui/inline-message";
@@ -46,6 +47,10 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
   const [reason, setReason] = useState(meeting.schedule_exception_reason ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The meeting's version this save is checked against. Adding an agenda item changes the meeting, so
+  // the page's copy can be older than the meeting by the time the chair saves; on a conflict the dialog
+  // takes the current version and keeps what the chair typed.
+  const [version, setVersion] = useState(meeting.updated_at ?? null);
   const sending = useRef(false);
   const planned = plannedLabel(meeting);
   const outside = offPlan(meeting, date);
@@ -63,10 +68,20 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
       const saved = await meetingRpc<MeetingDetail>("reschedule_meeting_session_v2", {
         p_meeting_id: meeting.id, p_scheduled_date: date, p_start_time: start, p_end_time: end,
         p_location_type: locationType, p_location_details: details.trim() || null,
-        p_off_plan_reason: outside ? reason.trim() : null, p_expected_updated_at: meeting.updated_at ?? null,
+        p_off_plan_reason: outside ? reason.trim() : null, p_expected_updated_at: version,
       });
       onSaved(saved);
     } catch (cause) {
+      if (cause instanceof MeetingApiError && isConflictCode(cause.code)) {
+        try {
+          const current = await meetingRpc<MeetingDetail>("get_meeting_detail", { p_meeting_id: meeting.id });
+          setVersion(current.updated_at ?? null);
+          setProblem("تغيّر الاجتماع بعد فتح هذه النافذة، مثل إضافة بند أو تعديل من شخص آخر. حدّثنا نسخته وأبقينا ما أدخلته؛ راجع البيانات ثم احفظ مجددًا.");
+        } catch {
+          setProblem("تغيّر الاجتماع بعد فتح هذه النافذة وتعذر تحميل نسخته الحالية. أغلق النافذة وحدّث الصفحة ثم أعد المحاولة.");
+        }
+        return;
+      }
       setProblem(cause instanceof Error && cause.message ? cause.message : "تعذر حفظ الموعد. أعد المحاولة.");
     } finally { sending.current = false; setPending(false); }
   }

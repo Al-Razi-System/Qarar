@@ -260,7 +260,7 @@ export const buildMinutesPrompt = (meetingValue: unknown, sessionValue: unknown)
 const httpErrorFromRpc = (error: RpcError): HttpError => {
   if (error.code === "P0002") return new HttpError(404, "not_found")
   if (error.code === "42501") return new HttpError(403, "forbidden")
-  if (error.code === "40001" || error.code === "23514") return new HttpError(409, "state_conflict")
+  if (error.code === "PT409" || error.code === "40001" || error.code === "23514") return new HttpError(409, "state_conflict")
   if (error.code === "22023") return new HttpError(422, "invalid_state")
   return new HttpError(503, "api_contract_unavailable")
 }

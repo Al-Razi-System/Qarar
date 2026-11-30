@@ -139,7 +139,7 @@ select pg_temp.s103_as('a4000000-0000-0000-0000-000000000011');
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000022','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'22023',null,'an item is not referred to its own council');
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000024','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'22023',null,'an item is not referred to an inactive unit');
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Why',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'22023',null,'a referral needs a reason of five characters or more');
-select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',now()-interval '1 day') $$,'40001',null,'a stale screen cannot refer');
+select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',now()-interval '1 day') $$,'PT409',null,'a stale screen cannot refer');
 
 -- The chair refers the item.
 select is(api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091'))->>'status','pending','the chair refers the item, pending the unit''s acceptance');
