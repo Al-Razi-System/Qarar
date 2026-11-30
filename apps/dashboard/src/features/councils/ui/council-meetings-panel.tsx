@@ -8,7 +8,7 @@ import { meetingStatusLabels, meetingStatusTone } from "@/features/meetings/mode
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { InlineMessage } from "@/shared/ui/inline-message";
-import type { CouncilDetail } from "../model/types";
+import { inactivePlanLabels, type CouncilDetail } from "../model/types";
 
 type CouncilMeeting = {
   id: string; meeting_no?: string | null; title_ar: string; status: string;
@@ -71,7 +71,9 @@ export function CouncilMeetingsPanel({ council, detail, archived, onEditPlan }: 
         <Fact label="أول اجتماع" value={dayFormat.format(parse(plan.first_meeting_date))} />
         <Fact label="النصاب" value={plan.quorum_percentage != null ? `${plan.quorum_percentage}٪` : "—"} />
         <Fact label="نهاية الخطة" value={plan.ends_on ? dayFormat.format(parse(plan.ends_on)) : "مستمرة"} />
-      </dl> : <InlineMessage tone="warning" className="mt-3">لا توجد خطة اجتماعات لهذا المجلس، ولذلك لا تظهر له اجتماعات في قائمة الاجتماعات.{detail?.can_create_meeting_plan ? " أنشئ الخطة ليولّد النظام اجتماعاته." : ""}</InlineMessage>}
+      </dl> : null}
+      {plan && plan.status && plan.status !== "active" && <InlineMessage tone="warning" className="mt-3">{inactivePlanLabels[plan.status]}: الخطة محفوظة لكنها لا تولّد اجتماعات لهذا المجلس، ولذلك لا تظهر له دورات قادمة.</InlineMessage>}
+      {!plan && <InlineMessage tone="warning" className="mt-3">لا توجد خطة اجتماعات لهذا المجلس، ولذلك لا تظهر له اجتماعات في قائمة الاجتماعات.{detail?.can_create_meeting_plan ? " أنشئ الخطة ليولّد النظام اجتماعاته." : ""}</InlineMessage>}
     </section>
 
     <section aria-label="اجتماعات المجلس" className="rounded-q-card border border-q-border bg-q-surface p-4">

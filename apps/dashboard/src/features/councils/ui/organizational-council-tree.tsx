@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Building2, CalendarClock, ChevronDown, ChevronLeft, CircleDot, FolderTree, Landmark, Layers3, UserRound, UsersRound } from "lucide-react";
-import type { CouncilHierarchyCouncil, CouncilHierarchyData, CouncilOverviewEntry, CouncilOverviewMap } from "../model/types";
+import { inactivePlanLabels, type CouncilHierarchyCouncil, type CouncilHierarchyData, type CouncilOverviewEntry, type CouncilOverviewMap } from "../model/types";
 import { buildOrganizationalCouncilTree, type UnitBranch } from "../model/organizational-council-tree";
 import styles from "./organizational-council-tree.module.css";
 
@@ -57,8 +57,14 @@ function CouncilFacts({ council, entry }: { council: CouncilHierarchyCouncil; en
     <span className={styles.fact}><UsersRound size={12} aria-hidden="true" />{entry.member_count} {entry.member_count === 1 ? "عضو" : "أعضاء"}</span>
     {next
       ? <span className={next.status === "in_progress" ? `${styles.fact} ${styles.live}` : styles.fact}><CalendarClock size={12} aria-hidden="true" />{next.status === "in_progress" ? "منعقد الآن" : `القادم: ${nextDay ?? "بموعد غير محدد"}${next.date_confirmed === false ? " (تقريبي)" : ""}`}</span>
-      : <span className={entry.has_plan || council.status !== "active" ? styles.fact : `${styles.fact} ${styles.warn}`}><CalendarClock size={12} aria-hidden="true" />{entry.has_plan ? "لا اجتماع قادم" : "بلا خطة اجتماعات"}</span>}
+      : <span className={entry.has_plan || council.status !== "active" ? styles.fact : `${styles.fact} ${styles.warn}`}><CalendarClock size={12} aria-hidden="true" />{planFact(entry)}</span>}
   </span>;
+}
+
+function planFact(entry: CouncilOverviewEntry) {
+  if (entry.has_plan) return "لا اجتماع قادم";
+  const status = entry.plan_status;
+  return status && status !== "active" ? inactivePlanLabels[status] : "بلا خطة اجتماعات";
 }
 
 function councilCount(branch: UnitBranch): number {

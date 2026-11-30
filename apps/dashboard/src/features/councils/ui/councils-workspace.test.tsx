@@ -56,3 +56,13 @@ it("ignores a late response belonging to a previous council", async () => {
   expect(screen.getByText("وحدة المجلس الثاني")).toBeVisible();
   expect(screen.queryByText("وحدة الجامعة")).not.toBeInTheDocument();
 });
+it("opens the member's information from the member card", async () => {
+  succeed();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({id:"u",email:"saved@example.test",full_name_ar:"عضو محفوظ",status:"active",memberships:[]}), {status:200})));
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"الأعضاء (1)"}));
+  fireEvent.click(await screen.findByRole("button",{name:"عرض معلومات عضو محفوظ"}));
+  expect(screen.getByRole("dialog",{name:"عضو محفوظ"})).toBeVisible();
+  expect(await screen.findByText("saved@example.test")).toBeVisible();
+  vi.unstubAllGlobals();
+});

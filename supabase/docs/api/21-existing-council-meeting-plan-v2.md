@@ -1,6 +1,6 @@
 # Existing council meeting plan (v2)
 
-`admin_get_council_detail_v2(p_council_id uuid)` returns the existing council detail, `can_create_meeting_plan` (institutional permission predicate) and nullable `meeting_plan` containing id, recurrence, first_meeting_date, ends_on and meeting_type_name_ar. Council-context `governance.units.read` is required; only the caller's organization is read.
+`admin_get_council_detail_v2(p_council_id uuid)` returns the existing council detail, `can_create_meeting_plan` (institutional permission predicate) and nullable `meeting_plan` containing id, status (`draft`, `active`, `paused`, `retired`; only `active` generates meetings, migration `20261130030000`), recurrence, first_meeting_date, ends_on and meeting_type_name_ar. Council-context `governance.units.read` is required; only the caller's organization is read.
 
 `admin_update_council_v2(p_council_id uuid, p_values jsonb, p_expected_updated_at timestamptz, p_meeting_plan jsonb default null)` atomically saves metadata and optionally creates the first plan. `p_values` contains name_ar, name_en, description, unit_type_id, governance_class_id, minimum_active_members and allow_dual_leadership. An optional plan contains meeting_type_id, recurrence, first_meeting_date, ends_on and missed_after_days (default 7).
 

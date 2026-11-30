@@ -57,6 +57,10 @@ describe("CouncilFormDialog", () => {
     expect(screen.getByText("موعد أول اجتماع: 2026-11-01")).toBeVisible();
     expect(screen.queryByLabelText(/^إنشاء خطة اجتماعات/)).not.toBeInTheDocument();
   });
+  it("يقول إن الخطة المسودة لا تولّد اجتماعات", () => {
+    render(<CouncilFormDialog mode="edit" options={options} existingPlan={{id:"plan-1",status:"draft",recurrence:"monthly",first_meeting_date:"2026-10-07",ends_on:null,meeting_type_name_ar:"اجتماع دوري"}} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getByText("الخطة غير مفعّلة: لا تولّد هذه الخطة اجتماعات للمجلس.")).toBeVisible();
+  });
   it("يتيح إضافة خطة عند تعديل مجلس موجود", async () => {
     render(<CouncilFormDialog mode="edit" options={options} onClose={vi.fn()} onSubmit={vi.fn()} />);
     await userEvent.setup().click(screen.getByLabelText(/^إنشاء خطة اجتماعات لهذا المجلس/));

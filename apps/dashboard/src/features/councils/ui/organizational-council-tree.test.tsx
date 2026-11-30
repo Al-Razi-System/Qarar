@@ -55,4 +55,16 @@ describe("OrganizationalCouncilTree", () => {
     render(<OrganizationalCouncilTree data={data} query="عمادة شؤون الطلاب" onSelect={vi.fn()} />);
     expect(screen.queryByText("عمادة شؤون الطلاب")).not.toBeInTheDocument();
   });
+  it("يميّز الخطة غير المفعّلة عن غياب الخطة", () => {
+    const active = { ...data, councils: data.councils.map((council) => ({ ...council, status: "active" as const })) };
+    const entry = { chair_name_ar: "رئيس", member_count: 3, meetings_total: 1, next_meeting: null };
+    render(<OrganizationalCouncilTree data={active} onSelect={vi.fn()} overview={{
+      institution: { ...entry, has_plan: false, plan_status: "draft" },
+      one: { ...entry, has_plan: false, plan_status: null },
+      two: { ...entry, has_plan: true, plan_status: "active" },
+    }} />);
+    expect(within(screen.getByRole("button", { name: "مجلس الأمناء" })).getByText("الخطة غير مفعّلة")).toBeVisible();
+    expect(within(screen.getByRole("button", { name: "مجلس one" })).getByText("بلا خطة اجتماعات")).toBeVisible();
+    expect(within(screen.getByRole("button", { name: "مجلس two" })).getByText("لا اجتماع قادم")).toBeVisible();
+  });
 });

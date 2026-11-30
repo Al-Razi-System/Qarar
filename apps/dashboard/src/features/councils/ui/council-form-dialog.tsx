@@ -5,7 +5,7 @@ import Link from "next/link";
 import { councilRpc } from "../api/councils-client";
 import { Building2, CalendarDays, ChevronDown, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import type { CouncilDetail, CouncilFormOptions, CouncilFormValues } from "../model/types";
+import { inactivePlanLabels, type CouncilDetail, type CouncilFormOptions, type CouncilFormValues } from "../model/types";
 
 const recurrenceNames: Record<string, string> = {weekly:"أسبوعية",monthly:"شهرية",quarterly:"كل ثلاثة أشهر",semiannual:"كل ستة أشهر",annual:"سنوية"};
 
@@ -65,6 +65,7 @@ export function CouncilFormDialog({ options: initialOptions, mode = "create", in
           <p className="text-q-body">{existingPlan.meeting_type_name_ar} · {recurrenceNames[existingPlan.recurrence] ?? "دورية محفوظة"}</p>
           <p className="text-q-caption text-q-text-2">{existingPlan.monthly_week ? `الأسبوع ${["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس"][existingPlan.monthly_week]} من كل شهر · بداية الخطة: ${existingPlan.first_meeting_date.slice(0,7)}` : `موعد أول اجتماع: ${existingPlan.first_meeting_date}`}</p>
           {existingPlan.quorum_percentage && <p className="text-q-caption text-q-text-2">نصاب اجتماعات الخطة: {existingPlan.quorum_percentage}٪</p>}
+          {existingPlan.status && existingPlan.status !== "active" && <p className="text-q-caption font-bold text-q-warning">{inactivePlanLabels[existingPlan.status]}: لا تولّد هذه الخطة اجتماعات للمجلس.</p>}
           <p className="text-q-caption text-q-text-2">تعديل بيانات المجلس لا يغيّر مواعيد الاجتماعات القائمة.</p>
           <Link href="/admin/meetings" className="text-q-ui font-bold text-q-link underline">عرض الاجتماعات</Link>
         </section>}

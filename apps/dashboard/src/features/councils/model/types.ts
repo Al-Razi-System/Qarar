@@ -8,7 +8,16 @@ export type CouncilHierarchyCouncil = CouncilSummary & { scope_unit_id: string |
 /** What the list shows on each council row, from one read for all of them. */
 export type CouncilOverviewEntry = {
   chair_name_ar: string | null; member_count: number; has_plan: boolean; meetings_total: number;
+  /** The plan's own state; absent when the council has no plan. Only an active plan generates meetings. */
+  plan_status?: MeetingPlanStatus | null;
   next_meeting: { id: string; meeting_no?: string | null; status: string; date?: string | null; date_confirmed?: boolean } | null;
+};
+export type MeetingPlanStatus = "draft" | "active" | "paused" | "retired";
+/** What a plan that is not active means for the council, said the same way on every screen. */
+export const inactivePlanLabels: Record<Exclude<MeetingPlanStatus, "active">, string> = {
+  draft: "الخطة غير مفعّلة",
+  paused: "الخطة موقوفة",
+  retired: "الخطة منتهية",
 };
 export type CouncilOverviewMap = Record<string, CouncilOverviewEntry>;
 export type CouncilHierarchyData = { units: CouncilHierarchyUnit[]; councils: CouncilHierarchyCouncil[] };
@@ -41,7 +50,7 @@ export type CouncilSummary = {
 export type CouncilDetail = CouncilSummary & {
   meeting_plan_unavailable?: boolean;
   can_create_meeting_plan?: boolean;
-  meeting_plan?: { id: string; recurrence: string; monthly_week?: number | null; quorum_percentage?: number; first_meeting_date: string; ends_on: string | null; meeting_type_name_ar: string } | null;
+  meeting_plan?: { id: string; status?: MeetingPlanStatus; recurrence: string; monthly_week?: number | null; quorum_percentage?: number; first_meeting_date: string; ends_on: string | null; meeting_type_name_ar: string } | null;
   scope_unit_id?: string | null;
   scope_unit?: Pick<ReferenceOption, "id" | "code" | "name_ar"> | null;
   unit_type: ReferenceOption;
