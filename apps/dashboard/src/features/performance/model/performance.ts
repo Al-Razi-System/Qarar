@@ -12,7 +12,8 @@ export type CouncilRow = {
   state: CouncilState;
   leads?: boolean;
   follows?: boolean;
-  sessions: { on_time: number; late: number; missed: number; overdue: number; upcoming: number; cancelled: number; due: number };
+  /** extraordinary: emergency meetings outside the plan cycle, counted apart and never measured against it. */
+  sessions: { on_time: number; late: number; missed: number; overdue: number; upcoming: number; cancelled: number; due: number; extraordinary?: number };
   marks: Array<{ meeting_id: string; outcome: SessionOutcome; late_days: number; due_on: string }>;
   next_due: string | null;
   attendance: { present: number; recorded: number };
@@ -44,7 +45,7 @@ export type SessionRow = {
   scheduled_on: string;
   held_on: string | null;
   status: string;
-  outcome: SessionOutcome;
+  outcome: SessionOutcome | "extraordinary";
   late_days: number;
   present: number | null;
   recorded: number | null;
@@ -81,6 +82,12 @@ export const percent = (part: number, whole: number) => (whole > 0 ? `${Math.rou
 
 /** One sentence for a council's rhythm, said the way a follower would. */
 export function rhythmSentence(sessions: CouncilRow["sessions"], marks: CouncilRow["marks"]) {
+  const extra = sessions.extraordinary ?? 0;
+  const extraNote = extra === 0 ? "" : extra === 1 ? "، وعقد اجتماعًا استثنائيًا خارج الدورة" : extra === 2 ? "، وعقد اجتماعين استثنائيين خارج الدورة" : `، وعقد ${extra} اجتماعات استثنائية خارج الدورة`;
+  return cycleSentence(sessions, marks) + extraNote;
+}
+
+function cycleSentence(sessions: CouncilRow["sessions"], marks: CouncilRow["marks"]) {
   if (sessions.due === 0) return sessions.upcoming > 0 ? "لم يحِن موعد أي جلسة بعد" : "لا جلسات في هذا العام";
   const notHeld = sessions.missed + sessions.overdue;
   if (notHeld === 0 && sessions.late === 0) return "كل الجلسات في موعدها";
@@ -100,6 +107,7 @@ export function outcomeCaption(session: Pick<SessionRow, "outcome" | "late_days"
     case "missed": return "لم تنعقد";
     case "overdue": return `لم تنعقد، مضى ${days(session.late_days)}`;
     case "cancelled": return "أُلغيت أو أُجّلت";
+    case "extraordinary": return "اجتماع استثنائي خارج الدورة";
     default: return shortDate(session.due_on);
   }
 }
@@ -107,8 +115,9 @@ export function outcomeCaption(session: Pick<SessionRow, "outcome" | "late_days"
 export const compactRhythm = (row: CouncilRow): RhythmSession[] =>
   row.marks.map((mark) => ({ key: mark.meeting_id, outcome: mark.outcome, lateDays: mark.late_days }));
 
+/** The plan cycle's rhythm: an extraordinary meeting is outside it and listed with the sessions instead. */
 export const fullRhythm = (sessions: SessionRow[]): RhythmSession[] =>
-  sessions.map((session) => ({ key: session.meeting_id, outcome: session.outcome, lateDays: session.late_days, heading: monthName(session.due_on), caption: outcomeCaption(session) }));
+  sessions.filter((session): session is SessionRow & { outcome: SessionOutcome } => session.outcome !== "extraordinary").map((session) => ({ key: session.meeting_id, outcome: session.outcome, lateDays: session.late_days, heading: monthName(session.due_on), caption: outcomeCaption(session) }));
 
 /** Targets the bars are drawn against. They describe good practice; they are not database rules. */
 export const targets = { onTime: 0.9, attendance: 0.75, minutesDays: 7, tasks: 0.8 } as const;
@@ -277,7 +286,7 @@ export function peopleMetrics({ summary }: PeopleFollowUp): Metric[] {
   ];
 }
 
-const outcomeWord: Record<SessionOutcome, string> = { on_time: "في موعدها", late: "متأخرة", missed: "لم تنعقد", overdue: "لم تنعقد بعد", cancelled: "ملغاة أو مؤجلة", upcoming: "قادمة" };
+const outcomeWord: Record<SessionRow["outcome"], string> = { extraordinary: "اجتماع استثنائي", on_time: "في موعدها", late: "متأخرة", missed: "لم تنعقد", overdue: "لم تنعقد بعد", cancelled: "ملغاة أو مؤجلة", upcoming: "قادمة" };
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 const col = (header: string, width = 16, tone?: ReportColumn["tone"]): ReportColumn => ({ header, width, tone });
 const stateTones: Record<string, ReportTone> = { "متعثر": "bad", "متوقف": "bad", "يحتاج متابعة": "warn", "مُعاد": "warn", "منتظم": "good", "محسوم": "good" };

@@ -16,7 +16,7 @@ const contracts = new Set([
   "reactivate_cancelled_meeting_v2",
   "search_meetings", "create_meeting", "create_meeting_series", "create_meeting_series_from_existing", "list_meeting_series", "update_meeting_series_recurrence", "get_meeting_detail", "get_completed_meeting_record", "list_meeting_topic_attachments", "update_meeting",
   "transition_meeting", "get_sprint02_form_options",
-  "admin_list_meeting_types", "admin_create_meeting_type", "admin_update_meeting_type",
+  "admin_list_meeting_types", "admin_create_meeting_type", "admin_create_meeting_type_v2", "admin_update_meeting_type",
   "search_eligible_agenda_topics", "add_agenda_item", "remove_agenda_item", "reorder_agenda_items",
   "create_direct_agenda_topic_v2",
   "get_topic_return_option", "return_topic_to_previous_council",

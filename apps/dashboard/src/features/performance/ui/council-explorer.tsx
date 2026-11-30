@@ -16,7 +16,7 @@ const link = "font-semibold text-q-link hover:underline";
 
 const heldTone: Record<SessionRow["outcome"], string> = {
   on_time: "text-q-text", late: "font-semibold text-q-accent-text", missed: "font-semibold text-q-danger",
-  overdue: "font-semibold text-q-danger", cancelled: "text-q-text-3", upcoming: "text-q-text-3",
+  overdue: "font-semibold text-q-danger", cancelled: "text-q-text-3", upcoming: "text-q-text-3", extraordinary: "font-semibold text-q-link",
 };
 
 function heldText(session: SessionRow) {

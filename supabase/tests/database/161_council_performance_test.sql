@@ -128,7 +128,7 @@ select is((select overview->'summary' from seen where who='amal'),
 select is((select jsonb_agg(c->>'state') from seen, jsonb_array_elements(overview->'councils') c where who='amal'),
   '["stalled","attention","attention","regular","inactive"]'::jsonb, 'councils needing attention come first, inactive ones last');
 select is((select c->'sessions' from a),
-  '{"on_time":1,"late":1,"missed":1,"overdue":1,"upcoming":1,"cancelled":1,"due":4}'::jsonb, 'every session lands in exactly one outcome');
+  '{"on_time":1,"late":1,"missed":1,"overdue":1,"upcoming":1,"cancelled":1,"extraordinary":0,"due":4}'::jsonb, 'every session lands in exactly one outcome');
 select is((select jsonb_agg(m->>'outcome') from a, jsonb_array_elements(c->'marks') m),
   '["on_time","late","missed","overdue"]'::jsonb, 'the rhythm lists due sessions in order, without cancelled or upcoming ones');
 select is((select (c->'marks'->1->>'late_days')::int from a), 6, 'a late session carries how many days it was late');
