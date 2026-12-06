@@ -1,5 +1,6 @@
 import type { StagePhase } from "../../model/meeting-stage";
 import type { VotingRound } from "../../model/live-meeting";
+import { voteOutcomeLabel } from "../../model/agenda-flow";
 
 const RING_RADIUS = 80;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
@@ -37,6 +38,7 @@ function VoteResult({ round, compact }: { round: VotingRound; compact: boolean }
   const reject = round.reject_count ?? 0;
   const abstain = round.abstain_count ?? 0;
   const total = approve + reject + abstain;
+  const unanimous = round.resolution_method === "chair_unanimous";
   const parts = [
     { key: "yes", label: "موافق", value: approve, stroke: "text-q-stage-yes", dot: "bg-q-stage-yes" },
     { key: "no", label: "غير موافق", value: reject, stroke: "text-q-stage-no", dot: "bg-q-stage-no" },
@@ -57,9 +59,10 @@ function VoteResult({ round, compact }: { round: VotingRound; compact: boolean }
         </svg>
       )}
       <div className="flex flex-col gap-1 text-right">
-        <span className={compact ? "text-q-ui font-bold" : "text-q-h2 font-bold"}>{verdictLabel[round.result ?? ""] ?? "أُغلقت الجولة"}</span>
+        <span className={compact ? "text-q-ui font-bold" : "text-q-h2 font-bold"}>{unanimous && (round.result === "approved" || round.result === "rejected") ? voteOutcomeLabel(round) : (verdictLabel[round.result ?? ""] ?? "أُغلقت الجولة")}</span>
         {round.tie_break_applied && <span className="text-q-caption font-bold">رُجّح بصوت رئيس المجلس</span>}
-        {parts.map((part) => (
+        {unanimous && <span className="text-q-caption font-bold">بإعلان {round.unanimity_declared_by_name_ar ?? "رئيس المجلس"}</span>}
+        {!unanimous && parts.map((part) => (
           <span key={part.key} className="flex items-center gap-2 text-q-ui font-bold">
             <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-sm ${part.dot}`} />
             {part.label} {part.value}

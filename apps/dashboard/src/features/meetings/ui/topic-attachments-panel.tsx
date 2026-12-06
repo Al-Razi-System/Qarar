@@ -61,13 +61,13 @@ export function TopicAttachmentsPanel({ meetingId, attachments, compact = false,
           const viewable = attachment.mime_type === "application/pdf" || attachment.mime_type.startsWith("image/");
           const viewing = attachment.id === viewingId;
           return (
-            <li key={attachment.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-q-control border bg-q-surface-2 p-3", viewing ? "border-q-primary" : "border-q-border")}>
-              <div className="min-w-0 flex-1">
-                <strong className="block truncate text-q-ui" title={attachment.file_name}>{attachment.file_name}</strong>
+            <li key={attachment.id} className={cn("flex min-w-0 flex-col gap-3 overflow-hidden rounded-q-control border bg-q-surface-2 p-3", viewing ? "border-q-primary" : "border-q-border")}>
+              <div className="min-w-0 max-w-full">
+                <strong className="block truncate text-q-ui" dir="auto" title={attachment.file_name}>{attachment.file_name}</strong>
                 <span className="block text-q-caption text-q-text-2">{[fileKind(attachment.mime_type), formatSize(attachment.file_size_bytes), attachment.description].filter(Boolean).join(" · ")}</span>
                 {!downloadable && <span className="block text-q-caption text-q-text-2">هذا المرفق للعرض داخل النظام فقط.</span>}
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {followsBroadcast ? null : onView
                   ? viewable && (
                     <button type="button" onClick={() => onView(attachment)} aria-pressed={viewing} aria-label={`عرض ${attachment.file_name}`} className={linkClass}>

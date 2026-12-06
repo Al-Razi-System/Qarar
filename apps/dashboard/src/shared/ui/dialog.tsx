@@ -23,9 +23,22 @@ type Props = {
  * user typed when an action fails and shows the error beside the action.
  * Render it inside the themed container so it follows the light or night mode.
  */
+// Open dialogs share one lock so a nested dialog closing does not release the page early.
+let scrollLocks = 0;
+let savedOverflow = "";
+
 export function Dialog({ title, description, onClose, closeDisabled = false, footer, size = "md", scrollContent = false, children }: Props) {
   const titleId = useId();
   const descriptionId = useId();
+
+  useEffect(() => {
+    if (scrollLocks === 0) { savedOverflow = document.body.style.overflow; document.body.style.overflow = "hidden"; }
+    scrollLocks += 1;
+    return () => {
+      scrollLocks -= 1;
+      if (scrollLocks === 0) document.body.style.overflow = savedOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -37,7 +50,7 @@ export function Dialog({ title, description, onClose, closeDisabled = false, foo
 
   return (
     <div
-      className={cn("fixed inset-0 z-[80] grid place-items-center bg-q-scrim", size === "full" ? "overflow-hidden" : "overflow-y-auto p-4")}
+      className={cn("fixed inset-0 z-[80] grid place-items-center bg-q-scrim", size === "full" ? "overflow-hidden" : "overflow-y-auto overscroll-contain p-4")}
       onMouseDown={(event) => { if (event.target === event.currentTarget && !closeDisabled) onClose(); }}
     >
       <div
