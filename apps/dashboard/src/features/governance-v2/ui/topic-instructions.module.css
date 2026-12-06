@@ -1,6 +1,9 @@
 .panel { margin-block: 16px; padding: 18px 20px; border: 1px solid var(--q-border); border-inline-start: 3px solid var(--q-primary); border-radius:var(--q-radius-card); background: var(--q-bg); color: var(--q-text); min-width: 0; }
-.heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--q-primary); }
+.heading { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-align: start; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--q-primary); }
 .heading h3 { margin: 0; font-size: var(--text-q-ui); font-weight: 700; }
 .heading span { margin-inline-start: auto; font-size: var(--text-q-caption); color: var(--q-text-2); }
-.panel>div:last-child { margin-top:12px; }
+.body { margin-top:12px; }
+.chevron, .chevronOpen { transition: transform .15s; }
+.chevronOpen { transform: rotate(180deg); }
+.heading:focus-visible { outline: 2px solid var(--q-primary); outline-offset: 2px; }
 @media (max-width: 640px) { .panel { padding: 14px; } }

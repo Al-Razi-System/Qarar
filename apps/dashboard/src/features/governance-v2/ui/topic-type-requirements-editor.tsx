@@ -9,12 +9,14 @@ function SelectionList({ title, options, selected, onChange, empty }: {
   title: string; options: NamedOption[]; selected: string[]; onChange: (ids: string[]) => void; empty: string;
 }) {
   const [search, setSearch] = useState("");
+  const stale = selected.filter(id => !options.some(item => item.id === id));
   const [initiallySelected] = useState(selected);
   // Items already selected when the list opens come first (and do not jump while ticking) so a "N محدد" count always has visible, uncheckable items behind it.
   const visible = options.filter(item => `${item.name_ar} ${item.document_name ?? ""} ${item.reference_number ?? ""}`.includes(search.trim()))
     .sort((a, b) => Number(initiallySelected.includes(b.id)) - Number(initiallySelected.includes(a.id)));
   return <fieldset className={styles.selectionList}><legend>{title}<span>{selected.length} محدد</span></legend>
     {options.length > 5 && <input aria-label={`بحث في ${title}`} placeholder="ابحث بالاسم…" value={search} onChange={event => setSearch(event.target.value)}/>}
+    {stale.length > 0 && <div role="group" aria-label="بنود لم تعد نافذة">{stale.map(id => <label key={id}><input type="checkbox" checked onChange={() => onChange(selected.filter(value => value !== id))}/><span><strong>بند لم يعد ضمن لائحة نافذة</strong><small>ألغِ تحديده أو اختر ما يقابله من القائمة</small></span></label>)}</div>}
     <div>{visible.map(item => <label key={item.id}><input type="checkbox" checked={selected.includes(item.id)} onChange={event => onChange(event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))}/><span><strong>{item.name_ar}</strong>{item.document_name && <small>{item.document_name}</small>}</span></label>)}</div>
     {!visible.length && <p>{options.length ? "لا توجد نتائج مطابقة." : empty}</p>}
   </fieldset>;

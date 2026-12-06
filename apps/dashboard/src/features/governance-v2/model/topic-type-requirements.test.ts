@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialRequirements, requirementsError, requirementsPayload, seasonText, seasonalDatesFromConfig } from "./topic-type-requirements";
+import { initialRequirements, requirementsError, requirementsPayload, seasonText, seasonalDatesFromConfig, sourceBasisLabels } from "./topic-type-requirements";
 describe("topic type requirements", () => {
   it("saves optional guidance separately from evidence requirements", () => {
     const value = { ...initialRequirements, submissionInstructions: "  أرفق خطة البرنامج\nوقدّم الطلب مبكرًا  ", discussionInstructions: "ناقش مخرجات البرنامج" };
@@ -55,4 +55,10 @@ describe("topic type requirements", () => {
     expect(seasonText([{ month: 3, day: 15 }, { month: 9, day: 1, toMonth: 9, toDay: 30 }])).toBe("15 مارس، 1 – 30 سبتمبر");
     expect(seasonText([{ month: 12, day: 15, toMonth: 1, toDay: 15 }])).toBe("15 ديسمبر – 15 يناير");
   });
+});
+
+it("names each legal basis and flags one the effective regulation no longer offers", () => {
+  const labels = sourceBasisLabels(["a", "gone"], [{ id: "a", name_ar: "مراجعة السياسة", document_name: "لائحة الجامعة", reference_number: "ART-1" }]);
+  expect(labels[0]).toEqual({ id: "a", label: "مراجعة السياسة — لائحة الجامعة · ART-1", current: true });
+  expect(labels[1]).toMatchObject({ id: "gone", current: false });
 });

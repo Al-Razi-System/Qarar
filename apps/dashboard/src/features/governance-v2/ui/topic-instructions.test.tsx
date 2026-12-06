@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { TopicInstructions } from "./topic-instructions";
 it("renders marked Markdown and safe formatting without executing unsafe HTML", () => {
@@ -16,4 +17,16 @@ it("hides empty instructions and sanitizes legacy HTML while rendering safe emph
   expect(screen.getByText("مطلوبة").tagName).toBe("EM");
   expect(screen.queryByText("unsafe")).not.toBeInTheDocument();
   expect(view.container.querySelector("script")).toBeNull();
+});
+
+it("can be collapsed and reopened with a button that states its state", async () => {
+  const user = userEvent.setup();
+  render(<TopicInstructions title="تعليمات التقديم" text="الخطوة الأولى"/>);
+  const toggle = screen.getByRole("button", { name: /تعليمات التقديم/ });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("الخطوة الأولى")).not.toBeInTheDocument();
+  await user.click(toggle);
+  expect(screen.getByText("الخطوة الأولى")).toBeInTheDocument();
 });

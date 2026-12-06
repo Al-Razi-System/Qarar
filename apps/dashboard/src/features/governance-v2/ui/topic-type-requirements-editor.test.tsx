@@ -38,3 +38,15 @@ it("lists the already selected bases first so a count is never unexplained", () 
   expect(boxes[0]).toHaveAccessibleName(/بند د/);
   expect(screen.getByText(/1 محدد/)).toBeInTheDocument();
 });
+
+it("shows a selected basis the effective regulation no longer offers, so it can be removed", async () => {
+  const user = userEvent.setup();
+  let latest: Requirements = { ...initialRequirements, sourceItemIds: ["old"] };
+  const view = render(<TopicTypeRequirementsEditor value={latest} onChange={next => { latest = next; }}
+    sourceItems={[{ id: "a", name_ar: "بند أ" }]} loading={false} error="" onRetry={() => undefined}/>);
+  const stale = screen.getByRole("checkbox", { name: /لم يعد ضمن لائحة نافذة/ });
+  expect(stale).toBeChecked();
+  await user.click(stale);
+  expect(latest.sourceItemIds).toEqual([]);
+  view.unmount();
+});

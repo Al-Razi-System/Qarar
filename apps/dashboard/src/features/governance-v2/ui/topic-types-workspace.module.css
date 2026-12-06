@@ -117,3 +117,6 @@
 /* Keep compact controls usable at desktop and narrow widths. */
 .workspace button, .workspace select, .workspace input:not([type="checkbox"]):not([type="radio"]), .workspace summary { min-height:44px; }
 .workspace button { min-width:44px; }
+.basisList { margin:0; padding:0; list-style:none; display:grid; gap:6px; }
+.basisList li { padding-inline-start:12px; border-inline-start:3px solid var(--q-primary); }
+.basisStale { border-inline-start-color:var(--q-danger)!important; color:var(--q-danger); }
