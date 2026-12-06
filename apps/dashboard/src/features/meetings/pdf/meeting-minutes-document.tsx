@@ -196,11 +196,14 @@ function fitSignature(strokes: SignatureStrokes, width: number, height: number, 
  * The minutes text is generated per item: a title line, then the summary, the decision line and the
  * assignment lines. Reads each item's summary and assignments back out of it, without filler sentences.
  */
-function parseMinuteItems(content: string, items: NonNullable<MeetingDetail["agenda_items"]>) {
-  const lines = content.split(/\r?\n/).map((line) => line.trim());
+export function parseMinuteItems(content: string, items: NonNullable<MeetingDetail["agenda_items"]>) {
+  // The markdown layout marks words with ** and escapes punctuation; the text is read without them.
+  const lines = content.replace(/^qarar:markdown:v1\n/, "").split(/\r?\n/).map((line) => line.trim().replace(/\\([\s\S])/g, "$1").replace(/(\*\*|__)/g, "").replace(/^\*([^*]+)\*$/, "$1").trim());
+  const isTopicLine = (line: string, title: string, order: number) => title && normalizeArabic(line).includes(title)
+    && (new RegExp(`^${order}\\.`).test(line) || /^الموضوع\s+[^:：]+[:：]/.test(line));
   const starts = items.map((item) => {
     const title = normalizeArabic(item.topic?.title_ar ?? "");
-    return lines.findIndex((line) => title && new RegExp(`^${item.agenda_order}\\.`).test(line) && normalizeArabic(line).includes(title));
+    return lines.findIndex((line) => isTopicLine(line, title, item.agenda_order));
   });
   const result = new Map<string, { notes: string | null; assignments: string[] }>();
   items.forEach((item, index) => {
@@ -209,7 +212,9 @@ function parseMinuteItems(content: string, items: NonNullable<MeetingDetail["age
     const end = starts.slice(index + 1).find((value) => value > start) ?? lines.length;
     const block = lines.slice(start + 1, end).filter(Boolean);
     const assignments = block.filter((line) => /^[-•]\s*تكليف/.test(line)).map((line) => line.replace(/^[-•]\s*تكليف\s*[:：]?\s*/, ""));
-    const notes = block.filter((line) => !/^[-•]\s*تكليف/.test(line) && !/^القرار\s+\S+\s*[:：]/.test(line) && !/^لم يسجل ملخص/.test(line) && !/^(النتيجة|القرار)\s*[:：]/.test(line)).join(" ").trim();
+    const notes = block.filter((line) => !/^[-•]\s*تكليف/.test(line) && !/^القرار\s+\S+\s*[:：]/.test(line) && !/^لم يسجل ملخص/.test(line)
+      && !/^(النتيجة|القرار)\s*(\([^)]*\))?\s*[:：]/.test(line) && !/^(جهة التنفيذ|رقم القرار في النظام)\s*[:：]/.test(line) && !/^#{1,6}\s/.test(line))
+      .map((line) => line.replace(/^الحيثيات\s*[:：]\s*/, "")).join(" ").trim();
     result.set(item.id, { notes: notes || null, assignments });
   });
   return result;

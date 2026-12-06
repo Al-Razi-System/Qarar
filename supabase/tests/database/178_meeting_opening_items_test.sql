@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(17);
 insert into qarar_core.organizations(id,code,name_ar) values('78000000-0000-0000-0000-000000000001','open178','افتتاح');
 insert into auth.users(id,email) values('78000000-0000-0000-0000-000000000002','open178a@example.test'),('78000000-0000-0000-0000-000000000005','open178b@example.test'),('78000000-0000-0000-0000-000000000006','open178c@example.test');
 insert into qarar_iam.users(id,organization_id,email,full_name_ar,is_system_admin) values
@@ -73,5 +73,6 @@ reset role;
 select is((select status from qarar_meetings.meeting_opening_items where meeting_id='78000000-0000-0000-0000-000000000010' and item_key='agenda_approval'),'done','the item is done');
 select is((select completed_by_user_id::text from qarar_meetings.meeting_opening_items where meeting_id='78000000-0000-0000-0000-000000000010' and item_key='agenda_approval'),'78000000-0000-0000-0000-000000000005','the chair is recorded');
 select is((select count(*)::int from qarar_audit.audit_logs where action='meetings.opening_item.complete' and entity_id='78000000-0000-0000-0000-000000000010'),1,'the approval is audited once');
+select is(qarar_minutes.plain_minutes_text(E'**قرار** \\* بـ  نص\n  آخر'),'قرار * بـ نص آخر','the plain text of the minutes drops markdown marks and collapses spaces');
 select * from finish();
 rollback;

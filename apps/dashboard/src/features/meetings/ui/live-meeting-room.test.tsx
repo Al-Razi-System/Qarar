@@ -18,7 +18,8 @@ function snapshotOf(handler: (contract: string, params?: unknown) => unknown) {
       "list_meeting_topic_attachments", "list_pending_rejected_vote_resolutions", "list_meeting_item_timers_v2",
       "list_meeting_referrals_v2", "list_meeting_assignments_v2",
     ].map(read));
-    return { session, detail, my_votes, decisions, rounds, attachments, pending_rejections, timers, referrals, assignments, failed_sections: [] };
+    const structure = await read("get_meeting_agenda_structure_v2");
+    return { session, detail, my_votes, decisions, rounds, attachments, pending_rejections, timers, referrals, assignments, ...(structure && !Array.isArray(structure) ? { structure } : {}), failed_sections: [] };
   };
 }
 
@@ -194,6 +195,36 @@ describe("LiveMeetingRoom polling", () => {
     await act(async () => Promise.resolve());
     await act(async () => Source.current.onerror?.());
     expect(screen.queryByText(/انقطع تحديث التصويت/)).not.toBeInTheDocument();
+    view.unmount();
+  });
+
+  it("shows the opening items above the agenda and lets the chair record one", async () => {
+    vi.useFakeTimers();
+    const completed: unknown[] = [];
+    const opening = (done: string[]) => ["agenda_approval", "previous_minutes_approval", "previous_decisions_follow_up"].map((key, index) => ({
+      key, order: index + 1, status: done.includes(key) ? "done" : "pending",
+      title_ar: ["إقرار جدول الأعمال", "إقرار محضر الاجتماع السابق", "متابعة تنفيذ القرارات السابقة"][index],
+    }));
+    const session = { viewer: { user_id: "chair", full_name_ar: "الرئيس", mode: "chair", can_manage_session: true, can_manage_voting: true }, meeting: { id: "m", title_ar: "اجتماع", status: "in_progress", attendance_locked: true }, attendance: [], my_attendance: null, quorum: { quorum_status: "met" }, open_voting_rounds: [] };
+    liveMeetingRpc.mockImplementation(snapshotOf(async (contract: string, params?: unknown) => {
+      if (contract === "get_meeting_session_detail") return session;
+      if (contract === "get_meeting_detail") return { agenda_items: [{ id: "a", agenda_order: 1, agenda_status: "under_discussion", topic: { id: "t", title_ar: "الخطة" } }] };
+      if (contract === "get_meeting_agenda_structure_v2") return { domains: [], items: [], opening_items: opening(completed.length ? ["agenda_approval"] : []), can_complete_opening: true };
+      if (contract === "complete_meeting_opening_item_v2") { completed.push(params); return { domains: [], items: [], opening_items: opening(["agenda_approval"]), can_complete_opening: true }; }
+      if (contract === "list_meeting_item_timers_v2") return { server_now: new Date().toISOString(), timers: [] };
+      if (contract === "list_meeting_referrals_v2") return { referrals: [], destinations: [] };
+      if (contract === "list_meeting_assignments_v2") return { assignments: [], viewer: {}, options: null };
+      if (contract === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
+      return [];
+    }));
+    const view = render(<LiveMeetingRoom meetingId="m" />);
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByRole("heading", { name: "أولاً: الافتتاح" })).toBeInTheDocument();
+    expect(screen.getByText(/إقرار جدول الأعمال/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "تسجيل الإقرار" })[0]); });
+    expect(completed).toEqual([{ p_meeting_id: "m", p_item_key: "agenda_approval" }]);
+    expect(screen.getAllByRole("button", { name: "تسجيل الإقرار" })).toHaveLength(2);
     view.unmount();
   });
 });

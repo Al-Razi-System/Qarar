@@ -4,7 +4,7 @@
 -- Impact map: docs/engineering/impact/MEETING_DECISIONS_MINUTES_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(30);
+select plan(33);
 
 insert into public.organizations(id,code,name_ar) values
 ('a6000000-0000-0000-0000-000000000001','s105','Minutes'),
@@ -149,6 +149,9 @@ select is((select count(*) from jsonb_array_elements(api_v1.list_meeting_decisio
 -- The minutes draft lists every decision and the session's assignments.
 create temp table s105_draft as select api_v1.generate_meeting_minutes_draft('a6000000-0000-0000-0000-000000000081')->>'content_draft' as content;
 select ok((select content from s105_draft) like '%'||(pg_temp.s105_decision('a6000000-0000-0000-0000-000000000092')->>'decision_no')||'%','the minutes number each decision');
+select ok((select content from s105_draft) like E'qarar:markdown:v1\n%','the draft is markdown the rich editor can open');
+select ok((select content from s105_draft) ~ '### [^\n]+\n\n\*\*الموضوع [^:]+:\*\*','topics are grouped under their domain, each opening with «الموضوع …:»');
+select ok((select content from s105_draft) ~ '\*\*الحيثيات:\*\*' and (select content from s105_draft) ~ '\*\*القرار \([0-9]+\):\*\*','each topic carries its grounds and a numbered decision');
 select ok((select content from s105_draft) like '%Update the study plan%Council Member%Council Rapporteur%','the minutes name the assignment, its assignee and its follow-up person');
 select ok((select content from s105_draft) like '%30 يوماً%','the minutes state the assignment''s duration');
 select ok((select content from s105_draft) like '%يتطلب أدلة إنجاز%','the minutes state that evidence is required');
