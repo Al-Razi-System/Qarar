@@ -154,7 +154,7 @@ export function AppShell({ children, access }: { children: ReactNode; access: Ap
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      <main className={`mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${/^\/admin\/meetings\/[^/]+\/live\/?$/.test(pathname) ? "max-w-[2000px]" : "max-w-[1440px]"}`}>{children}</main>
     </div>
   </div>;
 }

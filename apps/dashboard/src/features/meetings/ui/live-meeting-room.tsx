@@ -17,8 +17,8 @@ import { QuorumDecisionGate } from "./quorum-decision-gate";
 import { DecisionComposerDialog } from "./decision-composer-dialog";
 import { MemberCheckInCard } from "./member-check-in-card";
 import { AgendaWorkspace } from "./stage/agenda-workspace";
-import { OpeningItemsList } from "./opening-items-list";
-import type { AgendaStructure } from "../model/agenda-structure";
+import { OpeningStage } from "./stage/opening-stage";
+import { isOpeningPhase, type AgendaStructure } from "../model/agenda-structure";
 import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
 import { ReasonDialog } from "./stage/reason-dialog";
@@ -297,17 +297,19 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     }
   }
 
-  async function completeOpening(key: string) {
+  async function runOpening(contract: "open_meeting_opening_item_v2" | "confirm_meeting_opening_item_v2", params: Record<string, unknown>, failure: string) {
     if (openingActivity.pendingKey) return;
-    setOpeningActivity({ pendingKey: key, error: null });
+    setOpeningActivity({ pendingKey: String(params.p_item_key), error: null });
     try {
-      const updated = await roomRpc<AgendaStructure>("complete_meeting_opening_item_v2", { p_meeting_id: meetingId, p_item_key: key });
+      const updated = await roomRpc<AgendaStructure>(contract, { p_meeting_id: meetingId, ...params });
       if (Array.isArray(updated?.opening_items)) setAgendaStructure(updated);
       setOpeningActivity({ pendingKey: null, error: null });
     } catch (error) {
-      setOpeningActivity({ pendingKey: null, error: error instanceof Error ? error.message : "تعذر تسجيل الإقرار. أعد المحاولة." });
+      setOpeningActivity({ pendingKey: null, error: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : failure });
     }
   }
+  const openOpeningItem = (key: string) => void runOpening("open_meeting_opening_item_v2", { p_item_key: key }, "تعذر فتح مناقشة البند. أعد المحاولة.");
+  const confirmOpeningItem = (key: string, text: string) => void runOpening("confirm_meeting_opening_item_v2", { p_item_key: key, p_resolution_text: text }, "تعذر تسجيل الإقرار. أعد المحاولة.");
   async function perform(action: () => Promise<unknown>, success: string) {
     setBusy(true);
     setNotice(null);
@@ -554,6 +556,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
 
   const ballots = pendingVotes.slice(0, 1).map((vote) => <MemberVoteCard key={vote.voting_round_id} vote={vote} busy={busy || Boolean(activeVotingError)} unavailableReason={activeVotingError} onCast={castVote} />);
   const steering = session.viewer.mode !== "member" || session.viewer.can_manage_voting;
+  const inOpening = isOpeningPhase(agendaStructure, agenda, rounds.length > 0 || decisions.length > 0);
   const stageProps = { session, agenda, rounds, decisions, referrals: referrals?.referrals, profiles, profilesError };
 
   const sectionNav = !presenting && tabs.length > 1 ? (
@@ -623,7 +626,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onLock={() => void perform(() => roomRpc("lock_attendance_roster", { p_meeting_id: meetingId, p_expected_updated_at: session.meeting.updated_at }), "تم تثبيت سجل الحضور واعتماد النصاب.")}
         />
       ) : (
-        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{agendaStructure && agendaStructure.opening_items.length > 0 && <section aria-labelledby="opening-items-title" className="mb-3 grid gap-2"><h3 id="opening-items-title" className="m-0 text-q-h3 font-bold text-q-text">أولاً: الافتتاح</h3><OpeningItemsList items={agendaStructure.opening_items} pendingKey={openingActivity.pendingKey} error={openingActivity.error} onComplete={agendaStructure.can_complete_opening ? (key) => void completeOpening(key) : undefined} /></section>}<AgendaWorkspace
+        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{inOpening && agendaStructure ? <OpeningStage meetingId={meetingId} items={agendaStructure.opening_items} canRun={agendaStructure.can_complete_opening} activity={openingActivity} onOpen={openOpeningItem} onConfirm={confirmOpeningItem} aside={<RoomStage {...stageProps} compact />} /> : <AgendaWorkspace
           structure={agendaStructure}
           stage={(focusItemId) => <RoomStage {...stageProps} focusItemId={focusItemId} />}
           compactStage={(focusItemId) => <RoomStage {...stageProps} compact focusItemId={focusItemId} />}
@@ -656,7 +659,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onCreateDecision={(round, item) => { setNotice(null); setDecisionDraft({ round, item }); }}
           onEditDecision={(decision, item, round) => { setNotice(null); setDecisionDraft({ round, item, decision }); }}
           onComplete={() => { setNotice(null); setCompleteConfirmation(true); }}
-        /></div>
+        />}</div>
       )}
 
       {checkIn && <AttendanceQrDialog meetingId={meetingId} token={checkIn.token} expiresAt={checkIn.expires_at} publicOrigin={publicCheckInOrigin} attendance={session.attendance} viewerUserId={session.viewer.user_id} busy={busy} onVerify={verifyAttendance} onClose={() => setCheckIn(null)} onRenew={() => void createCheckInSession()} />}

@@ -23,7 +23,7 @@ const contracts = new Set([
   "open_meeting_session", "get_meeting_session_start_timing_v2", "get_meeting_session_detail", "list_meeting_member_profiles_v2", "lock_attendance_roster",
   "get_meeting_broadcast_v2", "set_meeting_broadcast_v2", "hand_over_meeting_broadcast_v2",
   "set_meeting_broadcast_document_v2", "set_agenda_item_downloads_v2",
-  "get_meeting_room_snapshot_v2", "get_meeting_agenda_structure_v2", "complete_meeting_opening_item_v2", "list_meeting_item_timers_v2", "set_agenda_item_planned_minutes_v2",
+  "get_meeting_room_snapshot_v2", "get_meeting_agenda_structure_v2", "get_meeting_opening_item_v2", "open_meeting_opening_item_v2", "confirm_meeting_opening_item_v2", "list_meeting_item_timers_v2", "set_agenda_item_planned_minutes_v2",
   "list_meeting_referrals_v2", "refer_agenda_item_v2",
   "list_meeting_assignments_v2", "search_meeting_assignment_options_v2", "preview_meeting_assignment_targets_v2",
   "propose_meeting_assignment_v2", "confirm_meeting_assignment_v2", "withdraw_meeting_assignment_v2",

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgendaDiscussionItem, Attendance, LiveMeetingSession, MemberProfile, MemberProfiles, VotingRound } from "../../model/live-meeting";
-import { MAX_ORBIT_SEATS } from "./council-table";
+import { FULL_SIZE_SEATS } from "./council-table";
 import { RoomStage as ControlledRoomStage } from "./room-stage";
 import { RoomTopBar } from "./room-top-bar";
 import { useRoomTheme } from "./use-room-theme";
@@ -115,12 +115,15 @@ describe("RoomStage", () => {
     expect(screen.getByText("لم يُسجَّل أعضاء في سجل حضور هذا الاجتماع بعد.")).toBeInTheDocument();
   });
 
-  it("lists a large council as a grid instead of an overlapping orbit", () => {
-    const many = Array.from({ length: MAX_ORBIT_SEATS + 1 }, (_, index) => member(index + 1));
-    render(<RoomStage session={sessionOf("member", many)} agenda={agenda} rounds={[]} decisions={[]} />);
-    const seats = within(screen.getByRole("list", { name: "أعضاء المجلس" })).getAllByRole("listitem");
-    expect(seats).toHaveLength(MAX_ORBIT_SEATS + 1);
-    expect(seats[0].style.left).toBe("");
+  it("seats a council of any size around the table: every member once, small seats when large", () => {
+    for (const count of [1, 3, 5, 9, 14, 22, 40]) {
+      const many = Array.from({ length: count }, (_, index) => member(index + 1));
+      const { unmount } = render(<RoomStage session={sessionOf("member", many)} agenda={agenda} rounds={[]} decisions={[]} />);
+      const seats = screen.getAllByRole("list", { name: "أعضاء المجلس" }).flatMap((list) => within(list).getAllByRole("listitem"));
+      expect(seats).toHaveLength(count);
+      expect(FULL_SIZE_SEATS).toBeLessThan(40);
+      unmount();
+    }
   });
 
   it("switches the room to night mode and remembers the choice", async () => {

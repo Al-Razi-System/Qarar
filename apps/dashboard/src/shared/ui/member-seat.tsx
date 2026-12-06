@@ -58,14 +58,14 @@ export function MemberSeat({ name, status, roleLabel, chair = false, onOpen, pho
   const caption = status === "present" ? roleLabel ?? statusLabel.present : statusLabel[status];
   const avatarClass = cn(
     "relative grid place-items-center rounded-full bg-q-seat p-0 font-sans font-bold text-q-text",
-    small ? "h-11 w-11 text-q-ui" : "h-14 w-14 text-q-h3",
+    small ? "h-11 w-11 text-q-ui" : "h-16 w-16 text-q-h3",
     chair && status === "present" ? "border-[3px] border-q-live" : ringClass[status],
     status === "waiting" && "q-seat-waiting",
   );
   const avatar = (
     <>
       {photo
-        ? <Image unoptimized src={photo} alt="" width={56} height={56} onError={() => setFailedPhoto(photo)} className="h-full w-full rounded-full object-cover" />
+        ? <Image unoptimized src={photo} alt="" width={64} height={64} onError={() => setFailedPhoto(photo)} className="h-full w-full rounded-full object-cover" />
         : initialOf(name)}
       {status === "voted" && (
         <span aria-hidden="true" className="absolute -bottom-1 -left-1 grid h-5 w-5 place-items-center rounded-full bg-q-primary text-q-on-primary">
@@ -76,7 +76,7 @@ export function MemberSeat({ name, status, roleLabel, chair = false, onOpen, pho
   );
 
   return (
-    <div className={cn("flex flex-col items-center gap-1 text-center", small ? "w-[72px]" : "w-24", away && "opacity-50", className)}>
+    <div className={cn("flex flex-col items-center gap-1 text-center", small ? "w-[72px]" : "w-28", away && "opacity-50", className)}>
       {onOpen ? (
         <button type="button" onClick={onOpen} aria-label={`بطاقة ${name}`} className={avatarClass}>{avatar}</button>
       ) : (

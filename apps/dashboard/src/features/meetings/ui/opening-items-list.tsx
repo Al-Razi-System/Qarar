@@ -2,20 +2,12 @@
 
 import { CheckCircle2, Circle } from "lucide-react";
 import { Badge } from "@/shared/ui/badge";
-import { Button } from "@/shared/ui/button";
-import { InlineMessage } from "@/shared/ui/inline-message";
 import type { OpeningItem } from "../model/agenda-structure";
 
-type Props = {
-  items: OpeningItem[];
-  /** Present only for the chair and the rapporteur of a meeting in progress. */
-  onComplete?: (key: OpeningItem["key"]) => void;
-  pendingKey?: string | null;
-  error?: string | null;
-};
+type Props = { items: OpeningItem[] };
 
 /** The procedural items every meeting opens with: approved by the council, never voted on as a topic. */
-export function OpeningItemsList({ items, onComplete, pendingKey = null, error = null }: Props) {
+export function OpeningItemsList({ items }: Props) {
   return <div className="grid gap-2">
     <ul className="m-0 grid list-none gap-2 p-0">
       {items.map((item, index) => {
@@ -25,12 +17,9 @@ export function OpeningItemsList({ items, onComplete, pendingKey = null, error =
           <span className="min-w-0 grow basis-60 text-q-body font-semibold text-q-text">{index + 1}. {item.title_ar}</span>
           {done
             ? <Badge tone="success">{item.completed_by_name_ar ? `أُقرّ بواسطة ${item.completed_by_name_ar}` : "أُقرّ"}</Badge>
-            : onComplete
-              ? <Button variant="secondary" pending={pendingKey === item.key} pendingLabel="جارٍ التسجيل…" disabled={pendingKey !== null} onClick={() => onComplete(item.key)}>تسجيل الإقرار</Button>
-              : <Badge tone="neutral">بانتظار الإقرار</Badge>}
+            : <Badge tone={item.status === "in_discussion" ? "live" : "neutral"}>{item.status === "in_discussion" ? "قيد المناقشة" : "بانتظار الإقرار"}</Badge>}
         </li>;
       })}
     </ul>
-    {error && <InlineMessage tone="error">{error}</InlineMessage>}
   </div>;
 }
