@@ -1,0 +1,58 @@
+name: qarar-dashboard-dev
+
+# devqarar in hot-reload mode: `next dev` on the mounted source, so a saved change shows at once.
+# Use this while iterating and trying changes; switch back to docker-compose.remote-dev.yml (the
+# production build) for a stable trial. Only the dashboard service is defined here, so the
+# notification worker keeps running untouched.
+#   docker compose -f docker-compose.remote-dev-hot.yml up -d dashboard-dev
+services:
+  dashboard-dev:
+    image: node:20
+    container_name: qarar-dashboard-dev
+    user: "1001:1001"
+    working_dir: /app
+    command: ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3000"]
+    environment:
+      APP_ORIGIN: https://devqarar.prideidea.com
+      HOME: /tmp
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      QARAR_ALLOWED_DEV_ORIGINS: devqarar.prideidea.com
+      QARAR_NEXT_DIST_DIR: .next-remote-dev
+      PORT: 3000
+      QARAR_SUPABASE_ANON_KEY: ${ANON_KEY}
+      QARAR_SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      QARAR_SUPABASE_URL: http://qarar-dev-supabase-kong:8000
+      QARAR_ACTIVATION_TOKEN_SECRET: ${QARAR_ACTIVATION_TOKEN_SECRET:-${SERVICE_ROLE_KEY}}
+      QARAR_LOGIN_RATE_LIMIT_CLIENT_IP_HEADER: x-qarar-client-ip
+      QARAR_LOGIN_RATE_LIMIT_HMAC_SECRET: ${QARAR_LOGIN_RATE_LIMIT_HMAC_SECRET}
+      QARAR_LOGIN_RATE_LIMIT_REDIS_HOST: qarar-dev-login-rate-limit-redis
+      QARAR_LOGIN_RATE_LIMIT_REDIS_PASSWORD: ${QARAR_LOGIN_RATE_LIMIT_REDIS_PASSWORD}
+      QARAR_LOGIN_RATE_LIMIT_REDIS_PORT: 6379
+      GOVERNANCE_V2_UI_ENABLED: "true"
+      OPENWA_ADMIN_BASE_URL: http://qarar-openwa-test:2785
+      OPENWA_API_KEY_FILE: /run/openwa-data/.api-key
+      OPENWA_SESSION_NAME: qarar-test
+    networks:
+      - fateen_net
+      - qarar_dev
+      - openwa_test
+    restart: unless-stopped
+    volumes:
+      - ./apps/dashboard:/app
+      - openwa_test_data:/run/openwa-data:ro
+
+networks:
+  fateen_net:
+    external: true
+  qarar_dev:
+    external: true
+    name: qarar-dev_default
+  openwa_test:
+    external: true
+    name: qarar-openwa-test-network
+
+volumes:
+  openwa_test_data:
+    external: true
+    name: qarar-openwa-test-data
