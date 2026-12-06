@@ -9,7 +9,10 @@ function SelectionList({ title, options, selected, onChange, empty }: {
   title: string; options: NamedOption[]; selected: string[]; onChange: (ids: string[]) => void; empty: string;
 }) {
   const [search, setSearch] = useState("");
-  const visible = options.filter(item => `${item.name_ar} ${item.document_name ?? ""} ${item.reference_number ?? ""}`.includes(search.trim()));
+  const [initiallySelected] = useState(selected);
+  // Items already selected when the list opens come first (and do not jump while ticking) so a "N محدد" count always has visible, uncheckable items behind it.
+  const visible = options.filter(item => `${item.name_ar} ${item.document_name ?? ""} ${item.reference_number ?? ""}`.includes(search.trim()))
+    .sort((a, b) => Number(initiallySelected.includes(b.id)) - Number(initiallySelected.includes(a.id)));
   return <fieldset className={styles.selectionList}><legend>{title}<span>{selected.length} محدد</span></legend>
     {options.length > 5 && <input aria-label={`بحث في ${title}`} placeholder="ابحث بالاسم…" value={search} onChange={event => setSearch(event.target.value)}/>}
     <div>{visible.map(item => <label key={item.id}><input type="checkbox" checked={selected.includes(item.id)} onChange={event => onChange(event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))}/><span><strong>{item.name_ar}</strong>{item.document_name && <small>{item.document_name}</small>}</span></label>)}</div>

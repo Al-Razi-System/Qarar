@@ -28,3 +28,13 @@ it("lets a seasonal date be a period with its own end, and says so in words", as
   expect(screen.queryByLabelText("شهر نهاية الفترة الموسمية 1")).not.toBeInTheDocument();
   expect(requirementsPayload(latest).schedule.rule_config).toMatchObject({ dates: [{ month: 9, day: 1 }] });
 });
+
+it("lists the already selected bases first so a count is never unexplained", () => {
+  const items = ["أ", "ب", "ج", "د"].map((name, index) => ({ id: `i${index}`, name_ar: `بند ${name}` }));
+  render(<TopicTypeRequirementsEditor value={{ ...initialRequirements, sourceItemIds: ["i3"] }} onChange={() => undefined}
+    sourceItems={items} loading={false} error="" onRetry={() => undefined}/>);
+  const boxes = screen.getAllByRole("checkbox", { name: /بند/ });
+  expect(boxes[0]).toBeChecked();
+  expect(boxes[0]).toHaveAccessibleName(/بند د/);
+  expect(screen.getByText(/1 محدد/)).toBeInTheDocument();
+});
