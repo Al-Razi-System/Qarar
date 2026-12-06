@@ -1,6 +1,8 @@
 begin;
 create extension if not exists pgtap;
 select no_plan();
+-- Fixed clock so the scenario does not drift with the calendar (rolled back with the transaction).
+create or replace function qarar_meetings.organization_today_v2(p_organization_id uuid) returns date language sql stable security definer set search_path to 'pg_catalog' as $$ select '2026-11-01'::date $$;
 
 -- The calendar names a generated session by its council and number.
 insert into qarar_core.organizations(id,code,name_ar) values ('64000000-0000-0000-0000-000000000001','calendar-fields-ci','اختبار التقويم');

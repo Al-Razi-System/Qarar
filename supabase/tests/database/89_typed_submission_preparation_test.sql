@@ -104,7 +104,7 @@ select is((select count(*)::integer from qarar_topics.topic_attachments where or
 select is((select description from qarar_topics.topic_attachments where organization_id='89000000-0000-0000-0000-000000000001' and file_name='proof.png'),'محضر اعتماد البرنامج','optional display name is preserved separately from the physical file name');
 set local role qarar_api_executor;
 select is(api_v2.submit_typed_submission_v2('89000000-0000-0000-0000-000000000050')#>>'{data,idempotent_replay}','true','unknown final response replays safely');
-select is(api_v2.prepare_typed_submission_v2('89000000-0000-0000-0000-000000000050','{"title":"عنوان مختلف للاختبار","description":"وصف اختبار المرفقات قبل التقديم","versionId":"89000000-0000-0000-0000-000000000022","unitId":"89000000-0000-0000-0000-000000000011","evidence":[]}')->>'error_code','MODEL_BUNDLE_NOT_EDITABLE','submitted preparation cannot return to draft');
+select is(api_v2.prepare_typed_submission_v2('89000000-0000-0000-0000-000000000050','{"title":"عنوان مختلف للاختبار","description":"وصف اختبار المرفقات قبل التقديم","versionId":"89000000-0000-0000-0000-000000000022","unitId":"89000000-0000-0000-0000-000000000011","evidence":[]}')->>'error_code','TOPIC_ALREADY_SUBMITTED','submitted preparation cannot return to draft');
 select is(api_v2.get_typed_submission_file_v2('89000000-0000-0000-0000-000000000050','89000000-0000-0000-0000-000000000051')->>'ok','true','submitted file remains accessible to owner');
 reset role;
 select is(qarar_topics.get_topic_requirements_status((select (payload#>>'{data,topic_id}')::uuid from submitted))->>'ready_for_review','true','next review stage sees fulfilled requirements');

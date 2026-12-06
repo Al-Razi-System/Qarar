@@ -1,12 +1,13 @@
 begin;
 create extension if not exists pgtap;
 select no_plan();
-select is((qarar_meetings.council_month_week_window_v2('2026-10-11',1)->>'starts_on')::date,'2026-10-01'::date,'first week starts at day 1');
-select is((qarar_meetings.council_month_week_window_v2('2026-10-11',2)->>'ends_on')::date,'2026-10-14'::date,'second week ends at day 14');
-select is((qarar_meetings.council_month_week_window_v2('2026-10-11',3)->>'starts_on')::date,'2026-10-15'::date,'third week starts at day 15');
+create or replace function qarar_meetings.organization_today_v2(p_organization_id uuid) returns date language sql stable security definer set search_path to 'pg_catalog' as $$ select '2027-01-10'::date $$;
+select is((qarar_meetings.council_month_week_window_v2('2027-01-11',1)->>'starts_on')::date,'2027-01-01'::date,'first week starts at day 1');
+select is((qarar_meetings.council_month_week_window_v2('2027-01-11',2)->>'ends_on')::date,'2027-01-14'::date,'second week ends at day 14');
+select is((qarar_meetings.council_month_week_window_v2('2027-01-11',3)->>'starts_on')::date,'2027-01-15'::date,'third week starts at day 15');
 select is((qarar_meetings.council_month_week_window_v2('2028-02-01',5)->>'ends_on')::date,'2028-02-29'::date,'leap February final week');
 select throws_ok($$select qarar_meetings.council_month_week_window_v2('2026-02-01',5)$$,'22023','لا يوجد هذا الأسبوع في الشهر المختار','nonexistent fifth week denied');
-select throws_ok($$select qarar_meetings.council_month_week_window_v2('2026-10-01',0)$$,'22023','اختر أسبوعاً شهرياً صحيحاً','invalid week denied');
+select throws_ok($$select qarar_meetings.council_month_week_window_v2('2027-01-01',0)$$,'22023','اختر أسبوعاً شهرياً صحيحاً','invalid week denied');
 
 insert into qarar_core.organizations(id,code,name_ar) values
 ('93000000-0000-0000-0000-000000000001','permission-matrix-test','اختبار المنح والسحب');
@@ -39,23 +40,23 @@ insert into qarar_meetings.meeting_types(id,organization_id,code,name_ar) values
 
 insert into qarar_meetings.council_meeting_plans_v2(id,organization_id,governance_unit_id,meeting_type_id,recurrence,monthly_week,first_meeting_date,status,created_by_user_id)
 values('93000000-0000-0000-0000-000000000081','93000000-0000-0000-0000-000000000001',
-'93000000-0000-0000-0000-000000000021','93000000-0000-0000-0000-000000000080','monthly',2,'2026-10-08','active','93000000-0000-0000-0000-000000000010');
+'93000000-0000-0000-0000-000000000021','93000000-0000-0000-0000-000000000080','monthly',2,'2027-01-08','active','93000000-0000-0000-0000-000000000010');
 select cmp_ok((select count(*)::integer from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081'),'>=',12,'the complete rolling cycle is materialized');
 create temp table pg_temp.initial_plan_meetings as
 select id,planned_window_start,planned_window_end from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081';
-select is((select planned_window_end from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'),'2026-10-14'::date,'draft has the full window');
-select ok((select not schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'),'anchor is not an actual confirmed date');
-select ok(not (api_v1.get_meeting_detail((select id from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'))#>>'{capabilities,can_schedule}')::boolean,'backend capability does not offer predictable rejection');
-select throws_ok($q$update qarar_meetings.meetings set status='scheduled' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'55000','حدد يوم الاجتماع ووقت انعقاده قبل الجدولة.','cannot schedule unconfirmed anchor');
-select throws_ok($q$update qarar_meetings.meetings set scheduled_date='2026-10-22',start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'22023','هذا اليوم خارج أسبوع الاجتماع المخطط؛ اكتب سبب انعقاده فيه.','confirmation must be inside window');
-select lives_ok($q$update qarar_meetings.meetings set scheduled_date='2026-10-12',start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'explicit date and times confirm meeting');
-select ok((select schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'),'stored confirmation is true');
-select ok((api_v1.get_meeting_detail((select id from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'))#>>'{capabilities,can_schedule}')::boolean,'confirmed draft enables permitted scheduling');
-select lives_ok($q$update qarar_meetings.meetings set start_time=null,end_time=null where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'draft may clear its time');
-select ok((select not schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'),'clearing time removes confirmation');
-select throws_ok($q$update qarar_meetings.meetings set status='scheduled' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'55000','حدد يوم الاجتماع ووقت انعقاده قبل الجدولة.','cleared times cannot be scheduled');
-select lives_ok($q$update qarar_meetings.meetings set start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2026-10-08'$q$,'valid times restore confirmation');
-select lives_ok($q$select qarar_meetings.create_council_plan_occurrence_v2('93000000-0000-0000-0000-000000000081','2026-10-01')$q$,'retry after changing actual date returns same window');
+select is((select planned_window_end from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'),'2027-01-14'::date,'draft has the full window');
+select ok((select not schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'),'anchor is not an actual confirmed date');
+select ok(not (api_v1.get_meeting_detail((select id from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'))#>>'{capabilities,can_schedule}')::boolean,'backend capability does not offer predictable rejection');
+select throws_ok($q$update qarar_meetings.meetings set status='scheduled' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'55000','حدد يوم الاجتماع ووقت انعقاده قبل الجدولة.','cannot schedule unconfirmed anchor');
+select throws_ok($q$update qarar_meetings.meetings set scheduled_date='2027-01-22',start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'22023','هذا اليوم خارج أسبوع الاجتماع المخطط؛ اكتب سبب انعقاده فيه.','confirmation must be inside window');
+select lives_ok($q$update qarar_meetings.meetings set scheduled_date='2027-01-12',start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'explicit date and times confirm meeting');
+select ok((select schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'),'stored confirmation is true');
+select ok((api_v1.get_meeting_detail((select id from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'))#>>'{capabilities,can_schedule}')::boolean,'confirmed draft enables permitted scheduling');
+select lives_ok($q$update qarar_meetings.meetings set start_time=null,end_time=null where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'draft may clear its time');
+select ok((select not schedule_date_confirmed from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'),'clearing time removes confirmation');
+select throws_ok($q$update qarar_meetings.meetings set status='scheduled' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'55000','حدد يوم الاجتماع ووقت انعقاده قبل الجدولة.','cleared times cannot be scheduled');
+select lives_ok($q$update qarar_meetings.meetings set start_time='09:00',end_time='10:00' where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'$q$,'valid times restore confirmation');
+select lives_ok($q$select qarar_meetings.create_council_plan_occurrence_v2('93000000-0000-0000-0000-000000000081','2027-01-01')$q$,'retry after changing actual date returns same window');
 select is((select count(*)::integer from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081'),(select count(*)::integer from pg_temp.initial_plan_meetings),'retry cannot duplicate after confirmation');
 select lives_ok($q$select qarar_meetings.create_council_plan_occurrence_v2('93000000-0000-0000-0000-000000000081','2027-01-01')$q$,'next year draft uses same plan');
 select is((select status from qarar_meetings.meetings where source_plan_id='93000000-0000-0000-0000-000000000081' and planned_window_start='2027-01-08'),'draft','next occurrence never opens session');
@@ -64,12 +65,12 @@ select ok(not has_function_privilege('authenticated','qarar_meetings.create_coun
 select lives_ok($q$select api_v2.admin_update_council_v2('93000000-0000-0000-0000-000000000022',
 '{"name_ar":"مجلس الأسبوع الثالث","unit_type_id":"93000000-0000-0000-0000-000000000020","minimum_active_members":3,"allow_dual_leadership":false}',
 (select updated_at from qarar_core.governance_units where id='93000000-0000-0000-0000-000000000022'),
-'{"meeting_type_id":"93000000-0000-0000-0000-000000000080","recurrence":"monthly","monthly_week":3,"first_meeting_date":"2026-10-01"}')$q$,'editing normalizes monthly week to its window');
-select is((select first_meeting_date from qarar_meetings.council_meeting_plans_v2 where governance_unit_id='93000000-0000-0000-0000-000000000022'),'2026-10-15'::date,'third week is anchored to day 15');
+'{"meeting_type_id":"93000000-0000-0000-0000-000000000080","recurrence":"monthly","monthly_week":3,"first_meeting_date":"2027-01-01"}')$q$,'editing normalizes monthly week to its window');
+select is((select first_meeting_date from qarar_meetings.council_meeting_plans_v2 where governance_unit_id='93000000-0000-0000-0000-000000000022'),'2027-01-15'::date,'third week is anchored to day 15');
 create function pg_temp.create_weekly_council() returns jsonb language sql as $$
 select api_v2.admin_create_council_with_plan_v2(
 '{"name_ar":"مجلس اختبار الخطة الشهرية","unit_type_id":"93000000-0000-0000-0000-000000000020","minimum_active_members":3,"allow_dual_leadership":false}',
-'{"meeting_type_id":"93000000-0000-0000-0000-000000000080","recurrence":"monthly","monthly_week":1,"first_meeting_date":"2026-11-01"}',
+'{"meeting_type_id":"93000000-0000-0000-0000-000000000080","recurrence":"monthly","monthly_week":1,"first_meeting_date":"2027-02-01"}',
 '93000000-0000-0000-0000-000000000091');
 $$;
 select lives_ok($q$select pg_temp.create_weekly_council()$q$,'create journey supports monthly week atomically');

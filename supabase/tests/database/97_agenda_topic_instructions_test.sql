@@ -82,7 +82,7 @@ insert into public.agenda_items(id,organization_id,meeting_id,topic_id,agenda_or
 
 
 create extension if not exists pgtap;
-select plan(11);
+select plan(12);
 insert into qarar_iam.role_permissions(organization_id,role_id,permission_id) select p.organization_id,'97000000-0000-0000-0000-000000000031',p.id from qarar_iam.permissions p where p.organization_id='97000000-0000-0000-0000-000000000001' and p.code='meetings.read' on conflict do nothing;
 create function pg_temp.token() returns timestamptz language sql security definer as $$select updated_at from qarar_meetings.agenda_items where id='97000000-0000-0000-0000-000000000091'$$;
 set local role authenticated;
@@ -91,7 +91,9 @@ select lives_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-00
 select is(api_v1.get_meeting_detail('97000000-0000-0000-0000-000000000081')#>>'{agenda_items,0,discussion_instructions}','تعليمات خاصة لهذا الموضوع','following stage reads the override');
 select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','قديم','2000-01-01'::timestamptz)$$,'PT409',null,'stale token rejected');
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000012","role":"authenticated"}';
-select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','مقرر',pg_temp.token())$$,'42501',null,'rapporteur cannot customize');
+select lives_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','مقرر',pg_temp.token())$$,'the rapporteur of the council can customize');
+set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000013","role":"authenticated"}';
+select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','عضو',pg_temp.token())$$,'42501',null,'a plain member cannot customize');
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000015","role":"authenticated"}';
 select throws_ok($$select api_v1.save_agenda_topic_instructions('97000000-0000-0000-0000-000000000081','97000000-0000-0000-0000-000000000071','مدير',pg_temp.token())$$,'42501',null,'system administrator alone cannot customize');
 set local "request.jwt.claims"='{"sub":"97000000-0000-0000-0000-000000000014","role":"authenticated"}';

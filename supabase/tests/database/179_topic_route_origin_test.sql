@@ -37,9 +37,12 @@ insert into qarar_governance.workflow_templates(id,organization_id,code,name_ar,
 values('79000000-0000-0000-0000-000000000030','79000000-0000-0000-0000-000000000001','academic_program_read','مسار البرنامج الأكاديمي','79000000-0000-0000-0000-000000000002');
 insert into qarar_governance.workflow_template_versions(id,organization_id,workflow_template_id,version_no,status,validation_status,activated_by_user_id,activated_at,created_by_user_id)
 values('79000000-0000-0000-0000-000000000031','79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000030',1,'draft','pending',null,null,'79000000-0000-0000-0000-000000000002');
+insert into qarar_governance.governance_unit_classes(id,organization_id,code,name_ar,governance_level)
+values('79000000-0000-0000-0000-000000000050','79000000-0000-0000-0000-000000000001','college','مجلس الكلية','faculty');
 insert into qarar_governance.workflow_template_steps(
  organization_id,workflow_template_version_id,step_code,name_ar,sequence_no,step_type,responsibility,governance_class_id,is_initial,is_terminal,allowed_outcomes
-) values('79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000031','department_review','مراجعة مجلس القسم',1,'review','review','79000000-0000-0000-0000-000000000010',true,true,array['approved']::text[]);
+) values('79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000031','department_review','مراجعة مجلس القسم',1,'review','review','79000000-0000-0000-0000-000000000010',true,false,array['approved']::text[]),
+('79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000031','college_review','مراجعة مجلس الكلية',2,'review','review','79000000-0000-0000-0000-000000000050',false,true,array['approved']::text[]);
 update qarar_governance.workflow_template_versions set status='active',validation_status='valid',
  activated_by_user_id='79000000-0000-0000-0000-000000000002',activated_at=clock_timestamp()
 where id='79000000-0000-0000-0000-000000000031';
@@ -63,13 +66,12 @@ create temporary table bundle_read as select qarar_governance.get_governance_bun
 
 -- A council the route of the type cannot reach: another class with no relation to the department step.
 reset role;
-insert into qarar_governance.governance_unit_classes(id,organization_id,code,name_ar,governance_level)
-values('79000000-0000-0000-0000-000000000050','79000000-0000-0000-0000-000000000001','college','مجلس الكلية','faculty');
 insert into qarar_core.governance_unit_types(id,organization_id,code,name_ar,is_council_type)
 values('79000000-0000-0000-0000-000000000051','79000000-0000-0000-0000-000000000001','college','كلية',true);
 insert into qarar_core.governance_units(id,organization_id,unit_type_id,code,name_ar,status,governance_class_id)
 values('79000000-0000-0000-0000-000000000052','79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000051','sci_college','كلية العلوم','active','79000000-0000-0000-0000-000000000050');
-update qarar_governance.topic_type_authoring_profiles_v2 set scope_kind='councils' where topic_type_version_id='79000000-0000-0000-0000-000000000022';
+insert into qarar_governance.topic_type_authoring_profiles_v2(topic_type_version_id,organization_id,scope_kind,required_attachment_count)
+values('79000000-0000-0000-0000-000000000022','79000000-0000-0000-0000-000000000001','councils',0);
 insert into qarar_governance.topic_type_origin_scopes_v2(organization_id,topic_type_version_id,council_id)
 values('79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000022','79000000-0000-0000-0000-000000000011'),
 ('79000000-0000-0000-0000-000000000001','79000000-0000-0000-0000-000000000022','79000000-0000-0000-0000-000000000052');

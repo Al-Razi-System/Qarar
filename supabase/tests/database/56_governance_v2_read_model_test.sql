@@ -21,7 +21,7 @@ insert into qarar_core.governance_units(id,organization_id,unit_type_id,code,nam
 set local "request.jwt.claims"='{"sub":"56000000-0000-0000-0000-000000000002","role":"authenticated"}';
 set local role qarar_governance_executor;
 insert into qarar_governance.topic_classifications_v2(id,organization_id,code,name_ar,status,activation_allowed,effective_from,created_by_user_id)
-values('56000000-0000-0000-0000-000000000020','56000000-0000-0000-0000-000000000001','academic','أكاديمي','effective',true,current_date,'56000000-0000-0000-0000-000000000002');
+values('56000000-0000-0000-0000-000000000020','56000000-0000-0000-0000-000000000001','academic','أكاديمي','effective',true,date '2026-11-01','56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.topic_types_v2(id,organization_id,code,name_ar,created_by_user_id)
 values('56000000-0000-0000-0000-000000000021','56000000-0000-0000-0000-000000000001','academic.program','اعتماد برنامج أكاديمي','56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.topic_type_versions_v2(
@@ -29,7 +29,7 @@ insert into qarar_governance.topic_type_versions_v2(
  acceptance_finality,rejection_finality,effective_from,approved_by_user_id,approved_at,activated_by_user_id,activated_at,created_by_user_id
 ) values('56000000-0000-0000-0000-000000000022','56000000-0000-0000-0000-000000000001',
  '56000000-0000-0000-0000-000000000021','56000000-0000-0000-0000-000000000020',1,'effective',true,true,
- 'advance','complete',current_date,'56000000-0000-0000-0000-000000000002',clock_timestamp(),
+ 'advance','complete',date '2026-11-01','56000000-0000-0000-0000-000000000002',clock_timestamp(),
  '56000000-0000-0000-0000-000000000002',clock_timestamp(),'56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.workflow_templates(id,organization_id,code,name_ar,created_by_user_id)
 values('56000000-0000-0000-0000-000000000030','56000000-0000-0000-0000-000000000001','academic_program_read','مسار البرنامج الأكاديمي','56000000-0000-0000-0000-000000000002');
@@ -42,9 +42,9 @@ update qarar_governance.workflow_template_versions set status='active',validatio
  activated_by_user_id='56000000-0000-0000-0000-000000000002',activated_at=clock_timestamp()
 where id='56000000-0000-0000-0000-000000000031';
 insert into qarar_governance.topic_type_workflow_bindings_v2(organization_id,topic_type_version_id,workflow_template_version_id,status,activation_allowed,valid_from,created_by_user_id)
-values('56000000-0000-0000-0000-000000000001','56000000-0000-0000-0000-000000000022','56000000-0000-0000-0000-000000000031','effective',true,current_date,'56000000-0000-0000-0000-000000000002');
+values('56000000-0000-0000-0000-000000000001','56000000-0000-0000-0000-000000000022','56000000-0000-0000-0000-000000000031','effective',true,date '2026-11-01','56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.topic_schedule_policies_v2(organization_id,topic_type_version_id,status,activation_allowed,rule_type,effective_from,created_by_user_id)
-values('56000000-0000-0000-0000-000000000001','56000000-0000-0000-0000-000000000022','effective',true,'none',current_date,'56000000-0000-0000-0000-000000000002');
+values('56000000-0000-0000-0000-000000000001','56000000-0000-0000-0000-000000000022','effective',true,'none',date '2026-11-01','56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.legal_authorities_v2(organization_id,source_document_name,authority_text,authority_kind,source_fingerprint,review_status,activation_allowed,reviewed_by_user_id,reviewed_at,created_by_user_id)
 values('56000000-0000-0000-0000-000000000001','اللائحة الأكاديمية','يختص مجلس القسم بمراجعة البرامج الأكاديمية.','jurisdiction',repeat('d',64),'approved',true,'56000000-0000-0000-0000-000000000002',clock_timestamp(),'56000000-0000-0000-0000-000000000002');
 insert into qarar_governance.topic_type_authorities_v2(organization_id,topic_type_version_id,legal_authority_id,authority_role,created_by_user_id)
@@ -55,7 +55,7 @@ insert into qarar_governance.governance_bundles_v2(
  reviewed_by_user_id,reviewed_at,review_comment,activated_by_user_id,activated_at,effective_from,created_by_user_id
 ) values('56000000-0000-0000-0000-000000000040','56000000-0000-0000-0000-000000000001','56000000-0000-0000-0000-000000000022',
  'effective',true,5,'56000000-0000-0000-0000-000000000002',clock_timestamp(),'56000000-0000-0000-0000-000000000003',clock_timestamp(),
- 'اعتماد اختباري','56000000-0000-0000-0000-000000000002',clock_timestamp(),current_date,'56000000-0000-0000-0000-000000000002');
+ 'اعتماد اختباري','56000000-0000-0000-0000-000000000002',clock_timestamp(),date '2026-11-01','56000000-0000-0000-0000-000000000002');
 
 create temporary table bundle_read as select qarar_governance.get_governance_bundle_v2('56000000-0000-0000-0000-000000000040') payload;
 select is((select payload#>>'{bundle,status}' from bundle_read),'effective','bundle details return lifecycle state');

@@ -214,7 +214,7 @@ select is(
   (select count(distinct code)::integer
    from qarar_iam.permissions
    where module='governance'
-     and code not in ('governance.prior_route.request','governance.prior_route.approve')),
+     and code not in ('governance.prior_route.request','governance.prior_route.approve','governance.oversight.manage','corrections.read')),
   21,
   'migration seeds the complete governance permission vocabulary'
 );

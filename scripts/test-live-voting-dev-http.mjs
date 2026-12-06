@@ -124,6 +124,11 @@ try {
 } finally {
   streams.forEach(stream => stream.controller.abort());
   await Promise.allSettled(streams.map(stream => stream.pump));
-  if (provisioned) sql(`update qarar_iam.users set status='inactive' where organization_id='${id.org}' and id in (${actors.map(actor => `'${actor.id}'`).join(",")});`);
+  if (provisioned) {
+    const actorIds = actors.map(actor => `'${actor.id}'`).join(",");
+    // A deactivated user must not keep an active membership (permission audit, test 31).
+    sql(`update qarar_iam.memberships set membership_status='ended', end_date=greatest(start_date,current_date) where organization_id='${id.org}' and membership_status='active' and user_id in (${actorIds});
+      update qarar_iam.users set status='inactive' where organization_id='${id.org}' and id in (${actorIds});`);
+  }
   for (const actor of actors) await auth(`admin/users/${actor.id}`, { ban_duration: "876000h" }, true, "PUT").catch(() => { console.error("Fixture Auth ban needs review"); process.exitCode = 1; });
 }

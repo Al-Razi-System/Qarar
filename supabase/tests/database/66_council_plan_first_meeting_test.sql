@@ -43,7 +43,7 @@ select api_v2.admin_create_council_v2(
   '59000000-0000-0000-0000-000000000030',null,null,3,false,
   jsonb_build_object(
     'meeting_type_id','59000000-0000-0000-0000-000000000040',
-    'recurrence','monthly','first_meeting_date','2026-11-01',
+    'recurrence','monthly','first_meeting_date',to_char(date_trunc('month',current_date),'YYYY-MM-DD'),
     'start_time',null,'end_time',null
   ),
   '59000000-0000-0000-0000-000000000050'
@@ -98,7 +98,7 @@ select is((select parent_unit_id from qarar_core.governance_units where id=(sele
  null::uuid,'new council does not duplicate organizational hierarchy');
 select ok((select count(*)>0 from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from created)),'plan materializes its rolling horizon despite inactive council');
 select ok((select bool_and(status='draft') from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from created)),'materialized meetings remain draft');
-select is((select min(scheduled_date) from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from created)),'2026-11-01'::date,'first meeting date matches plan');
+select is((select min(scheduled_date) from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from created)),date_trunc('month',current_date)::date,'first meeting date matches plan');
 select ok((select bool_and(start_time is null and end_time is null and created_by_user_id='59000000-0000-0000-0000-000000000010') from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from created)),'no invented times and original actor preserved');
 select throws_ok($$update qarar_meetings.meetings set governance_unit_id='59000000-0000-0000-0000-000000000030'
  where governance_unit_id=(select (payload->>'id')::uuid from created)$$,'23503',null,

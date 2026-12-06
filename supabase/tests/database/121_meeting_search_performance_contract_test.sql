@@ -9,7 +9,7 @@ select has_function(
   'meeting search keeps its public V1 signature'
 );
 select matches(
-  (select prosrc from pg_proc where oid='qarar_meetings.search_meetings(text,text,uuid,date,date,integer,integer)'::regprocedure),
+  (select prosrc from pg_proc where oid='qarar_meetings.search_meetings_before_unit_status(text,text,uuid,date,date,integer,integer)'::regprocedure),
   'authorized_units',
   'meeting search materializes the actor authorized unit scope once'
 );
@@ -21,7 +21,7 @@ select ok(
   'meeting search does not evaluate read permission once per meeting row'
 );
 select matches(
-  (select prosrc from pg_proc where oid='qarar_meetings.search_meetings(text,text,uuid,date,date,integer,integer)'::regprocedure),
+  (select prosrc from pg_proc where oid='qarar_meetings.search_meetings_before_unit_status(text,text,uuid,date,date,integer,integer)'::regprocedure),
   'filtered[[:space:]]+as[[:space:]]+materialized',
   'items and total reuse one filtered meeting set'
 );

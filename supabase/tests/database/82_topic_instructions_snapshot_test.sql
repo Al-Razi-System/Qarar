@@ -80,7 +80,7 @@ grant select on created to qarar_topics_executor,qarar_governance_executor;
 select is((select payload->>'ok' from created),'true','typed submission succeeds');
 select is(api_v2.submit_typed_submission_v2('79000000-0000-0000-0000-000000000050')#>>'{data,idempotent_replay}','true','submission replays once');
 select is(api_v2.prepare_typed_submission_v2('79000000-0000-0000-0000-000000000050',
- '{"title":"عنوان موضوع آخر","description":"وصف الموضوع التجريبي الكامل","versionId":"79000000-0000-0000-0000-000000000022","unitId":"79000000-0000-0000-0000-000000000011","evidence":[]}')->>'error_code','MODEL_VERSION_CONFLICT','request reuse with different input conflicts');
+ '{"title":"عنوان موضوع آخر","description":"وصف الموضوع التجريبي الكامل","versionId":"79000000-0000-0000-0000-000000000022","unitId":"79000000-0000-0000-0000-000000000011","evidence":[]}')->>'error_code','TOPIC_ALREADY_SUBMITTED','a submitted request cannot be reused with different input');
 set local role qarar_topics_executor;
 select is((select topic_type_version_id from qarar_topics.topics where id=(select (payload#>>'{data,topic_id}')::uuid from created)),'79000000-0000-0000-0000-000000000022'::uuid,'topic binds to immutable version');
 select is((select typed_creation_request#>>'{snapshot,authoring,submission_instructions}' from qarar_topics.topics where id=(select (payload#>>'{data,topic_id}')::uuid from created)),E'qarar:markdown:v1\n**أرفق خطة البرنامج**','submission guidance snapshots at creation');

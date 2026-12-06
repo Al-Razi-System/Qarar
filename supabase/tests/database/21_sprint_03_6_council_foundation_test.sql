@@ -86,15 +86,11 @@ select ok(
 );
 
 select is(
-  (select count(*)::integer
-   from qarar_core.governance_unit_status_history h
-   join qarar_core.governance_units u
-     on u.id=h.governance_unit_id and u.organization_id=h.organization_id
-   where h.from_status is null
-     and h.to_status=u.status
-     and h.reason='migration_backfill'),
-  (select count(*)::integer from qarar_core.governance_units),
-  'every existing governance unit receives one initial lifecycle history row'
+  (select count(*)::integer from qarar_core.governance_units u
+   where not exists(select 1 from qarar_core.governance_unit_status_history h
+     where h.governance_unit_id=u.id and h.organization_id=u.organization_id and h.from_status is null)),
+  0,
+  'every governance unit has an initial lifecycle history row (backfilled or recorded at creation)'
 );
 
 select * from finish();
