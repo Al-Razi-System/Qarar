@@ -81,5 +81,6 @@ export function parseMinutesContent(raw: string): MinutesBlock[] {
     if (!value) continue;
     blocks.push(/^تنبيه\s*[:：]/.test(value) ? { type: "notice", text: value } : { type: "paragraph", text: value });
   }
-  return blocks;
+  // Notices (quorum, early or late start) close the minutes, above the signatures.
+  return [...blocks.filter((block) => block.type !== "notice"), ...blocks.filter((block) => block.type === "notice")];
 }

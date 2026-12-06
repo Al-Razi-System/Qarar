@@ -2,7 +2,7 @@
 -- Follow-up of docs/engineering/impact/MEETING_OPENING_SCREENS_20261206_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(6);
+select plan(7);
 insert into public.organizations(id,code,name_ar) values('75000000-0000-0000-0000-000000000001','s184','محضر المقرر');
 insert into auth.users(id,email) values
 ('75000000-0000-0000-0000-000000000011','chair@s184.test'),
@@ -33,8 +33,8 @@ insert into public.memberships(id,organization_id,user_id,governance_unit_id,rol
 ('75000000-0000-0000-0000-000000000062','75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000012','75000000-0000-0000-0000-000000000022','75000000-0000-0000-0000-000000000032'),
 ('75000000-0000-0000-0000-000000000063','75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000013','75000000-0000-0000-0000-000000000022','75000000-0000-0000-0000-000000000033');
 select qarar_governance.seed_topic_domains_v2('75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000011');
-insert into public.meetings(id,organization_id,meeting_no,governance_unit_id,title_ar,scheduled_date,created_by_user_id,status) values
-('75000000-0000-0000-0000-000000000081','75000000-0000-0000-0000-000000000001','M184','75000000-0000-0000-0000-000000000022','اجتماع المحضر',current_date,'75000000-0000-0000-0000-000000000011','waiting_for_minutes');
+insert into public.meetings(id,organization_id,meeting_no,governance_unit_id,title_ar,scheduled_date,start_time,end_time,created_by_user_id,status) values
+('75000000-0000-0000-0000-000000000081','75000000-0000-0000-0000-000000000001','M184','75000000-0000-0000-0000-000000000022','اجتماع المحضر',current_date,'10:00','11:00','75000000-0000-0000-0000-000000000011','waiting_for_minutes');
 
 
 update qarar_meetings.meeting_opening_items set status='done', completed_at=now(), completed_by_user_id='75000000-0000-0000-0000-000000000011',
@@ -53,5 +53,6 @@ select ok((select t from draft) not like '%M184%' and (select t from draft) not 
 select ok((select t from draft) like '%**الزمان:**%' and (select t from draft) like '%**المكان:**%','time and place are written as in the council minutes');
 select ok((select t from draft) like '%هذا وقد أنهى المجلس اجتماعه%','the minutes close with the adjournment sentence');
 select ok((select t from draft) not like '%رقم القرار في النظام%','the system decision number line is gone');
+select ok((select t from draft) like '%برئاسة الأخ الرئيس رئيس المجلس وبحضور الأعضاء%','the opening sentence names the chair who presided');
 select * from finish();
 rollback;
