@@ -42,6 +42,12 @@ type CheckInToken = { token: string; expires_at: string };
 type RoomTab = "my-attendance" | "attendance" | "agenda";
 /** An action that the minutes must explain, waiting for its reason. */
 type ReasonRequest = { kind: "postpone"; item: AgendaDiscussionItem } | { kind: "manual-attendance"; record: Attendance };
+type RoomSnapshot = {
+  session: LiveMeetingSession; detail: MeetingDetail; my_votes: MyVote[]; decisions: Decision[]; rounds: VotingRound[];
+  attachments: MeetingTopicAttachment[]; pending_rejections: PendingRejectedVoteResolutions;
+  timers: MeetingItemTimers | null; referrals: MeetingReferrals | null; assignments: MeetingAssignments | null;
+  failed_sections?: string[];
+};
 type PendingRejectedVoteResolutions = { items: PendingRejectedVoteResolution[]; can_resolve: boolean };
 
 export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId: string; publicCheckInOrigin?: string }) {
@@ -175,15 +181,15 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     if (!silent) setLoading(true);
     try {
       if (!silent) setLoadError(null);
-      const [live, detail, votes, meetingDecisions, meetingRounds, attachments, pendingRejections] = await Promise.all([
-        roomRpc<LiveMeetingSession>("get_meeting_session_detail", { p_meeting_id: meetingId }),
-        roomRpc<MeetingDetail>("get_meeting_detail", { p_meeting_id: meetingId }),
-        roomRpc<MyVote[]>("get_my_open_votes", { p_meeting_id: meetingId }),
-        roomRpc<Decision[]>("list_meeting_decisions", { p_meeting_id: meetingId }),
-        roomRpc<VotingRound[]>("list_meeting_voting_rounds", { p_meeting_id: meetingId }),
-        roomRpc<MeetingTopicAttachment[]>("list_meeting_topic_attachments", { p_meeting_id: meetingId }),
-        roomRpc<PendingRejectedVoteResolutions>("list_pending_rejected_vote_resolutions", { p_meeting_id: meetingId }),
-      ]);
+      const snapshot = await roomRpc<RoomSnapshot>("get_meeting_room_snapshot_v2", { p_meeting_id: meetingId });
+      const live = snapshot.session;
+      const detail = snapshot.detail;
+      const votes = snapshot.my_votes;
+      const meetingDecisions = snapshot.decisions;
+      const meetingRounds = snapshot.rounds;
+      const attachments = snapshot.attachments;
+      const pendingRejections = snapshot.pending_rejections;
+      const failed = new Set(snapshot.failed_sections ?? []);
       if (["waiting_for_minutes", "waiting_for_approval", "closed", "archived"].includes(live.meeting.status)) {
         router.replace(`/admin/meetings/${meetingId}/minutes`);
         return;
@@ -203,16 +209,22 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       setRounds(meetingRounds ?? []);
       setTopicAttachments(attachments ?? []);
       setRejectedVoteResolutions(Array.isArray(pendingRejections?.items) ? pendingRejections.items : []);
-      // The timers are read with every refresh; without them the room works as before.
-      await roomRpc<MeetingItemTimers>("list_meeting_item_timers_v2", { p_meeting_id: meetingId })
-        .then((data) => setItemTimers({ data, clockOffsetMs: Date.parse(data.server_now) - Date.now() }))
-        .catch(() => setItemTimers((current) => current));
-      // Referrals too: without them the room shows no referral and offers none.
-      await roomRpc<MeetingReferrals>("list_meeting_referrals_v2", { p_meeting_id: meetingId })
-        .then(setReferrals)
-        .catch(() => setReferrals((current) => current));
-      // And assignments: without them the decision shows no assignment section.
-      await refreshAssignments();
+      // Optional sections arrive with the snapshot; a failed one is re-read alone so its real error shows.
+      if (failed.has("timers") || !snapshot.timers) {
+        await roomRpc<MeetingItemTimers>("list_meeting_item_timers_v2", { p_meeting_id: meetingId })
+          .then((data) => setItemTimers({ data, clockOffsetMs: Date.parse(data.server_now) - Date.now() }))
+          .catch(() => setItemTimers((current) => current));
+      } else {
+        const data = snapshot.timers;
+        setItemTimers({ data, clockOffsetMs: Date.parse(data.server_now) - Date.now() });
+      }
+      if (failed.has("referrals") || !snapshot.referrals) {
+        await roomRpc<MeetingReferrals>("list_meeting_referrals_v2", { p_meeting_id: meetingId })
+          .then(setReferrals)
+          .catch(() => setReferrals((current) => current));
+      } else setReferrals(snapshot.referrals);
+      if (failed.has("assignments") || !snapshot.assignments) await refreshAssignments();
+      else { setAssignments(snapshot.assignments); setAssignmentsError(null); }
       const rosterKey = `${meetingId}|${live.attendance.map((record) => `${record.user_id}:${record.status}:${record.verification_status ?? ""}`).join(",")}`;
       if (profilesLoadedFor.current !== rosterKey) {
         profilesLoadedFor.current = rosterKey;

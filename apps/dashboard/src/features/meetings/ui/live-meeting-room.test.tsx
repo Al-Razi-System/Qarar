@@ -8,6 +8,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock("../api/live-meeting-client", () => ({ liveMeetingRpc }));
 vi.mock("@/features/topics/api/topics-client", () => ({ topicsRpc: vi.fn(async (contract: string) => contract === "get_topic_meeting_history" ? [] : null) }));
 
+/** The room reads one snapshot; tests describe each section by its original contract and this assembles them. */
+function snapshotOf(handler: (contract: string, params?: unknown) => unknown) {
+  return async (contract: string, params?: unknown) => {
+    if (contract !== "get_meeting_room_snapshot_v2") return handler(contract, params);
+    const read = (name: string) => Promise.resolve(handler(name, params));
+    const [session, detail, my_votes, decisions, rounds, attachments, pending_rejections, timers, referrals, assignments] = await Promise.all([
+      "get_meeting_session_detail", "get_meeting_detail", "get_my_open_votes", "list_meeting_decisions", "list_meeting_voting_rounds",
+      "list_meeting_topic_attachments", "list_pending_rejected_vote_resolutions", "list_meeting_item_timers_v2",
+      "list_meeting_referrals_v2", "list_meeting_assignments_v2",
+    ].map(read));
+    return { session, detail, my_votes, decisions, rounds, attachments, pending_rejections, timers, referrals, assignments, failed_sections: [] };
+  };
+}
+
 describe("LiveMeetingRoom polling", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -27,7 +41,7 @@ describe("LiveMeetingRoom polling", () => {
 
     visibility = "visible";
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
-    expect(liveMeetingRpc).toHaveBeenCalledTimes(7);
+    expect(liveMeetingRpc).toHaveBeenCalledTimes(1);
 
     view.unmount();
   });
@@ -38,10 +52,10 @@ describe("LiveMeetingRoom polling", () => {
 
     const view = render(<LiveMeetingRoom meetingId="00000000-0000-0000-0000-000000000001" />);
     await act(async () => Promise.resolve());
-    expect(liveMeetingRpc).toHaveBeenCalledTimes(7);
+    expect(liveMeetingRpc).toHaveBeenCalledTimes(1);
 
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(liveMeetingRpc).toHaveBeenCalledTimes(7);
+    expect(liveMeetingRpc).toHaveBeenCalledTimes(1);
 
     view.unmount();
   });
@@ -58,7 +72,7 @@ describe("LiveMeetingRoom polling", () => {
     let timerReads = 0;
     let releaseOlderRefresh!: () => void;
     const session = { viewer: { user_id: "member", full_name_ar: "عضو", mode: "member" }, meeting: { id: "m", title_ar: "اجتماع", status: "in_progress", attendance_locked: true }, attendance: [], my_attendance: null, quorum: { quorum_status: "met" }, open_voting_rounds: [] };
-    liveMeetingRpc.mockImplementation(async (contract: string) => {
+    liveMeetingRpc.mockImplementation(snapshotOf(async (contract: string) => {
       if (contract === "get_meeting_session_detail") return session;
       if (contract === "get_meeting_detail") { detailReads++; return { agenda_items: [] }; }
       if (contract === "list_meeting_item_timers_v2") {
@@ -69,7 +83,7 @@ describe("LiveMeetingRoom polling", () => {
       if (contract === "list_meeting_assignments_v2") return { assignments: [], viewer: {}, options: null };
       if (contract === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
       return [];
-    });
+    }));
 
     const view = render(<LiveMeetingRoom meetingId="m" />);
     await act(async () => Promise.resolve());
@@ -94,7 +108,7 @@ describe("LiveMeetingRoom polling", () => {
     vi.stubGlobal("EventSource", Source);
     let timerReads = 0; let release!: () => void;
     const session = { viewer: { user_id: "chair", full_name_ar: "الرئيس", mode: "chair", can_manage_session: true, can_manage_voting: true }, meeting: { id: "m", title_ar: "اجتماع التزامن", status: "in_progress", attendance_locked: true }, attendance: [], my_attendance: null, quorum: { quorum_status: "met" }, open_voting_rounds: [] };
-    liveMeetingRpc.mockImplementation(async (contract: string) => {
+    liveMeetingRpc.mockImplementation(snapshotOf(async (contract: string) => {
       if (contract === "get_meeting_session_detail") return session;
       if (contract === "get_meeting_detail") return { agenda_items: [{ id: "a", agenda_order: 1, agenda_status: "discussed", requires_voting: true, topic: { id: "t", title_ar: "الخطة" } }] };
       if (contract === "list_meeting_item_timers_v2") {
@@ -105,7 +119,7 @@ describe("LiveMeetingRoom polling", () => {
       if (contract === "list_meeting_assignments_v2") return { assignments: [], viewer: {}, options: null };
       if (contract === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
       return [];
-    });
+    }));
     const view = render(<LiveMeetingRoom meetingId="m" />);
     await act(async () => { await Promise.resolve(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
@@ -130,7 +144,7 @@ describe("LiveMeetingRoom polling", () => {
       meeting: { id: "m", title_ar: "اجتماع التزامن", status: "in_progress", attendance_locked: true },
       attendance: [], my_attendance: null, quorum: { eligible_members: 3, present_members: 3, quorum_status: "met" }, open_voting_rounds: [],
     };
-    liveMeetingRpc.mockImplementation(async (contract: string) => {
+    liveMeetingRpc.mockImplementation(snapshotOf(async (contract: string) => {
       if (contract === "get_meeting_session_detail") return session;
       if (contract === "get_meeting_detail") {
         detailReads++;
@@ -145,7 +159,7 @@ describe("LiveMeetingRoom polling", () => {
       if (contract === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
       if (contract === "update_agenda_discussion") { discussed = true; return {}; }
       return [];
-    });
+    }));
     const view = render(<LiveMeetingRoom meetingId="m" />);
     await act(async () => { await Promise.resolve(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
@@ -167,7 +181,7 @@ describe("LiveMeetingRoom polling", () => {
     }
     vi.stubGlobal("EventSource", Source);
     const session = { viewer: { user_id: "chair", full_name_ar: "الرئيس", mode: "chair", can_manage_session: true, can_manage_voting: true }, meeting: { id: "m", title_ar: "اجتماع", status: "in_progress", attendance_locked: true }, attendance: [], my_attendance: null, quorum: { quorum_status: "met" }, open_voting_rounds: [] };
-    liveMeetingRpc.mockImplementation(async (contract: string) => {
+    liveMeetingRpc.mockImplementation(snapshotOf(async (contract: string) => {
       if (contract === "get_meeting_session_detail") return session;
       if (contract === "get_meeting_detail") return { agenda_items: [{ id: "a", agenda_order: 1, agenda_status: "discussed", topic: { id: "t", title_ar: "الخطة" } }] };
       if (contract === "list_meeting_item_timers_v2") return { server_now: new Date().toISOString(), timers: [] };
@@ -175,7 +189,7 @@ describe("LiveMeetingRoom polling", () => {
       if (contract === "list_meeting_assignments_v2") return { assignments: [], viewer: {}, options: null };
       if (contract === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
       return [];
-    });
+    }));
     const view = render(<LiveMeetingRoom meetingId="m" />);
     await act(async () => Promise.resolve());
     await act(async () => Source.current.onerror?.());
