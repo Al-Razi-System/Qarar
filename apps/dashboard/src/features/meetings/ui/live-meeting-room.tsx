@@ -17,6 +17,8 @@ import { QuorumDecisionGate } from "./quorum-decision-gate";
 import { DecisionComposerDialog } from "./decision-composer-dialog";
 import { MemberCheckInCard } from "./member-check-in-card";
 import { AgendaWorkspace } from "./stage/agenda-workspace";
+import { OpeningItemsList } from "./opening-items-list";
+import type { AgendaStructure } from "../model/agenda-structure";
 import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
 import { ReasonDialog } from "./stage/reason-dialog";
@@ -46,6 +48,7 @@ type RoomSnapshot = {
   session: LiveMeetingSession; detail: MeetingDetail; my_votes: MyVote[]; decisions: Decision[]; rounds: VotingRound[];
   attachments: MeetingTopicAttachment[]; pending_rejections: PendingRejectedVoteResolutions;
   timers: MeetingItemTimers | null; referrals: MeetingReferrals | null; assignments: MeetingAssignments | null;
+  structure?: AgendaStructure | null;
   failed_sections?: string[];
 };
 type PendingRejectedVoteResolutions = { items: PendingRejectedVoteResolution[]; can_resolve: boolean };
@@ -65,6 +68,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
   const [assignmentActivity, setAssignmentActivity] = useState<AssignmentActivity>({ key: null, errorKey: null, error: null });
   const [referrals, setReferrals] = useState<MeetingReferrals | null>(null);
+  const [agendaStructure, setAgendaStructure] = useState<AgendaStructure | null>(null);
+  const [openingActivity, setOpeningActivity] = useState<{ pendingKey: string | null; error: string | null }>({ pendingKey: null, error: null });
   const [referralItem, setReferralItem] = useState<AgendaDiscussionItem | null>(null);
   const [itemTimers, setItemTimers] = useState<{ data: MeetingItemTimers | null; clockOffsetMs: number }>({ data: null, clockOffsetMs: 0 });
   const [plannedState, setPlannedState] = useState<{ pendingItemId: string | null; errorItemId: string | null; error: string | null }>({ pendingItemId: null, errorItemId: null, error: null });
@@ -223,6 +228,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           .then(setReferrals)
           .catch(() => setReferrals((current) => current));
       } else setReferrals(snapshot.referrals);
+      // The structure only decorates the agenda: without it the opening card is not shown.
+      if (snapshot.structure) setAgendaStructure(snapshot.structure);
       if (failed.has("assignments") || !snapshot.assignments) await refreshAssignments();
       else { setAssignments(snapshot.assignments); setAssignmentsError(null); }
       const rosterKey = `${meetingId}|${live.attendance.map((record) => `${record.user_id}:${record.status}:${record.verification_status ?? ""}`).join(",")}`;
@@ -288,6 +295,16 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     }
   }
 
+  async function completeOpening(key: string) {
+    if (openingActivity.pendingKey) return;
+    setOpeningActivity({ pendingKey: key, error: null });
+    try {
+      setAgendaStructure(await roomRpc<AgendaStructure>("complete_meeting_opening_item_v2", { p_meeting_id: meetingId, p_item_key: key }));
+      setOpeningActivity({ pendingKey: null, error: null });
+    } catch (error) {
+      setOpeningActivity({ pendingKey: null, error: error instanceof Error ? error.message : "تعذر تسجيل الإقرار. أعد المحاولة." });
+    }
+  }
   async function perform(action: () => Promise<unknown>, success: string) {
     setBusy(true);
     setNotice(null);
@@ -592,7 +609,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onLock={() => void perform(() => roomRpc("lock_attendance_roster", { p_meeting_id: meetingId, p_expected_updated_at: session.meeting.updated_at }), "تم تثبيت سجل الحضور واعتماد النصاب.")}
         />
       ) : (
-        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}><AgendaWorkspace
+        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{agendaStructure && agendaStructure.opening_items.length > 0 && <section aria-labelledby="opening-items-title" className="mb-3 grid gap-2"><h3 id="opening-items-title" className="m-0 text-q-h3 font-bold text-q-text">أولاً: الافتتاح</h3><OpeningItemsList items={agendaStructure.opening_items} pendingKey={openingActivity.pendingKey} error={openingActivity.error} onComplete={agendaStructure.can_complete_opening ? (key) => void completeOpening(key) : undefined} /></section>}<AgendaWorkspace
           stage={(focusItemId) => <RoomStage {...stageProps} focusItemId={focusItemId} />}
           compactStage={(focusItemId) => <RoomStage {...stageProps} compact focusItemId={focusItemId} />}
           ballot={ballots.length ? <div className="flex flex-col gap-3">{ballots}</div> : undefined}

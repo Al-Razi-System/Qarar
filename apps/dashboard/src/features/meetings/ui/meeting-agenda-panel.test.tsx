@@ -55,3 +55,20 @@ it("lets contextual council leadership explicitly open member downloads per agen
  await user.click(screen.getByRole("button",{name:"تأكيد فتح التنزيل"}));
  expect(onChange).toHaveBeenCalledWith("item-1",true,4);
 });
+
+it("groups the agenda by domain under its opening and stops a topic from moving into another domain",()=>{
+ const structure={
+  domains:[{id:"d1",name_ar:"الافتتاح",sort_order:1,system_key:"opening"},{id:"d2",name_ar:"الشؤون الإدارية والمالية",sort_order:2,system_key:"administrative_financial"},{id:"d3",name_ar:"الشؤون الأكاديمية والتعليمية",sort_order:3,system_key:"academic"}],
+  items:[{agenda_item_id:"a",domain_id:"d2",domain_sort:2},{agenda_item_id:"b",domain_id:"d3",domain_sort:3}],
+  opening_items:[{key:"agenda_approval" as const,order:1,status:"pending" as const,title_ar:"قراءة وإقرار جدول الأعمال"}],
+  can_complete_opening:false,
+ };
+ render(<MeetingAgendaPanel meetingId="meeting" items={[{id:"a",agenda_order:1,topic:{id:"t1",title_ar:"موازنة"}},{id:"b",agenda_order:2,topic:{id:"t2",title_ar:"خطة دراسية"}}]} structure={structure} attachments={[]} editable busy={false} eligibleCount={null} onAddProposals={()=>{}} onMove={()=>{}} onRemove={()=>{}}/>);
+ expect(screen.getByRole("heading",{name:"أولاً الافتتاح"})).toBeInTheDocument();
+ expect(screen.getByText(/قراءة وإقرار جدول الأعمال/)).toBeInTheDocument();
+ expect(screen.getByRole("heading",{name:"ثانياً الشؤون الإدارية والمالية"})).toBeInTheDocument();
+ expect(screen.getByRole("heading",{name:"ثالثاً الشؤون الأكاديمية والتعليمية"})).toBeInTheDocument();
+ // Each topic is alone in its domain, so neither can move past the other.
+ screen.getAllByRole("button",{name:"نقل البند إلى أعلى"}).forEach((button)=>expect(button).toBeDisabled());
+ screen.getAllByRole("button",{name:"نقل البند إلى أسفل"}).forEach((button)=>expect(button).toBeDisabled());
+});

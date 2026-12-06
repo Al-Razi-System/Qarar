@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { qararRpc } from "@/shared/api/qarar-server";
+import { qararRpc, qararRpcV2 } from "@/shared/api/qarar-server";
 import { safeAdminError } from "@/shared/security/admin-error";
 import type { MeetingDetail, MeetingMinutes } from "@/features/meetings/model/meeting";
+import type { AgendaStructure } from "@/features/meetings/model/agenda-structure";
 import { MeetingMinutesDocument, type MinutesAttendanceRow, type MinutesQuorum } from "@/features/meetings/pdf/meeting-minutes-document";
 
 export const runtime = "nodejs";
@@ -27,8 +28,9 @@ export async function GET(_request: Request, context: { params: Promise<{ meetin
     const session = await qararRpc<{ attendance?: Array<{ full_name_ar: string; status: string }>; quorum?: { present_members?: number; eligible_members?: number; actual_percentage?: number; quorum_status?: string } | null }>("get_meeting_session_detail", { p_meeting_id: meetingId }).catch(() => null);
     const attendance: MinutesAttendanceRow[] | undefined = session?.attendance?.map((row) => ({ name: row.full_name_ar, status: row.status }));
     const quorum: MinutesQuorum | null = session?.quorum ? { present: session.quorum.present_members, eligible: session.quorum.eligible_members, percentage: session.quorum.actual_percentage, met: session.quorum.quorum_status === "met" } : null;
+    const structure = await qararRpcV2<AgendaStructure>("get_meeting_agenda_structure_v2", { p_meeting_id: meetingId }).catch(() => null);
     const logo = `data:image/jpeg;base64,${logoBuffer.toString("base64")}`;
-    const document = MeetingMinutesDocument({ meeting, minutes, logo, attendance, quorum });
+    const document = MeetingMinutesDocument({ meeting, minutes, logo, attendance, quorum, structure });
     const pdf = await renderToBuffer(document as Parameters<typeof renderToBuffer>[0]);
     const safeNumber = (meeting.meeting_no ?? meeting.id).replace(/[^A-Za-z0-9_-]/g, "-");
     return new Response(new Uint8Array(pdf), {

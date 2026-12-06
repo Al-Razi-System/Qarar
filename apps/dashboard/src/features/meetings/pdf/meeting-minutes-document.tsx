@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { groupAgendaByDomain, type AgendaStructure } from "../model/agenda-structure";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
 
 Font.register({
@@ -40,6 +41,10 @@ const s = StyleSheet.create({
   tr: { flexDirection: "row-reverse", borderBottomWidth: 1, borderBottomColor: c.line, borderLeftWidth: 1, borderLeftColor: c.line, borderRightWidth: 1, borderRightColor: c.line },
   td: { paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, textAlign: "right" },
   item: { marginTop: 10, borderWidth: 1, borderColor: c.line },
+  domainTitle: { marginTop: 10, marginBottom: 5, fontSize: 11, fontWeight: 700, color: c.navy, textAlign: "right" },
+  openingRow: { flexDirection: "row-reverse", justifyContent: "space-between", paddingVertical: 4, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.line },
+  openingText: { fontSize: 10, textAlign: "right" },
+  openingStatus: { fontSize: 9.5, color: c.muted, textAlign: "left" },
   itemHead: { flexDirection: "row-reverse", alignItems: "center", backgroundColor: c.soft, paddingVertical: 6, paddingHorizontal: 8, gap: 8 },
   itemNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.navy, color: "#ffffff", fontSize: 9.5, fontWeight: 700, textAlign: "center", lineHeight: 2.3 },
   itemTitle: { flex: 1, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right" },
@@ -61,9 +66,10 @@ const attendanceLabel: Record<string, string> = { present: "حاضر", late: "ح
 const resultLabel: Record<string, string> = { approved: "موافقة المجلس", rejected: "رفض المجلس", tied: "تعادل الأصوات", no_votes: "لم يصوّت أحد", cancelled: "ألغيت الجولة" };
 
 /** An official, printable record of the meeting: its facts, who attended, what was decided and who certified it. */
-export function MeetingMinutesDocument({ meeting, minutes, logo, attendance, quorum }: { meeting: MeetingDetail; minutes: MeetingMinutes; logo: string; attendance?: MinutesAttendanceRow[]; quorum?: MinutesQuorum | null }) {
+export function MeetingMinutesDocument({ meeting, minutes, logo, attendance, quorum, structure }: { meeting: MeetingDetail; minutes: MeetingMinutes; logo: string; attendance?: MinutesAttendanceRow[]; structure?: AgendaStructure | null; quorum?: MinutesQuorum | null }) {
   const approvals = minutes.approvals ?? [];
   const items = [...(meeting.agenda_items ?? [])].sort((x, y) => x.agenda_order - y.agenda_order);
+  const sections = groupAgendaByDomain(items, structure);
   const parsed = parseMinuteItems(minutes.content_final ?? "", items);
   const decisionByItem = new Map((minutes.decisions ?? []).map((decision) => [decision.agenda_item_id, decision]));
   const roster: MinutesAttendanceRow[] = attendance?.length ? attendance : approvals.map((approval) => ({ name: approval.name_ar ?? "", status: "present" }));
@@ -114,7 +120,10 @@ export function MeetingMinutesDocument({ meeting, minutes, logo, attendance, quo
       {roster.map((row, index) => <View key={`${row.name}-${index}`} style={s.tr} wrap={false}><Text style={[s.td, { width: 28 }]}>{index + 1}</Text><Text style={[s.td, { flex: 1 }]}>{row.name}</Text><Text style={[s.td, { width: 110 }]}>{attendanceLabel[row.status] ?? row.status}</Text></View>)}
 
       <Text style={s.sectionTitle} minPresenceAhead={80}>جدول الأعمال والقرارات</Text>
-      {items.map((item) => {
+      {sections.map((section) => <View key={section.key}>
+        {section.title && <Text style={s.domainTitle} minPresenceAhead={50}>{`${section.ordinal} ${section.title}`}</Text>}
+        {section.opening.map((opening) => <View key={opening.key} style={s.openingRow} wrap={false}><Text style={s.openingText}>{opening.title_ar}</Text><Text style={s.openingStatus}>{opening.status === "done" ? "أُقرّ" : "لم يُسجَّل إقراره"}</Text></View>)}
+      {section.items.map((item) => {
         const entry = parsed.get(item.id);
         const decision = decisionByItem.get(item.id);
         const result = item.voting_result ? resultLabel[item.voting_result] ?? null : null;
@@ -127,6 +136,7 @@ export function MeetingMinutesDocument({ meeting, minutes, logo, attendance, quo
           {entry?.assignments.map((line, index) => <Field key={index} label={index === 0 ? "التكليفات" : ""} value={line} />)}
         </View>;
       })}
+      </View>)}
 
       <Text style={s.sectionTitle} minPresenceAhead={90}>المصادقة والتوقيع</Text>
       <Text style={s.certification}>صادق الموقّعون أدناه على النسخة النهائية من هذا المحضر، وحُفظت بصمتها الرقمية لضمان عدم تعديلها بعد الاعتماد.</Text>

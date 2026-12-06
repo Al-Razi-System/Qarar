@@ -17,6 +17,7 @@ import { MeetingQuorumField } from "./meeting-quorum-field";
 import { academicYearLabel, meetingLocationLabel, meetingScheduleLabel, meetingTimeLabel } from "../model/meeting-schedule";
 import { localDateKey, meetingOperationalGroup } from "../model/meeting-operational-state";
 import { MeetingAgendaPanel } from "./meeting-agenda-panel";
+import { useAgendaStructure } from "./use-agenda-structure";
 import { ScheduledAgendaSuggestions } from "./scheduled-agenda-suggestions";
 import { ScheduledAgendaProposalDialog } from "./scheduled-agenda-proposal-dialog";
 import {AgendaCandidateCard} from "./submitted-agenda-suggestions";
@@ -130,6 +131,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [selected, setSelected] = useState<MeetingDetail | null>(null);
+  const agendaStructure = useAgendaStructure(selected?.id, `${selected?.updated_at ?? ""}:${selected?.agenda_items?.length ?? 0}`);
   const [instructionTarget,setInstructionTarget]=useState<{topicId:string;title:string;text:string;updatedAt?:string}|null>(null);
   const [candidateTarget,setCandidateTarget]=useState<AgendaCandidate|null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -851,6 +853,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
               {["closed", "archived"].includes(selected.status) ? <CompletedMeetingSummary meeting={selected} attachments={topicAttachments} /> : <MeetingAgendaPanel
                 meetingId={selected.id}
                 items={selected.agenda_items ?? []}
+                structure={agendaStructure}
                 attachments={topicAttachments}
                 editable={Boolean(selected.capabilities?.can_manage_agenda && isAgendaEditable(selected.status))}
                 busy={detailLoading}

@@ -12,6 +12,7 @@ import { InvitationStatus, InvitationTimingDialog } from "./invitation-timing-di
 import { MeetingStartConfirmationDialog } from "./meeting-start-confirmation-dialog";
 import { MeetingPreparationConfirmationDialog } from "./meeting-preparation-confirmation-dialog";
 import { MeetingAgendaPanel } from "./meeting-agenda-panel";
+import { useAgendaStructure } from "./use-agenda-structure";
 import { Badge } from "@/shared/ui/badge";
 import { MeetingMinutesDownloadButton } from "./meeting-minutes-download-button";
 import { Button } from "@/shared/ui/button";
@@ -38,6 +39,7 @@ export function MeetingDetailsJourney({ meetingId }: { meetingId: string }) {
   const [reactivationReason, setReactivationReason] = useState("");
   const [reactivationError, setReactivationError] = useState<string | null>(null);
   const [selectedStageKey, setSelectedStageKey] = useState<MeetingJourneyKey | null>(null);
+  const agendaStructure = useAgendaStructure(meeting?.id, meeting?.updated_at);
 
   async function load() {
     setLoading(true); setError(null);
@@ -195,6 +197,7 @@ export function MeetingDetailsJourney({ meetingId }: { meetingId: string }) {
         <MeetingAgendaPanel
           meetingId={meeting.id}
           items={meeting.agenda_items ?? []}
+          structure={agendaStructure}
           attachments={attachments}
           editable={false}
           busy={false}
