@@ -11,6 +11,9 @@ import { TopicTypesList, type TopicTypeDetail } from "./topic-types-list";
 import { initialRequirements, requirementsError, requirementsPayload, scheduleNames, seasonalDatesFromConfig, type NamedOption, type Requirements } from "../model/topic-type-requirements";
 import { TopicTypeScopeEditor, TopicTypeRequirementsEditor } from "./topic-type-requirements-editor";
 import { TopicInstructions } from "./topic-instructions";
+import { TopicDomainsPanel } from "./topic-domains-panel";
+import { SegmentedControl } from "@/shared/ui/segmented-control";
+import { selectableDomains, type TopicDomain } from "../model/topic-domains";
 import {
   ArrowLeft, ArrowRight, CalendarClock, Check, CirclePlus, FileCheck2, GitBranch, Tags, X,
 } from "lucide-react";
@@ -40,12 +43,6 @@ type ClassificationOption = { id?: string; code: string; name_ar: string };
 type WorkflowOption = { id: string; code: string; name_ar: string; version_no: number; layout_only?: boolean; steps: PolicyStage[] };
 type AuthoringOptions = { classifications: ClassificationOption[]; workflow_versions: WorkflowOption[]; councils?: NamedOption[]; council_classes?: NamedOption[]; source_items?: NamedOption[] };
 
-const defaultClassifications: ClassificationOption[] = [
-  { code: "academic", name_ar: "أكاديمي" }, { code: "student", name_ar: "طلابي" },
-  { code: "institutional", name_ar: "مؤسسي" }, { code: "quality", name_ar: "جودة" },
-  { code: "financial", name_ar: "مالي" }, { code: "administrative", name_ar: "إداري" },
-];
-
 const baseAcceptanceLabels = { advance: "التصعيد للمرحلة التالية", complete: "إنهاء الموضوع", return_previous: "إعادته للمرحلة السابقة" } as const;
 const baseRejectionLabels = { complete: "إنهاء الموضوع بالرفض", return_previous: "إعادته للتعديل", refer_lower: "إحالته إلى مجلس أدنى" } as const;
 
@@ -66,6 +63,8 @@ const serverReady = () => false;
 export function TopicTypesWorkspace() {
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<"types" | "domains">("types");
+  const [domains, setDomains] = useState<TopicDomain[]>([]);
   const [editing, setEditing] = useState<{ id: string; lockVersion: number } | null>(null);
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(initialDraft);
@@ -84,11 +83,10 @@ export function TopicTypesWorkspace() {
   function updateRequirements(value: Requirements) { requestId.current = null; setRequirements(value); setErrors(current => ({ ...current, requirements: "" })); }
   function retryOptions() { setSaveMessage(""); setOptionsState("loading"); setOptionsAttempt(value => value + 1); }
 
-  const classificationOptions = useMemo(() => {
-    const byCode = new Map(defaultClassifications.map((item) => [item.code, item]));
-    options.classifications.forEach((item) => byCode.set(item.code, item));
-    return [...byCode.values()];
-  }, [options.classifications]);
+  // The domains come from the managed list, in the university order; nothing is typed in here.
+  const classificationOptions = useMemo<ClassificationOption[]>(
+    () => selectableDomains(domains, draft.classificationCode).map((domain) => ({ id: domain.id, code: domain.code, name_ar: domain.name_ar })),
+    [domains, draft.classificationCode]);
   const selectedWorkflow = options.workflow_versions.find((item) => item.id === draft.workflowVersionId);
   const saveBlocker = draft.name.trim().length < 3 ? "اكتب اسمًا من ثلاثة أحرف على الأقل." : !draft.classification ? "اختر مجال الموضوع." : !selectedWorkflow ? "انتظر تحميل المسار أو اختر مسارًا متاحًا." : requirementsError(requirements);
   const acceptanceLabels = selectedWorkflow?.layout_only ? { advance: "حسب سياسة كل مجلس أدناه", complete: "حسب سياسة كل مجلس أدناه", return_previous: "حسب سياسة كل مجلس أدناه" } : baseAcceptanceLabels;
@@ -97,17 +95,24 @@ export function TopicTypesWorkspace() {
   useEffect(() => {
     if (!creating) return;
     const controller = new AbortController();
-    fetch("/api/admin/governance-model", { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload?.error?.message ?? "تعذر تحميل خيارات الإعداد.");
-        setOptions(payload.data as AuthoringOptions);
-        setOptionsState("ready");
-      }).catch(error => {
-        if ((error as Error).name === "AbortError") return;
-        setOptionsState("error");
-        setSaveMessage(error instanceof Error ? error.message : "تعذر تحميل خيارات الإعداد.");
-      });
+    const read = async (url: string, init?: RequestInit) => {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal, ...init });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message ?? "تعذر تحميل خيارات الإعداد.");
+      return payload.data;
+    };
+    Promise.all([
+      read("/api/admin/governance-model"),
+      read("/api/admin/topic-domains", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contract: "list_topic_domains_v2", params: {} }) }),
+    ]).then(([authoring, list]) => {
+      setOptions(authoring as AuthoringOptions);
+      setDomains((list as { items: TopicDomain[] }).items);
+      setOptionsState("ready");
+    }).catch(error => {
+      if ((error as Error).name === "AbortError") return;
+      setOptionsState("error");
+      setSaveMessage(error instanceof Error ? error.message : "تعذر تحميل خيارات الإعداد.");
+    });
     return () => controller.abort();
   }, [creating, optionsAttempt]);
 
@@ -200,7 +205,9 @@ export function TopicTypesWorkspace() {
 
   return <section className={styles.workspace} dir="rtl">
     <div id="topic-types-title"><PageHeader title={creating ? "إعداد تصنيف موضوع" : "تصنيفات الموضوعات"} description="حدّد هوية الموضوع ومساره وسياسة القرار، ليستخدمها مقدّم الموضوع دون إعدادات تقنية." actions={creating ? <QButton variant="ghost" type="button" disabled={saveState === "saving"} onClick={close}><X size={17}/>إغلاق المسودة</QButton> : <QButton variant="ghost" type="button" disabled={!ready} onClick={beginCreating}><CirclePlus size={18}/>إنشاء نوع موضوع</QButton>} /><nav aria-label="إعدادات الحوكمة" className="mb-6 flex flex-wrap gap-2 border-b border-q-border pb-3"><Link href="/admin/regulations/library" className="inline-flex min-h-11 min-w-11 items-center inline-flex min-h-11 items-center rounded-q-control px-4 text-q-ui font-semibold text-q-text-2 hover:bg-q-surface-2">اللوائح والبنود</Link><Link href="/admin/workflows" className="inline-flex min-h-11 min-w-11 items-center inline-flex min-h-11 items-center rounded-q-control px-4 text-q-ui font-semibold text-q-text-2 hover:bg-q-surface-2">مسارات الموضوعات</Link><Link href="/admin/governance-model" aria-current="page" className="inline-flex min-h-11 min-w-11 items-center inline-flex min-h-11 items-center rounded-q-control px-4 text-q-ui font-semibold bg-q-surface-2 text-q-link">تصنيفات الموضوعات</Link></nav></div>
-    {!creating ? <TopicTypesList onEdit={beginEditing} initialBundleId={lastSavedId}/> : <>
+    {!creating && <SegmentedControl label="عرض الصفحة" className="mb-4 w-fit" value={view} onChange={setView}
+      options={[{ value: "types", label: "التصنيفات" }, { value: "domains", label: "المجالات" }]} />}
+    {!creating ? (view === "domains" ? <TopicDomainsPanel /> : <TopicTypesList onEdit={beginEditing} initialBundleId={lastSavedId}/>) : <>
       <nav className={styles.progress} aria-label="خطوات إعداد نوع الموضوع">
         <p className={styles.mobileProgress}>الخطوة {step + 1} من {steps.length} · {steps[step].title}</p>
         <ol>{steps.map((item,index)=><li key={item.title}><QButton variant="ghost" type="button" aria-current={index===step?"step":undefined} disabled={(!editing&&index>step)||saveState==="saving"||saveState==="success"} onClick={()=>setStep(index)}><span>{index<step?<Check size={16}/>:index+1}</span><div><strong>{item.title}</strong><small>{item.hint}</small></div></QButton></li>)}</ol>
