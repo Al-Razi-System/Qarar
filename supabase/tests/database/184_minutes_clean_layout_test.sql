@@ -2,7 +2,7 @@
 -- Follow-up of docs/engineering/impact/MEETING_OPENING_SCREENS_20261206_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(8);
+select plan(10);
 insert into public.organizations(id,code,name_ar) values('75000000-0000-0000-0000-000000000001','s184','محضر المقرر');
 insert into auth.users(id,email) values
 ('75000000-0000-0000-0000-000000000011','chair@s184.test'),
@@ -44,6 +44,14 @@ update qarar_meetings.meeting_opening_items set status='done', completed_at=now(
 where meeting_id='75000000-0000-0000-0000-000000000081' and item_key='previous_minutes_approval';
 
 select is(qarar_minutes.arabic_long_date('2026-07-27'),'يوم الإثنين 27 يوليو 2026م','the date is written as a long Arabic date');
+insert into public.memberships(id,organization_id,user_id,governance_unit_id,role_id) values
+('75000000-0000-0000-0000-000000000064','75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000011','75000000-0000-0000-0000-000000000022','75000000-0000-0000-0000-000000000033');
+update qarar_iam.users set full_name_ar='أ العضو' where id='75000000-0000-0000-0000-000000000013';
+set local session_replication_role = replica;
+insert into qarar_attendance.attendance_records(organization_id,meeting_id,user_id,membership_id,attendance_status) values
+('75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000081','75000000-0000-0000-0000-000000000013','75000000-0000-0000-0000-000000000063','present'),
+('75000000-0000-0000-0000-000000000001','75000000-0000-0000-0000-000000000081','75000000-0000-0000-0000-000000000011','75000000-0000-0000-0000-000000000064','present');
+set local session_replication_role = origin;
 update qarar_iam.users set full_name_ar='أ.د الرئيس', job_title='رئيس الجامعة' where id='75000000-0000-0000-0000-000000000011';
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"75000000-0000-0000-0000-000000000012","role":"authenticated"}';
@@ -56,5 +64,7 @@ select ok((select t from draft) like '%هذا وقد أنهى المجلس اج�
 select ok((select t from draft) not like '%رقم القرار في النظام%','the system decision number line is gone');
 select ok((select t from draft) like '%برئاسة الأخ أ.د الرئيس رئيس الجامعة – الرئيس وبحضور الأعضاء%','the opening sentence names the chair with title, job title and council role');
 select ok((select t from draft) not like '%الرئيس الرئيس%','the council role is not repeated');
+select ok((select t from draft) like '%| 1 | أ.د الرئيس | رئيس الجامعة – الرئيس |%' and (select t from draft) like '%| 2 | أ العضو | عضو |%','the chair is listed first with the council capacity, even when attendance was recorded under a member membership');
+select ok((select t from draft) like '%وقد استهل الأخ رئيس المجلس الاجتماع%','the opening sentence follows the university wording');
 select * from finish();
 rollback;
