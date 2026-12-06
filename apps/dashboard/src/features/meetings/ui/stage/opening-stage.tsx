@@ -92,7 +92,10 @@ function ResolutionPanel({ item, defaultText, canRun, activity, onConfirm }: { i
         {!pending && <Button variant="ghost" onClick={() => { if (editing) setDraft(null); setEditing(!editing); }}>{editing ? "العودة للصيغة الافتراضية" : "تعديل الصيغة"}</Button>}
         {invalid && !editing && <span className="text-q-caption text-q-text-2">{invalid}</span>}
       </div>
-      : <p className="m-0 flex items-center gap-2 text-q-caption text-q-text-2"><span className="q-live-dot h-2 w-2 rounded-full bg-q-live" aria-hidden="true" />يُقرّ البند رئيس المجلس أو مقرره بعد عرضه.</p>}
+      : <div className="flex flex-wrap items-center gap-3">
+        <Button variant="success" size="lg" disabled aria-describedby={`why-${item.key}`}><Check size={18} aria-hidden="true" />{CONFIRM_LABEL[item.key]}</Button>
+        <span id={`why-${item.key}`} className="flex items-center gap-2 text-q-caption text-q-text-2"><span className="q-live-dot h-2 w-2 rounded-full bg-q-live" aria-hidden="true" />يُقرّ البند رئيس المجلس أو مقرره بعد عرضه.</span>
+      </div>}
     {activity.error && activity.pendingKey === null && <InlineMessage tone="error">{activity.error}</InlineMessage>}
   </section>;
 }
@@ -113,7 +116,10 @@ function ReadyPanel({ item, canRun, current, activity, onOpen }: { item: Opening
           <Button size="lg" pending={opening} pendingLabel="جارٍ فتح المناقشة…" disabled={(Boolean(activity.pendingKey) && !opening) || !current} onClick={() => onOpen(item.key)}><Play size={18} aria-hidden="true" />{OPEN_LABEL[item.key]}</Button>
           {!current && <span className="text-q-caption text-q-text-2">تُفتح البنود بترتيبها.</span>}
         </div>
-        : <p className="m-0 flex items-center gap-2 text-q-ui text-q-text-2"><span className="q-live-dot h-2 w-2 rounded-full bg-q-live" aria-hidden="true" />ينتظر رئيس المجلس أو مقرره فتح مناقشة هذا البند.</p>}
+        : <div className="flex flex-wrap items-center gap-3">
+          <Button size="lg" disabled aria-describedby={`why-open-${item.key}`}><Play size={18} aria-hidden="true" />{OPEN_LABEL[item.key]}</Button>
+          <span id={`why-open-${item.key}`} className="flex items-center gap-2 text-q-ui text-q-text-2"><span className="q-live-dot h-2 w-2 rounded-full bg-q-live" aria-hidden="true" />ينتظر رئيس المجلس أو مقرره فتح مناقشة هذا البند.</span>
+        </div>}
       {activity.error && !opening && <InlineMessage tone="error">{activity.error}</InlineMessage>}
     </div>
   </div>;

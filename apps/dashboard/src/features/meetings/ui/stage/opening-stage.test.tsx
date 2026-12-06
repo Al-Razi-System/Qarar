@@ -28,10 +28,20 @@ describe("OpeningStage", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "فتح مناقشة جدول الأعمال" }));
     expect(onOpen).toHaveBeenCalledWith("agenda_approval");
   });
-  it("gives a member a waiting message and no button", () => {
+  it("shows a member the open button disabled, with the reason beside it", () => {
     render(<OpeningStage meetingId="m" items={base} canRun={false} activity={idle} onOpen={vi.fn()} onConfirm={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /فتح مناقشة/ })).toBeNull();
+    const button = screen.getByRole("button", { name: "فتح مناقشة جدول الأعمال" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-describedby")).toBeTruthy();
     expect(screen.getByText(/ينتظر رئيس المجلس/)).toBeTruthy();
+  });
+  it("shows a member the confirm button disabled while the item is under discussion", async () => {
+    liveMeetingRpc.mockResolvedValue(agendaView);
+    const items = base.map((i, n) => (n === 0 ? { ...i, status: "in_discussion" as const } : i));
+    render(<OpeningStage meetingId="m" items={items} canRun={false} activity={idle} onOpen={vi.fn()} onConfirm={vi.fn()} />);
+    const button = await screen.findByRole("button", { name: "إقرار جدول الأعمال" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText(/يُقرّ البند رئيس المجلس/)).toBeTruthy();
   });
   it("shows the agenda and confirms the default wording as it is", async () => {
     liveMeetingRpc.mockResolvedValue(agendaView);
