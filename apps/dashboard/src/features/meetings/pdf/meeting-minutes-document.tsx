@@ -21,6 +21,8 @@ const s = StyleSheet.create({
   page: { fontFamily: "QararArabic", fontSize: 10, color: c.ink, paddingTop: 132, paddingBottom: 128, paddingHorizontal: 48, direction: "rtl" },
   background: { position: "absolute", top: 0, left: 0, width: PAGE.width, height: PAGE.height },
   title: { marginTop: 4, marginBottom: 12, fontSize: 15, fontWeight: 700, color: c.navy, textAlign: "center", lineHeight: 1.6, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: c.blue },
+  noticesHeading: { marginTop: 22, marginBottom: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line },
+  noticesHeadingText: { fontSize: 10.5, fontWeight: 700, color: "#7a4e00", textAlign: "right", lineHeight: 1.6 },
   notice: { marginBottom: 8, borderWidth: 1, borderColor: "#e0b45a", backgroundColor: "#fff8e8", paddingVertical: 5, paddingHorizontal: 8 },
   noticeText: { fontSize: 9, lineHeight: 1.7, color: "#5a3d06", textAlign: "right" },
   paragraph: { marginTop: 6, fontSize: 10, lineHeight: 1.9, textAlign: "right" },
@@ -55,7 +57,10 @@ export function MeetingMinutesDocument({ meeting, minutes, letterhead }: { meeti
     <Page size="A4" style={s.page}>
       {/* eslint-disable-next-line jsx-a11y/alt-text -- React PDF Image does not expose an alt prop. */}
       <Image src={letterhead} style={s.background} fixed />
-      {blocks.map((block, index) => <Block key={index} block={block} />)}
+      {blocks.map((block, index) => <View key={index} wrap={block.type === "notice" ? false : undefined}>
+        {block.type === "notice" && blocks[index - 1]?.type !== "notice" && <View style={s.noticesHeading}><Text style={s.noticesHeadingText}>{rtl("تنبيهات على انعقاد الاجتماع")}</Text></View>}
+        <Block block={block} />
+      </View>)}
 
       {approvals.length > 0 && <View wrap={false}>
         <Text style={s.signHeading}>المصادقة والتوقيع</Text>
