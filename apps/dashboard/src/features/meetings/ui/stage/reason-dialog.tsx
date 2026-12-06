@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { InlineMessage } from "@/shared/ui/inline-message";
@@ -17,13 +17,15 @@ type Props = {
   busy: boolean;
   /** The server's answer to the last attempt, shown beside the action. */
   error?: string | null;
+  /** Extra controls shown above the reason, e.g. a choice the reason explains. */
+  children?: ReactNode;
   onClose: () => void;
   /** Resolves true when the action succeeded; the dialog then closes. */
   onSubmit: (reason: string) => Promise<boolean>;
 };
 
 /** Asks for a documented reason (at least five characters) before an action the minutes must explain. */
-export function ReasonDialog({ title, description, label, initialValue = "", confirmLabel, busy, error, onClose, onSubmit }: Props) {
+export function ReasonDialog({ title, description, label, initialValue = "", confirmLabel, busy, error, children, onClose, onSubmit }: Props) {
   const [reason, setReason] = useState(initialValue);
   const clean = reason.trim();
   const valid = clean.length >= MIN_REASON_LENGTH;
@@ -45,6 +47,7 @@ export function ReasonDialog({ title, description, label, initialValue = "", con
         <Button onClick={() => void submit()} disabled={!valid} pending={busy} pendingLabel="جارٍ الحفظ…">{confirmLabel}</Button>
       </>}
     >
+      {children}
       <TextArea
         label={label}
         autoFocus

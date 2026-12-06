@@ -22,7 +22,7 @@ export function watchVoting(keys: () => string[], wake: () => void) {
   return () => { listeners.delete(listener); };
 }
 export function notifyVotingMutation(contract: string, params: Record<string, unknown>, result: unknown, roomMeetingId?: string | null) {
-  if (!["cast_vote", "open_voting_round", "close_voting_round", "cancel_voting_round"].includes(contract)) return false;
+  if (!["cast_vote", "open_voting_round", "declare_unanimous_decision_v2", "close_voting_round", "cancel_voting_round"].includes(contract)) return false;
   const data = result && typeof result === "object" ? result as Record<string, unknown> : {};
   const meeting = data.meeting_id ?? params.p_meeting_id ?? roomMeetingId;
   const round = data.voting_round_id ?? params.p_voting_round_id;

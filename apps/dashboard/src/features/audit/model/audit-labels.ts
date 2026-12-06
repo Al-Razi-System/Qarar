@@ -54,7 +54,7 @@ const verbs: Record<string, string> = {
   return: "إعادة", failed: "فشل", evidence_added: "إضافة دليل", progress: "تحديث التقدم", handover: "تسليم",
   automatic: "تلقائي", planned_minutes: "محضر مخطط", class_changed: "تغيير الفئة", excel_scope_linked: "ربط نطاق من Excel",
   excel_import_verified: "تحقق استيراد Excel", production_users: "مستخدمو الإنتاج", login: "تسجيل دخول", logout: "تسجيل خروج",
-  renamed: "إعادة تسمية", denied: "محاولة مرفوضة",
+  renamed: "إعادة تسمية", denied: "محاولة مرفوضة", unanimous_declared: "تسجيل قرار بالإجماع",
 };
 
 const entities: Record<string, string> = {

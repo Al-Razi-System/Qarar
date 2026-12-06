@@ -1,5 +1,5 @@
 import { Badge } from "@/shared/ui/badge";
-import { voteResultLabel } from "../../model/agenda-flow";
+import { voteOutcomeLabel } from "../../model/agenda-flow";
 import type { TopicGovernanceHistory } from "../../model/live-meeting";
 
 function dateLabel(value?: string) {
@@ -70,7 +70,7 @@ export function TopicHistory({ history }: { history: TopicGovernanceHistory }) {
             <div>
               <p className="m-0 mb-1 text-q-caption font-bold text-q-text-2">نتائج التصويت</p>
               {entry.voting_rounds.length ? entry.voting_rounds.map((round) => (
-                <p key={round.id} className="m-0 text-q-ui"><strong>{voteResultLabel(round.result)}</strong> · موافق {round.approve_count ?? 0} · غير موافق {round.reject_count ?? 0} · ممتنع {round.abstain_count ?? 0}</p>
+                <p key={round.id} className="m-0 text-q-ui"><strong>{voteOutcomeLabel(round)}</strong>{round.resolution_method === "chair_unanimous" ? ` · بإعلان ${round.unanimity_declared_by_name_ar ?? "رئيس المجلس"}` : ` · موافق ${round.approve_count ?? 0} · غير موافق ${round.reject_count ?? 0} · ممتنع ${round.abstain_count ?? 0}`}</p>
               )) : <p className="m-0 text-q-ui text-q-text-2">لا توجد جولة تصويت مسجلة.</p>}
             </div>
             <div>

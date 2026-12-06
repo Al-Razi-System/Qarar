@@ -31,7 +31,7 @@ const contracts = new Set([
   "create_checkin_session", "revoke_checkin_session", "self_check_in",
   "override_attendance", "verify_attendance", "recalculate_meeting_quorum",
   "apply_quorum_failure", "get_attendance_history",
-  "open_voting_round", "get_voting_round_detail", "get_my_open_votes",
+  "open_voting_round", "declare_unanimous_decision_v2", "get_voting_round_detail", "get_my_open_votes",
   "cast_vote", "close_voting_round", "cancel_voting_round",
   "create_decision_from_voting_round", "record_agenda_item_decision_v2", "update_meeting_decision_text", "list_meeting_decisions", "list_meeting_voting_rounds",
   "list_pending_rejected_vote_resolutions", "resolve_rejected_vote",
@@ -56,7 +56,7 @@ const versionedContractsInV1 = new Set(["get_meeting_session_start_timing_v2"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENDA_CONTEXT_CONTRACTS = new Set([
   "update_agenda_discussion", "set_agenda_item_downloads_v2", "set_agenda_item_planned_minutes_v2",
-  "refer_agenda_item_v2", "record_agenda_item_decision_v2", "propose_meeting_assignment_v2", "propose_meeting_assignment_batch_v2", "preview_meeting_assignment_targets_v2", "open_voting_round",
+  "refer_agenda_item_v2", "record_agenda_item_decision_v2", "propose_meeting_assignment_v2", "propose_meeting_assignment_batch_v2", "preview_meeting_assignment_targets_v2", "open_voting_round", "declare_unanimous_decision_v2",
 ]);
 const ROUND_CONTEXT_CONTRACTS = new Set(["cast_vote", "close_voting_round", "cancel_voting_round", "create_decision_from_voting_round", "resolve_rejected_vote"]);
 

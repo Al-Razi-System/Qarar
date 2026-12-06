@@ -1,6 +1,7 @@
 import { Badge } from "@/shared/ui/badge";
 import { cn } from "@/shared/lib/utils";
 import type { VotingRound } from "../model/live-meeting";
+import { voteOutcomeLabel } from "../model/agenda-flow";
 
 type Person = { user_id: string; full_name_ar: string };
 
@@ -37,6 +38,21 @@ export function VoteResultPanel({ round, live = false }: { round: VotingRound; l
           <ParticipationGroup title="أدلوا بأصواتهم" people={voted} />
           <ParticipationGroup title="بانتظار تصويتهم" people={waiting} />
         </div>
+      </section>
+    );
+  }
+
+  if (round.resolution_method === "chair_unanimous") {
+    return (
+      <section aria-label="النتيجة النهائية للتصويت" className="flex flex-col gap-3 rounded-q-card border border-q-border bg-q-surface-2 p-4 font-sans text-q-text">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="m-0 text-q-ui font-bold">قرار بالإجماع بإعلان رئيس المجلس</p>
+          <Badge tone={round.result === "rejected" ? "danger" : "success"}>الحالة النهائية: {voteOutcomeLabel(round)}</Badge>
+        </div>
+        <p className="m-0 text-q-caption text-q-text-2">
+          سجّله {round.unanimity_declared_by_name_ar ?? "رئيس المجلس"} بحضور {round.unanimity_present_count ?? "—"} من الأعضاء، دون تصويت فردي.
+        </p>
+        {round.unanimity_reason && <p className="m-0 text-q-ui">السبب: {round.unanimity_reason}</p>}
       </section>
     );
   }

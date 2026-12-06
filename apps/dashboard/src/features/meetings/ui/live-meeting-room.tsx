@@ -22,6 +22,7 @@ import type { AgendaStructure } from "../model/agenda-structure";
 import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
 import { ReasonDialog } from "./stage/reason-dialog";
+import { UnanimousDecisionDialog, type UnanimousOutcome } from "./stage/unanimous-decision-dialog";
 import { NEW_ASSIGNMENT_KEY, type AssignmentActivity } from "./stage/item-assignments";
 import { ReferralDialog } from "./stage/referral-dialog";
 import { RejectedVoteResolutionDialog, type PendingRejectedVoteResolution } from "./rejected-vote-resolution-dialog";
@@ -71,6 +72,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const [agendaStructure, setAgendaStructure] = useState<AgendaStructure | null>(null);
   const [openingActivity, setOpeningActivity] = useState<{ pendingKey: string | null; error: string | null }>({ pendingKey: null, error: null });
   const [referralItem, setReferralItem] = useState<AgendaDiscussionItem | null>(null);
+  const [unanimousItem, setUnanimousItem] = useState<AgendaDiscussionItem | null>(null);
   const [itemTimers, setItemTimers] = useState<{ data: MeetingItemTimers | null; clockOffsetMs: number }>({ data: null, clockOffsetMs: 0 });
   const [plannedState, setPlannedState] = useState<{ pendingItemId: string | null; errorItemId: string | null; error: string | null }>({ pendingItemId: null, errorItemId: null, error: null });
   const [downloadState, setDownloadState] = useState<{ pendingItemId: string | null; errorItemId: string | null; error: string | null }>({ pendingItemId: null, errorItemId: null, error: null });
@@ -374,6 +376,17 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     return perform(() => roomRpc("update_agenda_discussion", { p_agenda_item_id: item.id, p_status: status, p_discussion_notes: notes, p_expected_updated_at: item.updated_at }), status === "under_discussion" ? "بدأت مناقشة البند." : status === "discussed" ? "تم حفظ الملخص النهائي للبند بنجاح." : "أُجل البند مع توثيق السبب.");
   }
 
+  function submitUnanimous(outcome: UnanimousOutcome, reason: string) {
+    if (!unanimousItem || !session) return Promise.resolve(false);
+    // The meeting's own token: if anything changed in the room meanwhile, the server refuses instead of recording a stale consensus.
+    return perform(
+      () => roomRpc("declare_unanimous_decision_v2", { p_agenda_item_id: unanimousItem.id, p_outcome: outcome, p_reason: reason, p_expected_meeting_updated_at: session.meeting.updated_at }),
+      outcome === "approved"
+        ? "سُجّلت الموافقة بالإجماع باسمك رئيساً للمجلس، وتحرك مسار الموضوع. صُغ نص القرار الآن."
+        : "سُجّل الرفض بالإجماع باسمك رئيساً للمجلس. تابع نتيجة الرفض وفق مسار الموضوع.",
+    );
+  }
+
   function submitReason(reason: string) {
     if (!reasonRequest) return Promise.resolve(false);
     // The current copy of the item, so the concurrency check uses its latest timestamp.
@@ -638,6 +651,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           assignments={{ data: assignments, error: assignmentsError, onRetry: () => void refreshAssignments(), activity: assignmentActivity, ...assignmentActions }}
           onRequestReferral={(item) => { setNotice(null); setReferralItem(item); }}
           onOpenRound={(item) => void perform(() => roomRpc("open_voting_round", { p_agenda_item_id: item.id, p_expected_meeting_updated_at: session.meeting.updated_at }), "فُتحت جولة التصويت لهذا البند.")}
+          onRequestUnanimous={(item) => { setNotice(null); setUnanimousItem(item); }}
           onCloseRound={(round) => void perform(() => roomRpc("close_voting_round", { p_voting_round_id: round.id, p_reason: "إغلاق الجولة بعد اكتمال التصويت." }), "أُغلقت الجولة وحُسبت النتيجة.")}
           onCreateDecision={(round, item) => { setNotice(null); setDecisionDraft({ round, item }); }}
           onEditDecision={(decision, item, round) => { setNotice(null); setDecisionDraft({ round, item, decision }); }}
@@ -658,6 +672,16 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         />
       )}
 
+      {unanimousItem && (
+        <UnanimousDecisionDialog
+          topicTitle={unanimousItem.topic?.title_ar ?? "البند"}
+          presentCount={session.attendance.filter((record) => ["present", "late"].includes(record.status) && record.verification_status === "verified").length}
+          busy={busy}
+          error={dialogError}
+          onClose={() => setUnanimousItem(null)}
+          onSubmit={submitUnanimous}
+        />
+      )}
       {referralItem && (
         <ReferralDialog
           topicTitle={referralItem.topic?.title_ar ?? "البند"}

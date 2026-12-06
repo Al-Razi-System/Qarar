@@ -71,6 +71,8 @@ type Props = {
   /** Given to the council's chair: refers the item instead of a vote. */
   onRequestReferral?: (item: AgendaDiscussionItem) => void;
   onOpenRound: (item: AgendaDiscussionItem) => void;
+  /** The chair asks to settle the item by a consensus instead of a vote; a dialog collects the reason. */
+  onRequestUnanimous?: (item: AgendaDiscussionItem) => void;
   onCloseRound: (round: VotingRound) => void;
   /** `round` is the closed round of a voted item, or null for a discussion-only item. */
   onCreateDecision: (round: VotingRound | null, item: AgendaDiscussionItem) => void;
@@ -84,7 +86,7 @@ type Props = {
  * the dock under the table. A member follows the item the council is on: its
  * topic and ballot first, the table beside it, and no navigation of their own.
  */
-export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
+export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
   const ordered = sortAgenda(agenda);
   const referred = referrals?.referrals ?? [];
   const currentId = activeAgendaItemId(session, ordered, rounds, decisions, referred);
@@ -128,7 +130,7 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
   // authorized by the attachment contract for the contextual chair/rapporteur.
   const viewerIsChair = Boolean(live && (live.can_hand_over || live.can_take_back));
   const nextItem = ordered.find((item) => item.agenda_order > selected.agenda_order && !["discussed", "postponed"].includes(item.agenda_status ?? "pending"));
-  const { actions, note } = chairActions(selected, session, flow, { canRefer: viewerIsChair && Boolean(referrals && onRequestReferral), nextItemId: nextItem?.id ?? null });
+  const { actions, note } = chairActions(selected, session, flow, { canRefer: viewerIsChair && Boolean(referrals && onRequestReferral), canDeclareUnanimous: viewerIsChair && Boolean(onRequestUnanimous), nextItemId: nextItem?.id ?? null });
 
   function run(action: ChairAction) {
     if (action.kind === "start") void onUpdateDiscussion(selected, "under_discussion", selected.discussion_notes ?? null);
@@ -136,6 +138,7 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
     else if (action.kind === "postpone") onRequestPostpone(selected);
     else if (action.kind === "refer") onRequestReferral?.(selected);
     else if (action.kind === "open_round") onOpenRound(selected);
+    else if (action.kind === "declare_unanimous") onRequestUnanimous?.(selected);
     else if (action.kind === "close_round" && flow.open) onCloseRound(flow.open);
     else if (action.kind === "decision") onCreateDecision(flow.closed ?? null, selected);
     else if (action.kind === "next_item" && nextItem) { if (controls && onBroadcast) onBroadcast(nextItem.id, "instructions"); else setPicked({ whileCurrent: currentId, itemId: nextItem.id }); }
