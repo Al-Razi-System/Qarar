@@ -18,6 +18,7 @@ export function UsersWorkspace({
   units,
   canManageSubmissionScopes,
   canSetTemporaryPassword = false,
+  canManageUserAvatars = false,
   currentUserId,
 }: {
   users: ManagedUser[];
@@ -26,6 +27,7 @@ export function UsersWorkspace({
   units: UnitOption[];
   canManageSubmissionScopes: boolean;
   canSetTemporaryPassword?: boolean;
+  canManageUserAvatars?: boolean;
   currentUserId?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,7 +45,7 @@ export function UsersWorkspace({
     <>
       <PageHeader title="المستخدمون" description="إدارة الحسابات والعضويات وحالات الوصول ضمن نطاق المنظمة." meta="إدارة الهوية والوصول" actions={<Button disabled={!ready} title={!ready ? "جارٍ تجهيز إنشاء الحساب…" : undefined} onClick={() => setIsOpen(true)}><Plus size={17} /> إنشاء حساب جديد</Button>} />
 
-      <UsersTable users={users} total={total} canManageSubmissionScopes={canManageSubmissionScopes} canSetTemporaryPassword={canSetTemporaryPassword} currentUserId={currentUserId} />
+      <UsersTable users={users} total={total} canManageSubmissionScopes={canManageSubmissionScopes} canSetTemporaryPassword={canSetTemporaryPassword} canManageUserAvatars={canManageUserAvatars} currentUserId={currentUserId} />
 
       {isOpen && <Dialog title="إنشاء حساب جديد" description="إدارة الهوية والوصول" onClose={() => setIsOpen(false)} size="xl" scrollContent><CreateUserForm roles={roles} units={units} canManageSubmissionScopes={canManageSubmissionScopes} onComplete={() => setIsOpen(false)} /></Dialog>}
     </>

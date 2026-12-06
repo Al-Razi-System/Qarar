@@ -43,6 +43,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     } else if (exception instanceof Error) {
       message = exception.message;
+      // Errors raised by Express middleware before Nest (body-parser: too large,
+      // malformed JSON, unsupported charset) carry their own 4xx status.
+      const raw =
+        (exception as { status?: unknown; statusCode?: unknown }).status ??
+        (exception as { statusCode?: unknown }).statusCode;
+      if (typeof raw === 'number' && raw >= 400 && raw < 500) {
+        status = raw;
+        code = this.getErrorCode(status);
+      }
     }
 
     const errorResponse: ApiResponse = {
@@ -73,6 +82,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         return 'NOT_FOUND';
       case 409:
         return 'CONFLICT';
+      case 413:
+        return 'PAYLOAD_TOO_LARGE';
+      case 415:
+        return 'UNSUPPORTED_MEDIA_TYPE';
       case 422:
         return 'VALIDATION_ERROR';
       case 429:

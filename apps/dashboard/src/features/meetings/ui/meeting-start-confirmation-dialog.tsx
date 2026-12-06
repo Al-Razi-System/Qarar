@@ -46,22 +46,22 @@ export function MeetingStartConfirmationDialog({ timing, pending, error, onClose
   const canConfirm = timing.can_confirm_off_schedule;
   return (
     <Dialog
-      title="تأكيد فتح الجلسة خارج الموعد"
+      title="تأكيد بدء الجلسة خارج الموعد"
       description="يعتمد النظام وقت الخادم والمنطقة الزمنية للمؤسسة، وسيُحفظ هذا التجاوز في سجل الاجتماع ومحضره."
       onClose={onClose}
       closeDisabled={pending}
       footer={(
         <>
           {error && <InlineMessage tone="error" className="w-full">{error}</InlineMessage>}
-          <Button variant="ghost" disabled={pending} onClick={onClose}>العودة دون فتح</Button>
+          <Button variant="ghost" disabled={pending} onClick={onClose}>العودة دون بدء</Button>
           <Button
             variant="success"
             pending={pending}
-            pendingLabel="جارٍ فتح الجلسة…"
+            pendingLabel="جارٍ بدء الجلسة…"
             disabled={!canConfirm}
             onClick={onConfirm}
           >
-            تأكيد وفتح الجلسة الآن
+            تأكيد وبدء الجلسة الآن
           </Button>
         </>
       )}
@@ -70,7 +70,7 @@ export function MeetingStartConfirmationDialog({ timing, pending, error, onClose
         <AlertTriangle className="mt-0.5 shrink-0" size={22} aria-hidden="true" />
         <div>
           <p className="m-0 text-q-body font-bold">{meetingStartWarning(timing)}</p>
-          <p className="m-0 mt-1 text-q-caption">قرار المتابعة لا يغيّر الموعد الأصلي؛ بل يوثق وقت الفتح الفعلي ومن أكده.</p>
+          <p className="m-0 mt-1 text-q-caption">قرار المتابعة لا يغيّر الموعد الأصلي؛ بل يوثق وقت البدء الفعلي ومن أكده.</p>
         </div>
       </div>
 
@@ -93,7 +93,7 @@ export function MeetingStartConfirmationDialog({ timing, pending, error, onClose
 
       {!canConfirm && (
         <InlineMessage tone="warning">
-          تأكيد البدء خارج الموعد متاح لرئيس هذا المجلس أو مسؤول النظام فقط. اطلب من أحدهما فتح الجلسة أو عد إلى الموعد المحدد.
+          تأكيد البدء خارج الموعد متاح لرئيس هذا المجلس أو مسؤول النظام فقط. اطلب من أحدهما بدء الجلسة أو عد إلى الموعد المحدد.
         </InlineMessage>
       )}
     </Dialog>

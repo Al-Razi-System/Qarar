@@ -29,7 +29,7 @@ async function loadUsersPageData() {
         p_active_only: true,
       }),
       qararRpc<{ governance_units: UnitOption[] }>("get_topic_form_options", {}),
-      qararRpc<{ is_system_admin: boolean; user_id?: string }>("get_current_user_access_context", {}),
+      qararRpc<{ is_system_admin: boolean; user_id?: string; permissions?: string[] }>("get_current_user_access_context", {}),
     ]);
 
   } catch (error) {
@@ -52,6 +52,7 @@ export default async function UsersPage() {
         units={formOptions.governance_units}
         canManageSubmissionScopes={access.is_system_admin === true}
         canSetTemporaryPassword={access.is_system_admin === true}
+        canManageUserAvatars={access.is_system_admin === true || access.permissions?.includes("iam.users.avatar.manage") === true}
         currentUserId={access.user_id}
       />
     </div>

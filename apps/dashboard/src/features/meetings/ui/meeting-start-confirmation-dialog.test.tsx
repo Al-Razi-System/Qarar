@@ -36,7 +36,7 @@ describe("MeetingStartConfirmationDialog", () => {
 
   it("does not offer an enabled override to a member without chair or system authority", () => {
     render(<MeetingStartConfirmationDialog timing={timing({ can_confirm_off_schedule: false })} pending={false} error={null} onClose={vi.fn()} onConfirm={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "تأكيد وفتح الجلسة الآن" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "تأكيد وبدء الجلسة الآن" })).toBeDisabled();
     expect(screen.getByText(/متاح لرئيس هذا المجلس أو مسؤول النظام فقط/)).toBeInTheDocument();
   });
 

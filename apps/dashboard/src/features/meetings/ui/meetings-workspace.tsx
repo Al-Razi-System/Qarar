@@ -567,7 +567,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       });
       router.push(`/admin/meetings/${selected.id}/live`);
     } catch (err) {
-      const text = err instanceof Error ? err.message : "تعذر فتح الجلسة.";
+      const text = err instanceof Error ? err.message : "تعذر بدء الجلسة.";
       if (confirmedOffSchedule) setStartSessionError(text);
       else setNotice({ kind: "error", text });
     } finally {
@@ -879,7 +879,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
                 {(["waiting_for_minutes", "waiting_for_approval", "closed", "archived"].includes(selected.status)) && <Link href={`/admin/meetings/${selected.id}/minutes`} className="flex items-center gap-1.5 rounded-q-control bg-q-primary px-4 py-2.5 text-q-caption font-bold text-q-on-primary "><FileText size={14} />{["closed", "archived"].includes(selected.status) ? "عرض المحضر النهائي والتواقيع" : "فتح مساحة المحضر والمصادقات"}</Link>}
                 {(selected.capabilities?.can_schedule || (selected.status === "draft" && selected.capabilities?.can_manage && selected.schedule_date_confirmed === false)) && <div><Button pending={detailLoading} disabled={selected.schedule_date_confirmed === false} onClick={() => transitionMeeting("scheduled")}><Play size={14}/>جدولة</Button>{selected.schedule_date_confirmed === false && <p className="mt-2 text-q-caption text-q-text-2">حدد يوم الاجتماع ووقتي البداية والنهاية من تعديل الاجتماع أولاً.</p>}</div>}
                 {selected.status === "scheduled" && <>{selected.capabilities?.can_send_invitations && <Button variant="secondary" type="submit" onClick={() => setInvitationModal(true)} disabled={detailLoading || !readiness?.ready} title={!readiness?.ready ? "أكمل متطلبات الجاهزية أولاً" : selected.invitation_summary?.prepared ? "عرض الدعوة المجهزة" : "تجهيز دعوات أعضاء المجلس"} className="flex items-center gap-1.5 rounded-q-control border px-3 py-2 font-bold disabled:opacity-40"><Users size={14} /> {selected.invitation_summary?.prepared ? "عرض الدعوة" : "تجهيز الدعوات"}</Button>}{selected.capabilities?.can_prepare_session && <Button variant="secondary" disabled={detailLoading || !readiness?.ready} onClick={() => setPreparationConfirmationOpen(true)}>اعتماد جدول الأعمال وتجهيز الاجتماع للبدء</Button>}</>}
-                {selected.capabilities?.can_start_session && <Button variant="success" pending={startSessionPending} pendingLabel="جارٍ التحقق من الموعد…" onClick={() => void openLiveSession()}><Play size={14} /> فتح الجلسة الحية</Button>}
+                {selected.capabilities?.can_start_session && <Button variant="success" pending={startSessionPending} pendingLabel="جارٍ التحقق من الموعد…" onClick={() => void openLiveSession()}><Play size={14} /> بدء الجلسة</Button>}
                 {selected.status === "in_progress" && <Link href={`/admin/meetings/${selected.id}/live`} className="flex items-center gap-1.5 rounded-q-control bg-q-success px-3 py-2 text-q-caption font-bold text-q-on-primary"><Play size={14} /> متابعة الجلسة الحية</Link>}
                 {selected.status === "waiting_for_minutes" && <span className="rounded-q-control bg-q-warning-soft px-3 py-2 text-q-caption font-bold text-q-warning">أكمل المحضر وأرسله للمصادقة من القسم أعلاه.</span>}
                 {selected.capabilities?.can_cancel && <Button variant="secondary" type="submit" onClick={() => void transitionMeeting("cancelled")} className="rounded-q-control border px-3 py-2 font-bold ">إلغاء الاجتماع</Button>}

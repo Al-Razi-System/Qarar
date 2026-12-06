@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
@@ -84,7 +85,13 @@ async function bootstrap() {
     LoggerService.setLogLevel(rawLogLevel as LogLevel);
   }
 
-  const app = await NestFactory.create(AppModule);
+  // Express parses JSON up to 100kb by default. A base64 image or document sent to
+  // /messages/send-image (an invitation PNG is several hundred kilobytes) was refused
+  // with "request entity too large" before it reached the message service.
+  const bodyLimit = process.env.REQUEST_BODY_LIMIT || '16mb';
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.useBodyParser('json', { limit: bodyLimit });
+  app.useBodyParser('urlencoded', { limit: bodyLimit, extended: true });
 
   // Enable shutdown hooks for graceful shutdown
   app.enableShutdownHooks();

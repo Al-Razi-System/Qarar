@@ -2,6 +2,10 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./managed-user-avatar-dialog", () => ({
+  ManagedUserAvatarEditor: ({ user }: { user: ManagedUser }) => <section aria-label="الصورة الشخصية">{user.full_name_ar}</section>,
+}));
 import { UsersTable, type ManagedUser } from "./users-table";
 
 const firstPage: ManagedUser[] = Array.from({ length: 25 }, (_, index) => ({
@@ -83,5 +87,31 @@ describe("UsersTable", () => {
     await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
     expect(screen.queryByRole("button", { name: "تعيين كلمة مرور مؤقتة" })).not.toBeInTheDocument();
     expect(screen.getByText("تعيين كلمة مرور مؤقتة يتطلب حسابًا نشطًا؛ فك القفل أولًا.")).toBeVisible();
+  });
+  it("يجعل قائمة العمليات الطويلة قابلة للتمرير داخل مساحة الشاشة", async () => {
+    const actor = userEvent.setup();
+    render(<UsersTable users={firstPage.slice(0, 1)} total={1} canManageSubmissionScopes canSetTemporaryPassword />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    const menu = screen.getByRole("menu", { name: "إجراءات الحساب" });
+    expect(menu).toHaveClass("overflow-y-auto");
+    expect(menu.style.maxHeight).toContain("100dvh");
+  });
+  it("يعرض إدارة الصورة داخل تعديل بيانات المستخدم للمخول فقط", async () => {
+    const actor = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(firstPage[0]), { status: 200 }));
+    const { rerender } = render(<UsersTable users={firstPage.slice(0, 1)} total={1} />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    expect(screen.queryByRole("button", { name: "إدارة الصورة الشخصية" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "تعديل بيانات المستخدم" }));
+    await screen.findByRole("dialog", { name: "تعديل بيانات المستخدم" });
+    expect(screen.queryByRole("region", { name: "الصورة الشخصية" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "إغلاق" }));
+
+    rerender(<UsersTable users={firstPage.slice(0, 1)} total={1} canManageUserAvatars />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    expect(screen.queryByRole("button", { name: "إدارة الصورة الشخصية" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "تعديل بيانات المستخدم" }));
+    expect(await screen.findByRole("region", { name: "الصورة الشخصية" })).toBeVisible();
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

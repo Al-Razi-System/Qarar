@@ -3,11 +3,13 @@ import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View } from "
 import { groupAgendaByDomain, type AgendaStructure } from "../model/agenda-structure";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
 
+// Alexandria, the interface font, as two static instances. Noto Kufi Arabic is not shaped correctly
+// by react-pdf: initial ghain and khah vanish, yeh loses its dots and marks drift (1 December 2026).
 Font.register({
   family: "QararArabic",
   fonts: [
-    { src: path.join(process.cwd(), "src/assets/fonts/NotoKufiArabic-Regular.ttf"), fontWeight: 400 },
-    { src: path.join(process.cwd(), "src/assets/fonts/NotoKufiArabic-Bold.ttf"), fontWeight: 700 },
+    { src: path.join(process.cwd(), "src/assets/fonts/Alexandria-Regular.ttf"), fontWeight: 400 },
+    { src: path.join(process.cwd(), "src/assets/fonts/Alexandria-Bold.ttf"), fontWeight: 700 },
   ],
 });
 Font.registerHyphenationCallback((word) => [word]);

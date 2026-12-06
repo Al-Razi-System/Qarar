@@ -226,7 +226,7 @@ it("does not offer preparation or session opening for a plan cycle whose window 
   expect(screen.getByRole("button", { name: "استكمال الإعداد وجدول الأعمال" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "معاينة الدعوة وتجهيزها" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "اعتماد جدول الأعمال وتجهيز الاجتماع للبدء" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "فتح الجلسة" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "بدء الجلسة" })).not.toBeInTheDocument();
 });
 
 it("shows a local retry when the meeting cannot be read", async () => {
@@ -340,11 +340,11 @@ it("confirms an off-schedule start before opening the live room", async () => {
   });
 
   render(<MeetingDetailsJourney meetingId={readyMeeting.id}/>);
-  fireEvent.click(await screen.findByRole("button", { name: "فتح الجلسة" }));
-  expect(await screen.findByRole("dialog", { name: "تأكيد فتح الجلسة خارج الموعد" })).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "بدء الجلسة" }));
+  expect(await screen.findByRole("dialog", { name: "تأكيد بدء الجلسة خارج الموعد" })).toBeVisible();
   expect(mocks.rpc).not.toHaveBeenCalledWith("open_meeting_session", expect.anything());
 
-  fireEvent.click(screen.getByRole("button", { name: "تأكيد وفتح الجلسة الآن" }));
+  fireEvent.click(screen.getByRole("button", { name: "تأكيد وبدء الجلسة الآن" }));
 
   await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("open_meeting_session", {
     p_meeting_id: readyMeeting.id,

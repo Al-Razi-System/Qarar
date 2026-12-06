@@ -22,7 +22,7 @@ export function MeetingPreparationConfirmationDialog({ pending, error, onClose, 
       <Button pending={pending} pendingLabel="جارٍ اعتماد جدول الأعمال…" onClick={onConfirm}>تأكيد اعتماد جدول الأعمال</Button>
     </>}
   >
-    <InlineMessage tone="info">لن تبدأ الجلسة الآن. بعد الاعتماد ينتقل الاجتماع إلى «جاهز للبدء»، ويظهر للرئيس إجراء مستقل لفتح الجلسة.</InlineMessage>
+    <InlineMessage tone="info">لن تبدأ الجلسة الآن. بعد الاعتماد ينتقل الاجتماع إلى «جاهز للبدء»، ويظهر للرئيس إجراء مستقل لبدء الجلسة.</InlineMessage>
     <InlineMessage tone="warning">سيُقفل جدول الأعمال عند الاعتماد، ولن يمكن إضافة البنود أو حذفها أو إعادة ترتيبها بعد ذلك.</InlineMessage>
     {error && <InlineMessage tone="error">{error}</InlineMessage>}
   </Dialog>;

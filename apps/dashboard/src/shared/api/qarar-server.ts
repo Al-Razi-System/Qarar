@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies, headers } from "next/headers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,20 +43,50 @@ function accessTokenAal(token: string) {
   } catch { return null; }
 }
 
+// Whether a token's holder must use MFA, remembered briefly per token. Every dashboard request
+// checked it with a database call before its real one, which doubled the round trips of each
+// live-meeting action. A role change reaches this answer within MFA_REQUIREMENT_TTL_MS; a new
+// token (sign-in, refresh) is always asked afresh.
+const MFA_REQUIREMENT_TTL_MS = 60_000;
+const MFA_REQUIREMENT_CACHE_LIMIT = 2_000;
+const mfaRequirementCache = new Map<string, { requiresMfa: boolean; expiresAt: number }>();
+
+function tokenKey(token: string) {
+  return createHash("sha256").update(token).digest("base64url");
+}
+
+async function tokenRequiresMfa(accessToken: string, signal?: AbortSignal) {
+  const key = tokenKey(accessToken);
+  const cached = mfaRequirementCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.requiresMfa;
+  const localEnv = await getQararEnv();
+  const response = await fetch(`${localEnv.SUPABASE_URL}/rest/v1/rpc/get_my_mfa_requirement_v2`, {
+    method: "POST",
+    headers: { apikey: localEnv.ANON_KEY, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", "Accept-Profile": "api_v2", "Content-Profile": "api_v2" },
+    body: "{}", cache: "no-store", ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw new Error("UNAUTHENTICATED");
+  const answer = await response.json() as { requires_mfa?: unknown } | null;
+  const requiresMfa = answer?.requires_mfa === true;
+  if (mfaRequirementCache.size >= MFA_REQUIREMENT_CACHE_LIMIT) {
+    const now = Date.now();
+    for (const [entry, value] of mfaRequirementCache) if (value.expiresAt <= now) mfaRequirementCache.delete(entry);
+    if (mfaRequirementCache.size >= MFA_REQUIREMENT_CACHE_LIMIT) mfaRequirementCache.clear();
+  }
+  mfaRequirementCache.set(key, { requiresMfa, expiresAt: Date.now() + MFA_REQUIREMENT_TTL_MS });
+  return requiresMfa;
+}
+
+/** Test seam: forget remembered MFA requirements. */
+export function resetMfaRequirementCache() {
+  mfaRequirementCache.clear();
+}
+
 async function assertSensitiveMfa(accessToken: string, signal?: AbortSignal) {
   // An AAL2 token has already passed MFA; no role lookup can impose a higher
   // assurance level, so avoid an unnecessary database call on every request.
   if (accessTokenAal(accessToken) === "aal2") return;
-  const localEnv = await getQararEnv();
-  const response = await fetch(`${localEnv.SUPABASE_URL}/rest/v1/rpc/get_current_user_access_context`, {
-    method: "POST",
-    headers: { apikey: localEnv.ANON_KEY, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", "Accept-Profile": "api_v1", "Content-Profile": "api_v1" },
-    body: "{}", cache: "no-store", ...(signal ? { signal } : {}),
-  });
-  if (!response.ok) throw new Error("UNAUTHENTICATED");
-  const context = await response.json() as { is_system_admin?: boolean; permissions?: string[]; roles?: Array<{ code?: string }> } | null;
-  const sensitive = Boolean(context?.is_system_admin || context?.permissions?.some((permission) => permission.startsWith("iam.")) || context?.roles?.some((role) => /break[-_]?glass/i.test(role.code ?? "")));
-  if (sensitive && accessTokenAal(accessToken) !== "aal2") throw new Error("MFA_REQUIRED");
+  if (await tokenRequiresMfa(accessToken, signal)) throw new Error("MFA_REQUIRED");
 }
 
 // React request memoization prevents the layout and its data loaders from

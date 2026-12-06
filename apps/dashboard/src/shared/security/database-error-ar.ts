@@ -34,7 +34,7 @@ const EXACT: Record<string, string> = {
   "meeting must be in_progress": "الجلسة غير منعقدة الآن.",
   "meeting must be ready_to_start": "جهّز الجلسة أولًا ثم افتحها.",
   "meeting_not_completed": "لم تكتمل الجلسة بعد.",
-  "use open_meeting_session to start the meeting": "افتح الجلسة من زر «فتح الجلسة».",
+  "use open_meeting_session to start the meeting": "ابدأ الجلسة من زر «بدء الجلسة».",
   "use apply_quorum_failure to postpone an in-progress meeting": "لتأجيل جلسة منعقدة استخدم إجراء عدم اكتمال النصاب.",
   "Cannot transition from archived status.": "لا يمكن تغيير حالة اجتماع مؤرشف.",
   "Cannot proceed to minutes phase. Quorum is not met.": "لا يمكن الانتقال إلى المحضر قبل اكتمال النصاب.",

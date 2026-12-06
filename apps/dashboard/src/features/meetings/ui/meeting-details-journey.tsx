@@ -121,7 +121,7 @@ export function MeetingDetailsJourney({ meetingId }: { meetingId: string }) {
       }
       await meetingRpc("open_meeting_session", { p_meeting_id: meeting.id, p_expected_updated_at: meeting.updated_at, p_confirmed_off_schedule: confirmedOffSchedule });
       router.push(`/admin/meetings/${meeting.id}/live`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر فتح الجلسة."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر بدء الجلسة."); }
     finally { setBusy(false); }
   }
 
@@ -157,7 +157,7 @@ export function MeetingDetailsJourney({ meetingId }: { meetingId: string }) {
     if (meeting.cycle_available === false && ["draft", "scheduled"].includes(meeting.status)) return <span className="flex flex-col gap-1"><Button disabled><ListChecks size={18}/>استكمال الإعداد وجدول الأعمال</Button><span className="text-q-caption text-q-text-2">{meeting.cycle_unavailable_reason}</span></span>;
     if (meeting.status === "draft") return <Link href={`/admin/meetings?manage=${meeting.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-q-control bg-q-primary px-5 text-q-ui font-bold text-q-on-primary"><ListChecks size={18}/>استكمال الإعداد وجدول الأعمال</Link>;
     if (meeting.status === "scheduled" && meeting.capabilities?.can_send_invitations) return <Button variant={invitationPrepared ? "secondary" : "primary"} disabled={!ready} onClick={() => setInvitationOpen(true)}><Users size={18}/>{invitationPrepared ? "عرض الدعوة المجهزة" : "معاينة الدعوة وتجهيزها"}</Button>;
-    if (meeting.status === "ready_to_start" && meeting.capabilities?.can_start_session) return <Button variant="success" pending={busy} pendingLabel="جارٍ التحقق من الموعد…" onClick={() => void startSession(false)}><Play size={18}/>فتح الجلسة</Button>;
+    if (meeting.status === "ready_to_start" && meeting.capabilities?.can_start_session) return <Button variant="success" pending={busy} pendingLabel="جارٍ التحقق من الموعد…" onClick={() => void startSession(false)}><Play size={18}/>بدء الجلسة</Button>;
     if (meeting.status === "in_progress") return <Link href={`/admin/meetings/${meeting.id}/live`} className="inline-flex min-h-11 items-center gap-2 rounded-q-control bg-q-success px-5 text-q-ui font-bold text-q-on-success"><Play size={18}/>متابعة الجلسة الحية</Link>;
     if (["waiting_for_minutes", "waiting_for_approval"].includes(meeting.status)) return <Link href={`/admin/meetings/${meeting.id}/minutes`} className="inline-flex min-h-11 items-center gap-2 rounded-q-control bg-q-primary px-5 text-q-ui font-bold text-q-on-primary"><FileText size={18}/>فتح المحضر والمصادقات</Link>;
     if (["closed", "archived"].includes(meeting.status)) return <Link href="/admin/follow-up" className="inline-flex min-h-11 items-center gap-2 rounded-q-control bg-q-primary px-5 text-q-ui font-bold text-q-on-primary"><ListChecks size={18}/>متابعة القرارات والتكليفات</Link>;

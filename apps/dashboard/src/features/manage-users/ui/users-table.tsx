@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TemporaryPasswordDialog } from "./temporary-password-dialog";
+import { ManagedUserAvatarEditor } from "./managed-user-avatar-dialog";
 import {
   Ellipsis,
   KeyRound,
@@ -92,6 +93,7 @@ export function UsersTable({
   total,
   canManageSubmissionScopes = false,
   canSetTemporaryPassword = false,
+  canManageUserAvatars = false,
   currentUserId,
 }: {
   users: ManagedUser[];
@@ -99,6 +101,8 @@ export function UsersTable({
   canManageSubmissionScopes?: boolean;
   /** Only a system administrator may give another active user a temporary password. */
   canSetTemporaryPassword?: boolean;
+  /** Requires the contextual iam.users.avatar.manage permission. */
+  canManageUserAvatars?: boolean;
   currentUserId?: string;
 }) {
   const router = useRouter();
@@ -415,8 +419,14 @@ export function UsersTable({
             className="fixed inset-0 z-30 cursor-default"
           />
           <div
-            className="fixed z-40 w-60 rounded-q-card border border-q-border bg-q-surface p-2 shadow-sm"
-            style={{ left: openMenu.x, top: openMenu.y }}
+            role="menu"
+            aria-label="إجراءات الحساب"
+            className="fixed z-40 w-60 overflow-y-auto rounded-q-card border border-q-border bg-q-surface p-2 shadow-sm"
+            style={{
+              left: openMenu.x,
+              top: openMenu.y,
+              maxHeight: `calc(100dvh - ${openMenu.y}px - 12px)`,
+            }}
           >
             <div className="border-b border-[var(--q-surface-2)] px-3 py-2">
               <p className="text-q-caption font-black text-q-text-2">
@@ -517,7 +527,7 @@ export function UsersTable({
         >
           <form
             onSubmit={saveProfile}
-            className="w-full max-w-2xl overflow-hidden rounded-q-dialog bg-q-surface shadow-2xl"
+            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-q-dialog bg-q-surface shadow-2xl"
           >
             <div className="flex items-start justify-between border-b border-q-border px-6 py-5">
               <div>
@@ -543,7 +553,12 @@ export function UsersTable({
                 <X size={20} />
               </button>
             </div>
-            <div className="grid gap-4 p-6 sm:grid-cols-2">
+            <div className="grid min-h-0 gap-4 overflow-y-auto p-6 sm:grid-cols-2">
+              {canManageUserAvatars && (
+                <div className="sm:col-span-2">
+                  <ManagedUserAvatarEditor user={editing} />
+                </div>
+              )}
               <label className="sm:col-span-2">
                 <span className="mb-1.5 block text-q-caption font-bold text-q-text-2">
                   الاسم بالعربية *
