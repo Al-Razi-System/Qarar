@@ -28,7 +28,7 @@ describe("parseMinutesContent", () => {
   const text = JSON.stringify(blocks);
 
   it("keeps every part of the draft: title, notice, list, table, headings, labelled paragraphs", () => {
-    expect(blocks.map((b) => b.type)).toEqual(["title", "notice", "list", "table", "heading", "labelled", "labelled", "list"]);
+    expect(blocks.map((b) => b.type)).toEqual(["title", "list", "table", "heading", "labelled", "labelled", "list", "notice"]);
   });
   it("drops system identifiers wherever they appear", () => {
     expect(text).not.toMatch(/MTG-|DEC-|TSK-|رقم القرار في النظام|رقم الاجتماع/);
@@ -47,5 +47,11 @@ describe("parseMinutesContent", () => {
   });
   it("splits the label of a labelled paragraph from its text", () => {
     expect(blocks.filter((b) => b.type === "labelled")[0]).toMatchObject({ label: "الموضوع الرابع", text: "متابعة سير الاختبارات." });
+  });
+
+  it("moves notices to the end, in their order, below the rest of the text", () => {
+    const moved = parseMinutesContent("# عنوان\n\nتنبيه: أول\n\nنص عادي\n\nتنبيه: ثان\n\nهذا وقد أنهى المجلس اجتماعه.");
+    expect(moved.map((b) => b.type)).toEqual(["title", "paragraph", "paragraph", "notice", "notice"]);
+    expect(moved.at(-1)).toMatchObject({ text: "تنبيه: ثان" });
   });
 });
