@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(23);
+select plan(24);
 insert into qarar_core.organizations(id,code,name_ar) values('77000000-0000-0000-0000-000000000001','dom177','محاور');
 insert into auth.users(id,email) values('77000000-0000-0000-0000-000000000002','dom177a@example.test'),('77000000-0000-0000-0000-000000000005','dom177b@example.test');
 insert into qarar_iam.users(id,organization_id,email,full_name_ar,is_system_admin) values
@@ -52,6 +52,10 @@ select throws_ok($$select api_v2.delete_topic_domain_v2((select (d->>'id')::uuid
 select lives_ok($$select api_v2.delete_topic_domain_v2((select (p->>'id')::uuid from made))$$,'an empty custom domain can be deleted');
 select is(jsonb_array_length(api_v2.list_topic_domains_v2()->'items'),7,'the list is back to the seven domains');
 
+reset role;
+insert into qarar_governance.topic_classifications_v2(organization_id,reference_number,code,name_ar,status,activation_allowed,effective_from,created_by_user_id)
+values('77000000-0000-0000-0000-000000000001','TCL-2026-900177','by_code_177','أُنشئ بالرمز','draft',false,current_date,'77000000-0000-0000-0000-000000000002');
+select is((select array_agg(name_ar order by sort_order desc) from (select name_ar,sort_order from qarar_governance.topic_classifications_v2 where organization_id='77000000-0000-0000-0000-000000000001' order by sort_order desc limit 2) l),array['ما يستجد من أعمال','أُنشئ بالرمز'],'a domain created without a position lands before the emerging one');
 reset role;
 set local "request.jwt.claims"='{"sub":"77000000-0000-0000-0000-000000000005","role":"authenticated"}';
 set local role authenticated;
