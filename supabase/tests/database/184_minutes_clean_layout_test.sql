@@ -2,7 +2,7 @@
 -- Follow-up of docs/engineering/impact/MEETING_OPENING_SCREENS_20261206_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(7);
+select plan(8);
 insert into public.organizations(id,code,name_ar) values('75000000-0000-0000-0000-000000000001','s184','محضر المقرر');
 insert into auth.users(id,email) values
 ('75000000-0000-0000-0000-000000000011','chair@s184.test'),
@@ -44,6 +44,7 @@ update qarar_meetings.meeting_opening_items set status='done', completed_at=now(
 where meeting_id='75000000-0000-0000-0000-000000000081' and item_key='previous_minutes_approval';
 
 select is(qarar_minutes.arabic_long_date('2026-07-27'),'يوم الإثنين 27 يوليو 2026م','the date is written as a long Arabic date');
+update qarar_iam.users set full_name_ar='أ.د الرئيس', job_title='رئيس الجامعة' where id='75000000-0000-0000-0000-000000000011';
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"75000000-0000-0000-0000-000000000012","role":"authenticated"}';
 create temp table draft as select api_v1.generate_meeting_minutes_draft('75000000-0000-0000-0000-000000000081')->>'content_draft' as t;
@@ -53,6 +54,7 @@ select ok((select t from draft) not like '%M184%' and (select t from draft) not 
 select ok((select t from draft) like '%**الزمان:**%' and (select t from draft) like '%**المكان:**%','time and place are written as in the council minutes');
 select ok((select t from draft) like '%هذا وقد أنهى المجلس اجتماعه%','the minutes close with the adjournment sentence');
 select ok((select t from draft) not like '%رقم القرار في النظام%','the system decision number line is gone');
-select ok((select t from draft) like '%برئاسة الأخ الرئيس رئيس المجلس وبحضور الأعضاء%','the opening sentence names the chair who presided');
+select ok((select t from draft) like '%برئاسة الأخ أ.د الرئيس رئيس الجامعة – الرئيس وبحضور الأعضاء%','the opening sentence names the chair with title, job title and council role');
+select ok((select t from draft) not like '%الرئيس الرئيس%','the council role is not repeated');
 select * from finish();
 rollback;
