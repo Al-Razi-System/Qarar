@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell, type AppAccessContext } from "./app-shell";
 vi.mock("@/shared/ui/self-avatar", () => ({ SelfAvatar: () => <span>الصورة</span> }));
@@ -41,5 +41,39 @@ describe("AppShell governance navigation", () => {
     const entries = screen.getAllByRole("link", { name: /إشعارات واتساب/ });
     expect(entries).toHaveLength(2);
     entries.forEach(entry => expect(entry).toHaveAttribute("href", "/admin/settings/notifications"));
+  });
+});
+
+const menu = () => within(document.querySelector("header") as HTMLElement);
+
+describe("AppShell header menus", () => {
+  beforeEach(() => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ data: { items: [], unread_count: 0 } }));
+  });
+
+  it("closes the account menu on a click elsewhere and on Escape, but not on a click inside it", () => {
+    render(<AppShell access={baseAccess}><div>المحتوى</div></AppShell>);
+    fireEvent.click(screen.getByRole("button", { name: /قائمة الحساب/ }));
+    expect(menu().getByRole("button", { name: "تسجيل الخروج" })).toBeInTheDocument();
+    fireEvent.pointerDown(menu().getByRole("button", { name: "تسجيل الخروج" }));
+    expect(menu().getByRole("button", { name: "تسجيل الخروج" })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("المحتوى"));
+    expect(menu().queryByRole("button", { name: "تسجيل الخروج" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /قائمة الحساب/ }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(menu().queryByRole("button", { name: "تسجيل الخروج" })).not.toBeInTheDocument();
+  });
+
+  it("closes the notifications on a click elsewhere", async () => {
+    render(<AppShell access={baseAccess}><div>المحتوى</div></AppShell>);
+    fireEvent.click(screen.getByRole("button", { name: /^الإشعارات/ }));
+    expect(await screen.findByRole("dialog", { name: "الإشعارات" })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("المحتوى"));
+    expect(screen.queryByRole("dialog", { name: "الإشعارات" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the header above the live room's own sticky bars", () => {
+    const { container } = render(<AppShell access={baseAccess}><div>المحتوى</div></AppShell>);
+    expect(container.querySelector("header")?.className).toMatch(/\bz-40\b/);
   });
 });

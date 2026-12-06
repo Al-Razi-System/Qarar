@@ -19,7 +19,7 @@ describe("frame headers", () => {
 
   it("lets only the agenda file routes be framed, and only by this site", async () => {
     const rules = (await nextConfig.headers!()) as Rule[];
-    expect(FRAMEABLE_FILE_ROUTES).toEqual(["/api/admin/topics/upload", "/api/admin/typed-topics/files"]);
+    expect(FRAMEABLE_FILE_ROUTES).toEqual(["/api/admin/topics/upload", "/api/admin/typed-topics/files", "/api/admin/meetings/:meetingId/opening/previous-minutes"]);
     for (const route of FRAMEABLE_FILE_ROUTES) {
       expect(headerFor(rules, route, "X-Frame-Options")).toBe("SAMEORIGIN");
       expect(headerFor(rules, route, "Content-Security-Policy")).toContain("frame-ancestors 'self'");

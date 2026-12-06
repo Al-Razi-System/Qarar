@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDismiss } from "@/shared/lib/use-dismiss";
 import { AlertTriangle, Bell, CalendarDays, ClipboardList, Info, TrendingUp } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { InlineMessage } from "@/shared/ui/inline-message";
@@ -56,6 +57,9 @@ export function NotificationBell({ open, onOpenChange }: { open: boolean; onOpen
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  useDismiss(rootRef, open, close);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +101,7 @@ export function NotificationBell({ open, onOpenChange }: { open: boolean; onOpen
   const label = unread > 0 ? `الإشعارات، ${unread.toLocaleString("ar-SA-u-nu-latn")} غير مقروءة` : "الإشعارات";
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         onClick={() => onOpenChange(!open)}

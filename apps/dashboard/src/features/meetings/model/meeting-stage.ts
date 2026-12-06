@@ -10,6 +10,7 @@ export type StageSeat = {
   /** Shown under the name while the seat is idle: the council role, and «أنت» on the viewer's seat. */
   roleLabel?: string;
   chair: boolean;
+  rapporteur?: boolean;
   /** The member's photo, when they uploaded one. */
   photoUrl?: string;
 };
@@ -88,6 +89,7 @@ export function deriveMeetingStage(
       status: base === "present" && voted !== undefined ? (voted ? "voted" : "waiting") : base,
       roleLabel: isViewer ? (officer ? `${officer} · أنت` : "أنت") : officer,
       chair: roleCode === "council_chair",
+      rapporteur: roleCode === "council_rapporteur",
       photoUrl: memberPhotoUrl(session.meeting.id, profile),
     };
   });
