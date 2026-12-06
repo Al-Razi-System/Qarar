@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { InstructionContent } from "@/shared/content/instruction-content";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { FilePicker } from "@/shared/ui/file-picker";
 import { InlineMessage } from "@/shared/ui/inline-message";
+import { FileViewer } from "./file-viewer";
 import type { OpeningAgendaEntry, OpeningDecision, OpeningItemView, OpeningMinutes, OpeningTask } from "../../model/agenda-structure";
 
 const dateFormat = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" });
@@ -53,22 +54,8 @@ function MinutesText({ minutes }: { minutes: OpeningMinutes }) {
 
 function UploadedMinutes({ meetingId, document }: { meetingId: string; document: NonNullable<OpeningItemView["document"]> }) {
   const url = `/api/admin/meetings/${encodeURIComponent(meetingId)}/opening/previous-minutes`;
-  const previewable = document.mime_type === "application/pdf" || document.mime_type.startsWith("image/");
-  return <article className="grid gap-3 rounded-q-control border border-q-border bg-q-bg p-4">
-    <div className="flex flex-wrap items-center gap-3">
-      <FileText size={22} className="text-q-link" aria-hidden="true" />
-      <div className="min-w-0 grow">
-        <p className="m-0 break-all text-q-ui font-bold text-q-text">{document.file_name}</p>
-        <p className="m-0 text-q-caption text-q-text-2">{formatSize(document.file_size_bytes)}{formatDate(document.created_at) ? ` · رُفع في ${formatDate(document.created_at)}` : ""}</p>
-      </div>
-      <a href={url} className="inline-flex min-h-11 items-center rounded-q-control border border-q-primary px-4 text-q-ui font-bold text-q-link hover:bg-q-surface-2">تنزيل الملف</a>
-    </div>
-    {previewable && (document.mime_type === "application/pdf"
-      ? <iframe title={`معاينة ${document.file_name}`} src={`${url}?disposition=inline`} className="h-[min(70dvh,40rem)] w-full rounded-q-control border border-q-border bg-q-surface" />
-      // eslint-disable-next-line @next/next/no-img-element -- a private, authenticated file: next/image cannot fetch it
-      : <img alt={`معاينة ${document.file_name}`} src={`${url}?disposition=inline`} className="max-h-[70dvh] w-full rounded-q-control border border-q-border bg-q-surface object-contain" />)}
-    {!previewable && <p className="m-0 text-q-caption text-q-text-2">ملف Word لا يُعاين داخل الغرفة؛ نزّله لقراءته.</p>}
-  </article>;
+  return <FileViewer fileName={document.file_name} mimeType={document.mime_type} src={`${url}?disposition=inline`} downloadUrl={url}
+    sizeLabel={formatSize(document.file_size_bytes)} detail={formatDate(document.created_at) ? `رُفع في ${formatDate(document.created_at)}` : undefined} />;
 }
 
 function UploadMinutes({ meetingId, replacing, onChanged }: { meetingId: string; replacing: boolean; onChanged: () => void }) {

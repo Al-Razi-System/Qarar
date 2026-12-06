@@ -2,7 +2,8 @@
 
 import { NotificationBell } from "./notification-bell";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDismiss } from "@/shared/lib/use-dismiss";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, ChartNoAxesColumn, Eye, TriangleAlert, Building2, Calendar, ChevronDown, ClipboardList, FileText, GitBranch, KeyRound, LayoutDashboard, ListChecks, LogOut, Menu, MessageSquareText, Search, ShieldCheck, Users, Workflow, X } from "lucide-react";
@@ -85,6 +86,9 @@ export function AppShell({ children, access }: { children: ReactNode; access: Ap
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const closeProfile = useCallback(() => setProfileOpen(false), []);
+  useDismiss(profileRef, profileOpen, closeProfile);
   const displayName = access.full_name_ar?.trim() || access.full_name_en?.trim() || access.email || "المستخدم الحالي";
   const primaryRole = [...(access.roles ?? [])].sort((left, right) => {
     const priority: Record<string, number> = { governance_admin: 0, council_chair: 1, council_rapporteur: 2, council_member: 3 };
@@ -139,12 +143,12 @@ export function AppShell({ children, access }: { children: ReactNode; access: Ap
       {organization && <p className="truncate border-t border-q-rail-border px-5 py-3 text-q-caption text-q-text-2">{organization}</p>}
     </aside>
     <div className="lg:mr-64">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-q-border bg-q-surface px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-q-border bg-q-surface px-4 sm:px-6 lg:px-8">
         <button type="button" onClick={() => setMobileNavigationOpen(true)} className={`${iconButton} text-q-text-2 hover:bg-q-surface-2 lg:hidden`} aria-label="فتح القائمة"><Menu size={22} aria-hidden="true" /></button>
         <form onSubmit={submitSearch} className="relative hidden w-full max-w-md sm:block"><Search size={18} aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-q-text-3" /><input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="بحث في الموضوعات" placeholder="ابحث في الموضوعات…" className="h-11 w-full rounded-q-control border border-q-border bg-q-bg pr-10 pl-4 text-q-ui text-q-text outline-none placeholder:text-q-text-3 focus:border-q-primary focus:bg-q-surface" /></form>
         <div className="mr-auto flex items-center gap-2">
           <NotificationBell open={notificationsOpen} onOpenChange={(open) => { setNotificationsOpen(open); if (open) setProfileOpen(false); }} />
-          <div className="relative">
+          <div ref={profileRef} className="relative">
             <button type="button" onClick={() => { setProfileOpen((open) => !open); setNotificationsOpen(false); }} aria-expanded={profileOpen} aria-label={`قائمة الحساب: ${displayName}`} className="flex min-h-11 items-center gap-2 rounded-q-control px-1 hover:bg-q-surface-2 sm:px-2"><SelfAvatar key={access.user_id} name={displayName} /><span className="hidden min-w-0 text-right sm:block"><span className="block max-w-44 truncate text-q-ui font-bold text-q-text">{displayName}</span><span className="block max-w-44 truncate text-q-caption text-q-text-3">{roleLabel}</span></span><ChevronDown size={16} aria-hidden="true" className="hidden text-q-text-3 sm:block" /></button>
             {profileOpen && <div className="absolute left-0 top-14 z-30 w-64 rounded-q-card border border-q-border bg-q-surface p-2 shadow-xl">
               <div className="border-b border-q-border px-3 pb-2"><p className="truncate text-q-ui font-bold text-q-text">{displayName}</p><p className="truncate text-q-caption text-q-text-3">{access.email}</p><p className="text-q-caption font-bold text-q-link">{roleLabel}</p></div>

@@ -9,7 +9,7 @@ type Story = StoryObj<typeof CouncilTable>;
 
 function seats(count: number): StageSeat[] {
   return Array.from({ length: count }, (_, index) => ({
-    id: `s${index}`, name: `د. عضو ${index + 1}`, status: index % 7 === 6 ? "absent" : "present", chair: index === 0, roleLabel: index === 0 ? "الرئيس" : undefined,
+    id: `s${index}`, name: `د. عضو ${index + 1}`, status: index % 7 === 6 ? "absent" : "present", chair: index === 4, rapporteur: index === 2, roleLabel: index === 4 ? "الرئيس" : index === 2 ? "المقرر" : undefined,
   })) as StageSeat[];
 }
 const centre = <p className="m-0 text-center text-q-h3 font-bold">تثبيت الحضور</p>;

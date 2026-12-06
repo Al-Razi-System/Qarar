@@ -10,7 +10,7 @@ function contentSecurityPolicy(frameAncestors: "'none'" | "'self'") {
  * The routes that serve agenda files. The live meeting room shows them inside
  * its own pages, so only these may be framed, and only by this site.
  */
-export const FRAMEABLE_FILE_ROUTES = ["/api/admin/topics/upload", "/api/admin/typed-topics/files"];
+export const FRAMEABLE_FILE_ROUTES = ["/api/admin/topics/upload", "/api/admin/typed-topics/files", "/api/admin/meetings/:meetingId/opening/previous-minutes"];
 const allowedDevOrigins = (process.env.QARAR_ALLOWED_DEV_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
