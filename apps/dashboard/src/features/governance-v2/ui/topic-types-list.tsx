@@ -23,7 +23,7 @@ export type TopicTypeDetail = {
   workflow_binding: { source_layout_version_id?: string; workflow_template_version_id: string; stage_policies?: TopicStagePolicy[] };
   topic_type: { name_ar: string };
   authorities: { authority_text: string; source_document_name?: string }[];
-  authoring?: { scope_kind?: Requirements["scopeKind"]; scope_ids?: string[]; source_items?: { id: string }[]; required_attachment_count?: number; submission_mode?: string; submission_instructions?: string; discussion_instructions?: string };
+  authoring?: { scope_kind?: Requirements["scopeKind"]; scope_ids?: string[]; source_items?: { id: string; source_changed?: boolean }[]; required_attachment_count?: number; submission_mode?: string; submission_instructions?: string; discussion_instructions?: string };
   schedule?: { rule_type: Requirements["scheduleKind"]; rule_config?: Record<string, string | number | null> };
 };
 const statuses: Record<string, string> = { draft: "مسودة", under_review: "قيد المراجعة", changes_requested: "تحتاج تعديلًا", approved: "معتمد", effective: "منشور", retired: "سابق" };

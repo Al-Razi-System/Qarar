@@ -59,6 +59,10 @@ describe("topic type requirements", () => {
 
 it("names each legal basis and flags one the effective regulation no longer offers", () => {
   const labels = sourceBasisLabels(["a", "gone"], [{ id: "a", name_ar: "مراجعة السياسة", document_name: "لائحة الجامعة", reference_number: "ART-1" }]);
-  expect(labels[0]).toEqual({ id: "a", label: "مراجعة السياسة — لائحة الجامعة · ART-1", current: true });
+  expect(labels[0]).toEqual({ id: "a", label: "مراجعة السياسة — لائحة الجامعة · ART-1", current: true, changed: false });
   expect(labels[1]).toMatchObject({ id: "gone", current: false });
+});
+
+it("flags a basis whose regulation text changed since the classification was approved", () => {
+  expect(sourceBasisLabels(["a"], [{ id: "a", name_ar: "بند" }], ["a"])[0].changed).toBe(true);
 });

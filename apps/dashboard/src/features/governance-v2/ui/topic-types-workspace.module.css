@@ -120,3 +120,4 @@
 .basisList { margin:0; padding:0; list-style:none; display:grid; gap:6px; }
 .basisList li { padding-inline-start:12px; border-inline-start:3px solid var(--q-primary); }
 .basisStale { border-inline-start-color:var(--q-danger)!important; color:var(--q-danger); }
+.basisNote { display:block; color:var(--q-text-2); font-size:var(--text-q-caption); }

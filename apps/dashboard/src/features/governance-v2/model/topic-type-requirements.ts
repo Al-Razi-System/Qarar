@@ -76,11 +76,11 @@ export function requirementsPayload(value: Requirements) {
 }
 
 /** Names the legal bases chosen for a classification; a stored id the effective regulation no longer offers is said so. */
-export function sourceBasisLabels(ids: string[], options: NamedOption[]): { id: string; label: string; current: boolean }[] {
+export function sourceBasisLabels(ids: string[], options: NamedOption[], changedIds: string[] = []): { id: string; label: string; current: boolean; changed: boolean }[] {
   return ids.map(id => {
     const item = options.find(option => option.id === id);
-    if (!item) return { id, label: "بند لم يعد ضمن لائحة نافذة", current: false };
+    if (!item) return { id, label: "بند لم يعد ضمن لائحة نافذة", current: false, changed: false };
     const where = [item.document_name, item.reference_number].filter(Boolean).join(" · ");
-    return { id, label: where ? `${item.name_ar} — ${where}` : item.name_ar, current: true };
+    return { id, label: where ? `${item.name_ar} — ${where}` : item.name_ar, current: true, changed: changedIds.includes(id) };
   });
 }

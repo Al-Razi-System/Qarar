@@ -66,6 +66,7 @@ export function TopicTypesWorkspace() {
   const [view, setView] = useState<"types" | "domains">("types");
   const [domains, setDomains] = useState<TopicDomain[]>([]);
   const [editing, setEditing] = useState<{ id: string; lockVersion: number } | null>(null);
+  const [changedSources, setChangedSources] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,7 +80,7 @@ export function TopicTypesWorkspace() {
   const requestId = useRef<string | null>(null);
   const [stagePolicies, setStagePolicies] = useState<TopicStagePolicy[]>([]);
   const [requirements, setRequirements] = useState<Requirements>(initialRequirements);
-  const sourceBasis = sourceBasisLabels(requirements.sourceItemIds, options.source_items ?? []);
+  const sourceBasis = sourceBasisLabels(requirements.sourceItemIds, options.source_items ?? [], changedSources);
   const scopeLabel = requirements.scopeKind === "route" ? "حسب بداية المسار" : (requirements.scopeKind === "councils" ? options.councils : options.council_classes)?.filter(item => requirements.scopeIds.includes(item.id)).map(item => item.name_ar).join("، ") || "لم يُحدد بعد";
   function updateRequirements(value: Requirements) { requestId.current = null; setRequirements(value); setErrors(current => ({ ...current, requirements: "" })); }
   function retryOptions() { setSaveMessage(""); setOptionsState("loading"); setOptionsAttempt(value => value + 1); }
@@ -128,6 +129,7 @@ export function TopicTypesWorkspace() {
   }
   function beginCreating() { setOptionsState("loading"); setCreating(true); }
   function beginEditing(detail: TopicTypeDetail) {
+    setChangedSources(detail.authoring?.source_items?.filter(item => item.source_changed).map(item => item.id) ?? []);
     const config = detail.schedule?.rule_config ?? {};
     setEditing({ id: detail.bundle.id, lockVersion: detail.bundle.lock_version });
     setDraft({ name: detail.topic_type.name_ar, classification: detail.classification.name_ar,
@@ -241,7 +243,7 @@ export function TopicTypesWorkspace() {
           </div>}
           {step===3 && <div>
             <div className={styles.panelTitle}><span>04 / الملخص</span><h2>راجع الإعداد قبل الحفظ</h2><p>احفظ الإعدادات ثم نشّط التصنيف بنفسك من تفاصيله، دون إرسال لاعتماد حساب آخر.</p></div>
-            <dl className={styles.review}>{([["المجال",draft.classification],["نوع الموضوع",draft.name],["النطاق",scopeLabel],["المسار",selectedWorkflow?.name_ar??"—"],["الأسانيد",sourceBasis.length ? <ul className={styles.basisList}>{sourceBasis.map(item => <li key={item.id} className={item.current ? undefined : styles.basisStale}>{item.label}</li>)}</ul> : "لم يُحدد سند"],["المرفقات",requirements.requiredAttachmentCount ? `${requirements.requiredAttachmentCount} على الأقل` : "غير مطلوبة"],["التوقيت",scheduleNames[requirements.scheduleKind]],["جدول الأعمال",requirements.automaticAgenda ? "إدراج تلقائي · إعداد محفوظ، التشغيل لاحقًا" : "طلب تقديم من المستخدم"]] as [string, React.ReactNode][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            <dl className={styles.review}>{([["المجال",draft.classification],["نوع الموضوع",draft.name],["النطاق",scopeLabel],["المسار",selectedWorkflow?.name_ar??"—"],["الأسانيد",sourceBasis.length ? <ul className={styles.basisList}>{sourceBasis.map(item => <li key={item.id} className={item.current ? undefined : styles.basisStale}>{item.label}{item.changed && <small className={styles.basisNote}>تغيّر نص هذا البند في اللائحة منذ اعتماد التصنيف؛ يتحدّث نصه المحفوظ عند حفظ التعديلات.</small>}</li>)}</ul> : "لم يُحدد سند"],["المرفقات",requirements.requiredAttachmentCount ? `${requirements.requiredAttachmentCount} على الأقل` : "غير مطلوبة"],["التوقيت",scheduleNames[requirements.scheduleKind]],["جدول الأعمال",requirements.automaticAgenda ? "إدراج تلقائي · إعداد محفوظ، التشغيل لاحقًا" : "طلب تقديم من المستخدم"]] as [string, React.ReactNode][]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
             <TopicInstructions title="تعليمات التقديم" text={requirements.submissionInstructions}/>
             <TopicInstructions title="تعليمات المناقشة" text={requirements.discussionInstructions}/>
             {selectedWorkflow?.layout_only&&<fieldset disabled><TopicStagePolicyEditor stages={selectedWorkflow.steps} value={stagePolicies} onChange={()=>{}}/></fieldset>}
