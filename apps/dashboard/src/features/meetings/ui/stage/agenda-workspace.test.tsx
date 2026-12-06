@@ -7,6 +7,7 @@ import { AgendaWorkspace } from "./agenda-workspace";
 import { MemberVoteCard } from "./member-vote-card";
 import { ReasonDialog } from "./reason-dialog";
 import { ReferralDialog } from "./referral-dialog";
+import { UnanimousDecisionDialog } from "./unanimous-decision-dialog";
 
 function sessionOf(mode: "chair" | "rapporteur" | "member", locked = true): LiveMeetingSession {
   return {
@@ -26,7 +27,7 @@ const second: AgendaDiscussionItem = { id: "a2", agenda_order: 2, agenda_status:
 
 function setup(mode: "chair" | "rapporteur" | "member", overrides: Partial<Parameters<typeof AgendaWorkspace>[0]> = {}) {
   const handlers = {
-    onUpdateDiscussion: vi.fn(async () => true), onRequestPostpone: vi.fn(), onOpenRound: vi.fn(), onCloseRound: vi.fn(), onCreateDecision: vi.fn(), onEditDecision: vi.fn(), onComplete: vi.fn(),
+    onUpdateDiscussion: vi.fn(async () => true), onRequestPostpone: vi.fn(), onOpenRound: vi.fn(), onRequestUnanimous: vi.fn(), onCloseRound: vi.fn(), onCreateDecision: vi.fn(), onEditDecision: vi.fn(), onComplete: vi.fn(),
   };
   const props = { session: sessionOf(mode), agenda: [second, first], attachments: [], topicHistory: {}, rounds: [], decisions: [], busy: false, presenting: false, ...handlers, ...overrides };
   return { handlers, props, view: render(<AgendaWorkspace {...props} />) };
@@ -574,5 +575,53 @@ describe("AgendaWorkspace assignments", () => {
     expect(within(dock).getByText("تعذر تحميل التكليفات.")).toBeInTheDocument();
     await userEvent.click(within(dock).getByRole("button", { name: "إعادة تحميل التكليفات" }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("AgendaWorkspace unanimous decision", () => {
+  const discussed: AgendaDiscussionItem = { ...first, agenda_status: "discussed", voting_available_now: true };
+  it("offers the council's chair both the vote and a consensus, and asks for the consensus on the item", async () => {
+    const onRequestUnanimous = vi.fn();
+    const { handlers } = setup("chair", { agenda: [discussed], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestUnanimous });
+    expect(screen.getByRole("button", { name: "فتح التصويت للأعضاء" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "تسجيل قرار بالإجماع" }));
+    expect(onRequestUnanimous).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }));
+    expect(handlers.onOpenRound).not.toHaveBeenCalled();
+  });
+  it("offers it to nobody else", () => {
+    setup("rapporteur", { agenda: [discussed], broadcast: broadcastOf({ controller_role: "rapporteur", can_return: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestUnanimous: vi.fn() });
+    expect(screen.queryByRole("button", { name: "تسجيل قرار بالإجماع" })).not.toBeInTheDocument();
+  });
+});
+
+describe("unanimous decision dialog", () => {
+  it("states what is recorded, needs a reason, and shows the failure beside the action", async () => {
+    const onSubmit = vi.fn(async () => false);
+    render(<UnanimousDecisionDialog topicTitle="خطة البرنامج" presentCount={5} busy={false} error="تغيّر الاجتماع منذ فتح الصفحة؛ حدّثها ثم أعد المحاولة." onClose={vi.fn()} onSubmit={onSubmit} />);
+    expect(screen.getByRole("dialog")).toHaveTextContent("5");
+    expect(screen.getByRole("dialog")).toHaveTextContent("لا يمكن التراجع");
+    expect(screen.getByRole("dialog")).toHaveTextContent("فتح التصويت للأعضاء");
+    expect(screen.getByRole("alert")).toHaveTextContent("تغيّر الاجتماع");
+    const confirm = screen.getByRole("button", { name: "تسجيل القرار بالإجماع" });
+    await userEvent.clear(screen.getByRole("textbox"));
+    expect(confirm).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox"), "وافق جميع الحاضرين");
+    await userEvent.click(confirm);
+    expect(onSubmit).toHaveBeenCalledWith("approved", "وافق جميع الحاضرين");
+  });
+  it("lets the chair record a unanimous rejection as well as an approval", async () => {
+    const onSubmit = vi.fn(async () => true);
+    render(<UnanimousDecisionDialog topicTitle="خطة البرنامج" presentCount={5} busy={false} onClose={vi.fn()} onSubmit={onSubmit} />);
+    expect(screen.getByRole("radio", { name: "موافقة بالإجماع" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("radio", { name: "رفض بالإجماع" }));
+    expect(screen.getByRole("radio", { name: "رفض بالإجماع" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.clear(screen.getByRole("textbox"));
+    await userEvent.type(screen.getByRole("textbox"), "رفض جميع الحاضرين");
+    await userEvent.click(screen.getByRole("button", { name: "تسجيل القرار بالإجماع" }));
+    expect(onSubmit).toHaveBeenCalledWith("rejected", "رفض جميع الحاضرين");
+  });
+  it("blocks a second submission while pending", () => {
+    render(<UnanimousDecisionDialog topicTitle="خطة" presentCount={3} busy onClose={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /جارٍ/ })).toBeDisabled();
   });
 });

@@ -40,6 +40,9 @@ export function ControlDock({ item, actions, note, busy, blockers, onAction, onC
   const [showBlockers, setShowBlockers] = useState(false);
   const reason = actions.find((action) => action.disabledReason)?.disabledReason ?? null;
   const primary = actions[0];
+  // The consensus is a peer of the vote, not a hidden alternative: both stay on screen for the chair.
+  const consensus = actions.find((action) => action.kind === "declare_unanimous");
+  const menuActions = actions.slice(1).filter((action) => action !== consensus);
   const status = busy ? <span role="status" className="font-bold text-q-text-2">جارٍ التنفيذ…</span>
     : reason ? <span className="font-bold text-q-warning">{reason}</span>
     : note ? <span className="inline-flex items-start gap-1.5 text-q-text-2"><CircleCheck size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-q-success" /><span>{note}</span></span> : null;
@@ -59,13 +62,18 @@ export function ControlDock({ item, actions, note, busy, blockers, onAction, onC
               {primary.label}
             </Button>
           )}
-          {actions.length > 1 && (
+          {consensus && primary !== consensus && (
+            <Button size="lg" variant="secondary" className="max-w-full whitespace-normal text-start" disabled={busy || Boolean(consensus.disabledReason)} onClick={() => onAction(consensus)}>
+              {consensus.label}
+            </Button>
+          )}
+          {menuActions.length > 0 && (
             <OverflowMenu
               label="خيارات أخرى للبند"
               disabled={busy}
               align="start"
               side="top"
-              items={actions.slice(1).map((action) => ({ key: action.kind, label: action.label, hint: action.disabledReason, disabled: Boolean(action.disabledReason), onSelect: () => onAction(action) }))}
+              items={menuActions.map((action) => ({ key: action.kind, label: action.label, hint: action.disabledReason, disabled: Boolean(action.disabledReason), onSelect: () => onAction(action) }))}
             />
           )}
           {decisionTools}

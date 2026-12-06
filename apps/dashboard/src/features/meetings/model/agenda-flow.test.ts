@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAgendaItemId, agendaItemState, chairActions, completionBlockers, itemFlow, sortAgenda } from "./agenda-flow";
+import { activeAgendaItemId, agendaItemState, chairActions, completionBlockers, itemFlow, sortAgenda, voteOutcomeLabel } from "./agenda-flow";
 import type { AgendaDiscussionItem, Decision, ItemReferral, LiveMeetingSession, VotingRound } from "./live-meeting";
 
 function session(overrides: Partial<LiveMeetingSession["meeting"]> = {}, quorumStatus = "met"): LiveMeetingSession {
@@ -208,5 +208,39 @@ describe("referred items", () => {
     expect(activeAgendaItemId(session(), [referred], [], [], [referral])).toBeNull();
     expect(completionBlockers(session(), [referred], [], [], [referral])).toEqual([]);
     expect(completionBlockers(session(), [referred], [], [])).toEqual(["البند 1 «الخطة»: إجراء التصويت وإغلاق الجولة."]);
+  });
+});
+
+describe("unanimous decision by the chair", () => {
+  const ready = item({ agenda_status: "discussed", voting_available_now: true });
+  const withUnanimity = (it_: AgendaDiscussionItem, s = session()) => chairActions(it_, s, itemFlow(it_, s, [], []), { canDeclareUnanimous: true });
+
+  it("offers both ways to settle the item to the chair only, vote first", () => {
+    expect(withUnanimity(ready).actions).toEqual([
+      { kind: "open_round", label: "فتح التصويت للأعضاء", disabledReason: undefined },
+      { kind: "declare_unanimous", label: "تسجيل قرار بالإجماع", disabledReason: undefined },
+    ]);
+    expect(kinds(ready, session()).actions.map((a) => a.kind)).toEqual(["open_round"]);
+  });
+
+  it("disables the consensus with the route's reason, like the vote", () => {
+    const reason = "مرحلة «عرض» لا تحدد ما يحدث عند القبول والرفض.";
+    const blocked = withUnanimity(item({ agenda_status: "discussed", voting_available_now: false, voting_unavailable_reason: reason }));
+    expect(blocked.actions.find((a) => a.kind === "declare_unanimous")?.disabledReason).toBe(reason);
+  });
+
+  it("is not offered before the discussion ends, while a vote is open, or after the item is settled", () => {
+    expect(withUnanimity(item({ agenda_status: "under_discussion" })).actions.map((a) => a.kind)).not.toContain("declare_unanimous");
+    const s = session();
+    expect(chairActions(ready, s, itemFlow(ready, s, [open], []), { canDeclareUnanimous: true }).actions.map((a) => a.kind)).toEqual(["close_round"]);
+    expect(chairActions(ready, s, itemFlow(ready, s, [approved], []), { canDeclareUnanimous: true }).actions.map((a) => a.kind)).toEqual(["decision"]);
+  });
+
+  it("names a consensus result without counting votes", () => {
+    const consensus: VotingRound = { ...approved, resolution_method: "chair_unanimous", unanimity_present_count: 5 };
+    expect(voteOutcomeLabel(consensus)).toBe("موافقة بالإجماع");
+    expect(voteOutcomeLabel({ ...consensus, result: "rejected" })).toBe("رفض بالإجماع");
+    expect(voteOutcomeLabel(approved)).toBe("موافقة");
+    expect(agendaItemState(item({ agenda_status: "discussed" }), itemFlow(item({ agenda_status: "discussed" }), session(), [consensus], [])).label).toBe("بانتظار صياغة القرار");
   });
 });

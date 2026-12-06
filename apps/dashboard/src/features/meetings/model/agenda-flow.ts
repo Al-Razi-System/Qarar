@@ -14,7 +14,7 @@ export type AgendaItemFlow = {
 export type AgendaStateTone = "neutral" | "live" | "info" | "success" | "warning" | "danger";
 export type AgendaItemState = { label: string; tone: AgendaStateTone };
 
-export type ChairActionKind = "start" | "end" | "postpone" | "open_round" | "close_round" | "decision" | "edit_decision" | "refer" | "next_item";
+export type ChairActionKind = "start" | "end" | "postpone" | "open_round" | "declare_unanimous" | "close_round" | "decision" | "edit_decision" | "refer" | "next_item";
 export type ChairAction = {
   kind: ChairActionKind;
   label: string;
@@ -108,6 +108,13 @@ export function voteResultLabel(result?: string | null) {
   return "لم تُحتسب النتيجة";
 }
 
+/** The result as the council reads it: a consensus the chair declared is named so, never shown as zero votes. */
+export function voteOutcomeLabel(round: { result?: string | null; resolution_method?: string }) {
+  if (round.resolution_method === "chair_unanimous" && round.result === "approved") return "موافقة بالإجماع";
+  if (round.resolution_method === "chair_unanimous" && round.result === "rejected") return "رفض بالإجماع";
+  return voteResultLabel(round.result);
+}
+
 export function agendaItemState(item: AgendaDiscussionItem, flow: AgendaItemFlow): AgendaItemState {
   if (flow.open) return { label: "التصويت مفتوح", tone: "info" };
   if (item.agenda_status === "under_discussion") return { label: "قيد المناقشة", tone: "live" };
@@ -130,7 +137,7 @@ export function chairActions(
   session: LiveMeetingSession,
   flow: AgendaItemFlow,
   /** Only the council's chair refers an item; nobody else is offered it. */
-  options: { canRefer?: boolean; /** The item to move on to once this one has its decision. */ nextItemId?: string | null } = {},
+  options: { canRefer?: boolean; /** Only the council's chair may declare a consensus in place of a vote. */ canDeclareUnanimous?: boolean; /** The item to move on to once this one has its decision. */ nextItemId?: string | null } = {},
 ): { actions: ChairAction[]; note: string | null } {
   const status = item.agenda_status ?? "pending";
   const actions: ChairAction[] = [];
@@ -179,6 +186,8 @@ export function chairActions(
         ? item.voting_unavailable_reason ?? "لا يُفتح التصويت على هذا البند الآن."
         : !session.meeting.attendance_locked ? "ثبّت سجل الحضور أولاً لفتح التصويت." : !quorumMet(session) && !session.meeting.quorum_continuation ? "النصاب غير مكتمل؛ يلزم قرار الرئيس أولًا." : undefined,
     });
+    // The consensus is the chair's own act: it follows the same route and attendance rules as the vote.
+    if (options.canDeclareUnanimous) actions.push({ kind: "declare_unanimous", label: "تسجيل قرار بالإجماع", disabledReason: actions[0].disabledReason });
     if (unavailable) actions.push({ kind: "postpone", label: "تأجيل البند" });
     if (options.canRefer) actions.push(refer);
   } else if (status === "postponed") {

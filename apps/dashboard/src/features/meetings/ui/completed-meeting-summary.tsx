@@ -10,6 +10,7 @@ import { TopicAttachmentsPanel } from "./topic-attachments-panel";
 import { groupAgendaByDomain } from "../model/agenda-structure";
 import { OpeningItemsList } from "./opening-items-list";
 import { useAgendaStructure } from "./use-agenda-structure";
+import { voteOutcomeLabel } from "../model/agenda-flow";
 
 type CompletedMeetingData = {
   attendance: {
@@ -26,7 +27,7 @@ type CompletedMeetingData = {
     agenda_status: string;
     discussion_notes: string | null;
     topic: { id: string; topic_no: string; title_ar: string } | null;
-    voting_rounds: Array<{ id: string; status: string; result: string | null; approve_count: number; reject_count: number; abstain_count: number }>;
+    voting_rounds: Array<{ id: string; status: string; result: string | null; approve_count: number | null; reject_count: number | null; abstain_count: number | null; resolution_method?: string; unanimity_reason?: string | null; unanimity_present_count?: number | null }>;
     decisions: Array<{ id: string; decision_no: string; decision_status: string; decision_text: string }>;
   }>;
   minutes: { id: string; status: string; approvals: Array<{ id: string; full_name_ar: string; approval_status: string; signed_at: string | null }> } | null;
@@ -118,7 +119,8 @@ export function CompletedMeetingSummary({ meeting, attachments }: { meeting: Mee
             <div className="flex items-start gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-q-control bg-q-surface-2 text-q-caption font-bold text-q-primary">{item.agenda_order}</span><div className="min-w-0 flex-1"><strong className="block text-q-caption leading-5 text-q-text">{item.topic?.title_ar ?? "موضوع الاجتماع"}</strong><p className="mt-0.5 text-q-caption text-q-text-2">{item.topic?.topic_no ?? "—"} · {agendaLabels[item.agenda_status ?? "pending"] ?? item.agenda_status}</p></div></div>
             {item.discussion_notes && <p className="rounded-q-control bg-q-surface-2 px-3 py-2 text-q-caption leading-5 text-q-text-2"><strong className="text-q-text">ملخص المناقشة: </strong>{item.discussion_notes}</p>}
             {item.topic?.id && <TopicAttachmentsPanel meetingId={meeting.id} attachments={attachments.filter((attachment) => attachment.topic_id === item.topic?.id)} compact />}
-            {finalRound && <div className="grid grid-cols-4 gap-1.5 rounded-q-control border border-q-border p-2 text-center"><VoteStat label="النتيجة" value={voteLabels[finalRound.result ?? ""] ?? finalRound.result ?? "—"} /><VoteStat label="موافق" value={finalRound.approve_count ?? 0} /><VoteStat label="غير موافق" value={finalRound.reject_count ?? 0} /><VoteStat label="ممتنع" value={finalRound.abstain_count ?? 0} /></div>}
+            {finalRound?.resolution_method === "chair_unanimous" ? <div className="rounded-q-control border border-q-border p-2 text-q-caption leading-5"><strong className={finalRound.result === "rejected" ? "text-q-danger" : "text-q-success"}>{voteOutcomeLabel(finalRound)} بإعلان رئيس المجلس</strong>{finalRound.unanimity_present_count ? ` · بحضور ${finalRound.unanimity_present_count}` : ""}{finalRound.unanimity_reason ? ` · ${finalRound.unanimity_reason}` : ""}</div>
+            : finalRound && <div className="grid grid-cols-4 gap-1.5 rounded-q-control border border-q-border p-2 text-center"><VoteStat label="النتيجة" value={voteLabels[finalRound.result ?? ""] ?? finalRound.result ?? "—"} /><VoteStat label="موافق" value={finalRound.approve_count ?? 0} /><VoteStat label="غير موافق" value={finalRound.reject_count ?? 0} /><VoteStat label="ممتنع" value={finalRound.abstain_count ?? 0} /></div>}
             {decision && <Card className="rounded-q-card border border-q-success bg-q-surface-2 p-3"><div className="flex items-center gap-1.5 text-q-caption font-bold text-q-success"><CheckCircle2 size={13} />{decision.decision_no} · {decisionStatusLabel(decision.decision_status).label}</div><p className="mt-1.5 text-q-caption leading-5 text-q-success">{decision.decision_text}</p></Card>}
           </div>;
         })}</div></div>)}</div>

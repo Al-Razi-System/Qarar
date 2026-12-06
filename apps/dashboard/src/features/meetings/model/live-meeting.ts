@@ -191,6 +191,12 @@ export type VotingRound = {
   tie_break_applied?: boolean;
   chair_vote?: "approve" | "reject" | "abstain" | null;
   closed_at?: string | null;
+  /** How the item was settled: the members' vote, or a consensus the chair declared in their name. */
+  resolution_method?: "member_vote" | "chair_unanimous";
+  unanimity_reason?: string | null;
+  unanimity_declared_at?: string | null;
+  unanimity_present_count?: number | null;
+  unanimity_declared_by_name_ar?: string | null;
   participation?: Array<{ user_id: string; full_name_ar: string; has_voted: boolean }>;
 };
 
@@ -255,7 +261,7 @@ export type TopicMeetingHistory = {
   agenda_status: string;
   discussion_notes?: string | null;
   meeting: { id: string; meeting_no?: string; title: string; status: string; scheduled_date?: string; unit_name?: string };
-  voting_rounds: Array<{ id: string; round_number: number; status: string; result?: string | null; eligible_voter_count?: number; approve_count?: number; reject_count?: number; abstain_count?: number }>;
+  voting_rounds: Array<{ id: string; round_number: number; status: string; result?: string | null; eligible_voter_count?: number; approve_count?: number | null; reject_count?: number | null; abstain_count?: number | null; resolution_method?: "member_vote" | "chair_unanimous"; unanimity_reason?: string | null; unanimity_present_count?: number | null; unanimity_declared_by_name_ar?: string | null }>;
   decisions: Array<{ id: string; decision_no: string; decision_text: string; decision_status: string }>;
 };
 

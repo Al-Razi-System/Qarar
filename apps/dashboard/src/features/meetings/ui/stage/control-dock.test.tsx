@@ -13,4 +13,15 @@ describe("stage-specific chair controls", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "إحالة البند" }));
     expect(action).toHaveBeenCalledWith(expect.objectContaining({ kind: "refer" }));
   });
+
+  it("shows the two ways to settle a discussed item side by side, the consensus disabled with its reason beside it", () => {
+    const action = vi.fn();
+    const { rerender } = render(<ControlDock item={null} actions={[{ kind: "open_round", label: "فتح التصويت للأعضاء" }, { kind: "declare_unanimous", label: "تسجيل قرار بالإجماع" }]} note={null} busy={false} blockers={[]} onAction={action} onComplete={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "فتح التصويت للأعضاء" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "تسجيل قرار بالإجماع" }));
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({ kind: "declare_unanimous" }));
+    rerender(<ControlDock item={null} actions={[{ kind: "open_round", label: "فتح التصويت للأعضاء", disabledReason: "النصاب غير مكتمل." }, { kind: "declare_unanimous", label: "تسجيل قرار بالإجماع", disabledReason: "النصاب غير مكتمل." }]} note={null} busy={false} blockers={[]} onAction={action} onComplete={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "تسجيل قرار بالإجماع" })).toBeDisabled();
+    expect(screen.getByText("النصاب غير مكتمل.")).toBeInTheDocument();
+  });
 });
