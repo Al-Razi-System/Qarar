@@ -53,6 +53,21 @@ describe("AgendaWorkspace", () => {
     expect(screen.getByRole("heading", { name: "تشكيل اللجنة" })).toBeInTheDocument();
   });
 
+  it("names each domain above its first item in the timeline", () => {
+    const structure = {
+      domains: [
+        { id: "d-ac", name_ar: "الشؤون الأكاديمية والتعليمية", sort_order: 3, system_key: "academic" },
+        { id: "d-q", name_ar: "الجودة والتطوير", sort_order: 4, system_key: "quality_development" },
+      ],
+      items: [{ agenda_item_id: "a1", domain_id: "d-ac", domain_sort: 3 }, { agenda_item_id: "a2", domain_id: "d-q", domain_sort: 4 }],
+      opening_items: [], can_complete_opening: false,
+    };
+    setup("chair", { structure });
+    const timeline = screen.getByRole("navigation", { name: "جدول الأعمال" });
+    expect(within(timeline).getByText(/الشؤون الأكاديمية والتعليمية/)).toBeInTheDocument();
+    expect(within(timeline).getByText(/الجودة والتطوير/)).toBeInTheDocument();
+  });
+
   it("keeps a member on the item the council is on, with the ballot under its title", () => {
     setup("member", { ballot: <p>ورقة التصويت</p> });
     const timeline = screen.getByRole("navigation", { name: "جدول الأعمال" });

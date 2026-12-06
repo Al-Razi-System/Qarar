@@ -29,4 +29,14 @@ describe("MeetingMinutesWorkspace and the current decision text", () => {
     await userEvent.click(screen.getByRole("button", { name: "تثبيت النسخة وإرسالها لجميع الحاضرين" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it("opens the rich editor with the table and heading tools for the rapporteur", async () => {
+    setup("qarar:markdown:v1\n## النتائج\n\n**القرار (1):** اعتماد الخطة بعد تعديل الميزانية\\.");
+    expect(await screen.findByRole("toolbar", { name: /تنسيق نص المحضر/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "إدراج جدول" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /محرر/ })).toBeInTheDocument();
+    expect(screen.queryByText("اختياري")).not.toBeInTheDocument();
+    // The decision is carried although the formatting escapes and bolds its words.
+    expect(screen.queryByText(/لا يُرسل المحضر للمصادقة/)).not.toBeInTheDocument();
+  });
 });

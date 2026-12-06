@@ -299,7 +299,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     if (openingActivity.pendingKey) return;
     setOpeningActivity({ pendingKey: key, error: null });
     try {
-      setAgendaStructure(await roomRpc<AgendaStructure>("complete_meeting_opening_item_v2", { p_meeting_id: meetingId, p_item_key: key }));
+      const updated = await roomRpc<AgendaStructure>("complete_meeting_opening_item_v2", { p_meeting_id: meetingId, p_item_key: key });
+      if (Array.isArray(updated?.opening_items)) setAgendaStructure(updated);
       setOpeningActivity({ pendingKey: null, error: null });
     } catch (error) {
       setOpeningActivity({ pendingKey: null, error: error instanceof Error ? error.message : "تعذر تسجيل الإقرار. أعد المحاولة." });
@@ -610,6 +611,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         />
       ) : (
         <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{agendaStructure && agendaStructure.opening_items.length > 0 && <section aria-labelledby="opening-items-title" className="mb-3 grid gap-2"><h3 id="opening-items-title" className="m-0 text-q-h3 font-bold text-q-text">أولاً: الافتتاح</h3><OpeningItemsList items={agendaStructure.opening_items} pendingKey={openingActivity.pendingKey} error={openingActivity.error} onComplete={agendaStructure.can_complete_opening ? (key) => void completeOpening(key) : undefined} /></section>}<AgendaWorkspace
+          structure={agendaStructure}
           stage={(focusItemId) => <RoomStage {...stageProps} focusItemId={focusItemId} />}
           compactStage={(focusItemId) => <RoomStage {...stageProps} compact focusItemId={focusItemId} />}
           ballot={ballots.length ? <div className="flex flex-col gap-3">{ballots}</div> : undefined}

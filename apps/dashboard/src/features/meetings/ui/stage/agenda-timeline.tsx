@@ -12,6 +12,8 @@ type Props = {
   selectedId: string | null;
   /** Absent for a member, who follows the meeting and cannot open another item. */
   onSelect?: (itemId: string) => void;
+  /** The domain heading to show above an item, by item id: set on the first item of each domain. */
+  headings?: Record<string, string>;
 };
 
 const toneText: Record<AgendaItemState["tone"], string> = {
@@ -31,7 +33,7 @@ const railOnly = "@3xl/room:@max-6xl/room:sr-only";
  * The agenda as numbered stations: settled ones are ticked, the one the council
  * is on carries the live colour, the ones ahead are outlined.
  */
-export function AgendaTimeline({ items, states, currentId, selectedId, onSelect }: Props) {
+export function AgendaTimeline({ items, states, currentId, selectedId, onSelect, headings }: Props) {
   const currentIndex = items.findIndex((item) => item.id === currentId);
   return (
     <nav aria-label="جدول الأعمال" className="rounded-q-card border border-q-border bg-q-surface p-3 font-sans @3xl/room:@max-6xl/room:px-1.5">
@@ -73,6 +75,7 @@ export function AgendaTimeline({ items, states, currentId, selectedId, onSelect 
           const rowClass = "flex min-h-11 w-full items-start gap-3 rounded-q-control px-2 pt-1 text-start @3xl/room:@max-6xl/room:justify-center @3xl/room:@max-6xl/room:px-0";
           return (
             <li key={item.id}>
+              {headings?.[item.id] && <p className={cn("m-0 px-2 pb-1 pt-2 text-q-caption font-bold text-q-link", railOnly)}>{headings[item.id]}</p>}
               {onSelect ? (
                 <button
                   type="button"

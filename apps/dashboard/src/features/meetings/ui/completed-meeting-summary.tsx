@@ -7,6 +7,9 @@ import { meetingRpc } from "../api/meetings-client";
 import type { MeetingDetail, MeetingTopicAttachment } from "../model/meeting";
 import { decisionStatusLabel } from "@/features/tasks/model/follow-up";
 import { TopicAttachmentsPanel } from "./topic-attachments-panel";
+import { groupAgendaByDomain } from "../model/agenda-structure";
+import { OpeningItemsList } from "./opening-items-list";
+import { useAgendaStructure } from "./use-agenda-structure";
 
 type CompletedMeetingData = {
   attendance: {
@@ -56,6 +59,7 @@ export function CompletedMeetingSummary({ meeting, attachments }: { meeting: Mee
   const [data, setData] = useState<CompletedMeetingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const structure = useAgendaStructure(meeting.id, meeting.status);
 
   async function load() {
     setLoading(true);
@@ -104,7 +108,10 @@ export function CompletedMeetingSummary({ meeting, attachments }: { meeting: Mee
 
       <article className="overflow-hidden rounded-q-control border border-q-border bg-q-surface">
         <header className="flex items-center justify-between border-b border-q-border bg-q-surface-2 px-4 py-3"><h4 className="text-q-caption font-bold text-q-text">نتائج موضوعات الاجتماع</h4><span className="text-q-caption font-bold text-q-text-2">{data.agenda_items.length} موضوع</span></header>
-        <div className="divide-y divide-q-border">{data.agenda_items.map((item) => {
+        <div>{groupAgendaByDomain(data.agenda_items, structure).map((section) => <div key={section.key}>
+          {section.title && <h5 className="m-0 border-b border-q-border bg-q-surface-2 px-4 py-2 text-q-caption font-bold text-q-link">{`${section.ordinal} ${section.title}`}</h5>}
+          {section.opening.length > 0 && <div className="border-b border-q-border p-3"><OpeningItemsList items={section.opening} /></div>}
+          <div className="divide-y divide-q-border">{section.items.map((item) => {
           const finalRound = [...item.voting_rounds].reverse().find((round) => round.status === "closed") ?? item.voting_rounds.at(-1);
           const decision = item.decisions.at(-1);
           return <div key={item.id} className="space-y-3 p-4">
@@ -114,7 +121,7 @@ export function CompletedMeetingSummary({ meeting, attachments }: { meeting: Mee
             {finalRound && <div className="grid grid-cols-4 gap-1.5 rounded-q-control border border-q-border p-2 text-center"><VoteStat label="النتيجة" value={voteLabels[finalRound.result ?? ""] ?? finalRound.result ?? "—"} /><VoteStat label="موافق" value={finalRound.approve_count ?? 0} /><VoteStat label="غير موافق" value={finalRound.reject_count ?? 0} /><VoteStat label="ممتنع" value={finalRound.abstain_count ?? 0} /></div>}
             {decision && <Card className="rounded-q-card border border-q-success bg-q-surface-2 p-3"><div className="flex items-center gap-1.5 text-q-caption font-bold text-q-success"><CheckCircle2 size={13} />{decision.decision_no} · {decisionStatusLabel(decision.decision_status).label}</div><p className="mt-1.5 text-q-caption leading-5 text-q-success">{decision.decision_text}</p></Card>}
           </div>;
-        })}</div>
+        })}</div></div>)}</div>
       </article>
     </div>
   </section>;

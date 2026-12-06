@@ -8,6 +8,7 @@ import { InlineMessage } from "@/shared/ui/inline-message";
 import { activeAgendaItemId, agendaItemState, chairActions, completionBlockers, itemFlow, sortAgenda, type AgendaItemState, type ChairAction } from "../../model/agenda-flow";
 import type { AgendaDiscussionItem, AssignmentUserOption, Decision, LiveMeetingSession, MeetingBroadcast, MeetingAssignment, MeetingAssignments, MeetingItemTimers, MeetingReferrals, NewAssignment, TopicGovernanceHistory, VotingRound, AssignmentPreview, AssignmentTargetSelection } from "../../model/live-meeting";
 import type { MeetingTopicAttachment } from "../../model/meeting";
+import { groupAgendaByDomain, type AgendaStructure } from "../../model/agenda-structure";
 import { AgendaTimeline } from "./agenda-timeline";
 import { BroadcastBar } from "./broadcast-bar";
 import { ControlDock } from "./control-dock";
@@ -17,6 +18,8 @@ import type { UpdateDiscussion } from "./discussion-summary";
 import { TopicCard, type ReferenceTab } from "./topic-card";
 
 type Props = {
+  /** The domains the agenda follows; the timeline names each domain above its first item. */
+  structure?: AgendaStructure | null;
   session: LiveMeetingSession;
   agenda: AgendaDiscussionItem[];
   attachments: MeetingTopicAttachment[];
@@ -81,7 +84,7 @@ type Props = {
  * the dock under the table. A member follows the item the council is on: its
  * topic and ballot first, the table beside it, and no navigation of their own.
  */
-export function AgendaWorkspace({ session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
+export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
   const ordered = sortAgenda(agenda);
   const referred = referrals?.referrals ?? [];
   const currentId = activeAgendaItemId(session, ordered, rounds, decisions, referred);
@@ -215,9 +218,14 @@ export function AgendaWorkspace({ session, agenda, attachments, topicHistory, ro
       assignments={assignmentList}
     />
   );
+  const domainHeadings: Record<string, string> = {};
+  for (const section of groupAgendaByDomain(ordered, structure)) {
+    if (section.title && section.items[0]) domainHeadings[section.items[0].id] = `${section.ordinal} ${section.title}`;
+  }
   const timeline = (
     <AgendaTimeline
       items={ordered}
+      headings={domainHeadings}
       states={states}
       currentId={currentId}
       selectedId={selected.id}
