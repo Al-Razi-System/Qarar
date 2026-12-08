@@ -43,3 +43,6 @@ __pycache__/
 
 # Claude Code local session worktrees
 .claude/worktrees/
+
+# Dev build output of the devqarar container
+apps/dashboard/.next-remote-dev/
