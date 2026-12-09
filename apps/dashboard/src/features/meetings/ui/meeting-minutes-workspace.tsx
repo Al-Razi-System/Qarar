@@ -12,14 +12,14 @@ import { Badge } from "@/shared/ui/badge";
 import { TextArea } from "@/shared/ui/text-area";
 import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { InstructionContent } from "@/shared/content/instruction-content";
-import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, SignatureStrokes } from "../model/meeting";
+import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, MinutesEarlyApproval, SignatureStrokes } from "../model/meeting";
 import { decisionsMissingFromMinutes, plainMinutesText } from "../model/minutes-decisions";
 import { SignaturePad, sameSignature } from "@/shared/ui/signature-pad";
 import { readSavedSignature, writeSavedSignature, type SavedSignature } from "@/shared/lib/saved-signature";
 
 type ReturnDecision = "accept" | "reject";
 
-export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw }: {
+export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn }: {
   meeting: MeetingDetail; minutes: MeetingMinutes | null; text: string; loading: boolean;
   onTextChange: (value: string) => void; onGenerate: () => void; onSave: () => void; onSubmit: () => void;
   onSign: (approval: MinuteApproval, signature: SignatureStrokes) => Promise<void>;
@@ -27,6 +27,10 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   onReturn: (approval: MinuteApproval, reason: string) => Promise<void>;
   onDecideReturn: (request: MinuteReturnRequest, decision: ReturnDecision, note: string) => Promise<void>;
   onWithdraw: (reason: string) => Promise<void>;
+  /** The council chair approves the minutes before every attendee has signed. */
+  onApproveEarly: (reason: string) => Promise<void>;
+  /** A signer cancels their own pending return request. */
+  onCancelReturn: (request: MinuteReturnRequest) => Promise<void>;
 }) {
   const [signing, setSigning] = useState<MinuteApproval | null>(null);
   const [signature, setSignature] = useState<SignatureStrokes>([]);
@@ -42,6 +46,9 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const [decisionNote, setDecisionNote] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState("");
+  const [approvingEarly, setApprovingEarly] = useState(false);
+  const [earlyReason, setEarlyReason] = useState("");
+  const [cancelling, setCancelling] = useState<MinuteReturnRequest | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const canEdit = meeting.status === "waiting_for_minutes" && Boolean(minutes?.viewer_can_edit);
   const staleDecisions = decisionsMissingFromMinutes(text, minutes?.decisions);
@@ -54,6 +61,8 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const returnRequests = minutes?.return_requests ?? [];
   const pendingReturns = minutes?.pending_return_requests ?? 0;
   const withdrawnVersions = minutes?.withdrawn_versions ?? 0;
+  const early = minutes?.early_approval ?? null;
+  const approvedByChair = minutes?.status === "approved" && minutes.approval_basis === "chair_before_all_signatures";
   const decisionNoteShort = deciding?.decision === "reject" && decisionNote.trim().length < 5;
 
   function openSigning(approval: MinuteApproval) {
@@ -96,7 +105,9 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
       {awaitingApproval && pendingReturns > 0 && <InlineMessage tone="warning">يوجد طلب إعادة للمحضر قيد نظر رئيس المجلس. إن قبله، سُحبت هذه النسخة للتعديل وطُلب التوقيع على النسخة المعدلة.</InlineMessage>}
       {awaitingApproval && (returnRequests.length > 0 || minutes?.viewer_can_withdraw) && <ReturnRequestsPanel requests={returnRequests} canWithdraw={Boolean(minutes?.viewer_can_withdraw)} busy={loading}
         onDecide={(request, decision) => { setDeciding({ request, decision }); setDecisionNote(""); setDialogError(null); }}
-        onWithdraw={() => { setWithdrawing(true); setWithdrawReason(""); setDialogError(null); }} />}
+        onWithdraw={() => { setWithdrawing(true); setWithdrawReason(""); setDialogError(null); }}
+        onCancel={(request) => { setCancelling(request); setDialogError(null); }} />}
+      {awaitingApproval && early?.is_chair && <EarlyApprovalPanel early={early} busy={loading} onApprove={() => { setApprovingEarly(true); setEarlyReason(""); setDialogError(null); }} />}
       {canEdit && withdrawnVersions > 0 && <InlineMessage tone="info">سُحبت {withdrawnVersions === 1 ? "نسخة سابقة" : `${withdrawnVersions} نسخ سابقة`} من المحضر للتعديل، وحُفظت توقيعاتها معها. بعد الإرسال يوقّع جميع الحاضرين هذه النسخة من جديد.</InlineMessage>}
       {canEdit ? <>
         <Card className="rounded-q-card border border-q-primary bg-q-surface-2/50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-q-caption font-bold text-q-text">تجهيز المسودة من سجل الجلسة</h4><p className="mt-1 text-q-caption leading-5 text-q-text-2">يجمع الحضور المعتمد والبنود بالترتيب وملخص النتائج. هذه خطوة منظمة تمهّد لإرسال المحتوى إلى خدمة الذكاء الاصطناعي عند ربطها، ولا تدّعي توليدًا ذكيًا حاليًا.</p></div><Button variant="primary" type="submit" onClick={onGenerate} disabled={loading} className="flex items-center gap-2 rounded-q-control px-4 py-2.5 font-bold disabled:opacity-40"><Sparkles size={15} />تجهيز مسودة من بيانات الجلسة</Button></div></Card>
@@ -105,7 +116,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         {staleDecisions.length > 0 && <InlineMessage tone="warning">لا يُرسل المحضر للمصادقة قبل أن يتضمن النص الحالي {staleDecisions.length === 1 ? "للقرار" : "للقرارات"} {staleDecisions.map((decision) => decision.decision_no).join("، ")}، فقد عُدِّل بعد تجهيز المسودة. أعد تجهيز المسودة من بيانات الجلسة أو ضمّن النص الحالي ثم احفظ.</InlineMessage>}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 
-      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => openSigning(approval)} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
+      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} afterChairApproval={approvedByChair} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => openSigning(approval)} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
       {offer && <div className="rounded-q-control border border-q-border bg-q-surface-2 p-4">
         {offerState.done ? <InlineMessage tone="success">{offer.replaces ? "تم تحديث توقيعك المحفوظ." : "تم حفظ توقيعك. ستجده في المرة القادمة بزر «استخدام توقيعي المحفوظ»."}</InlineMessage> : <>
           <p className="text-q-ui text-q-text">{offer.replaces ? "وقّعت برسم يختلف عن توقيعك المحفوظ. هل تريد تحديث المحفوظ بهذا التوقيع؟" : "هل تريد حفظ هذا التوقيع لاستخدامه لاحقاً بنقرة واحدة؟"}</p>
@@ -128,6 +139,18 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
       {signatureError && <InlineMessage tone="error" className="mt-3">{signatureError}</InlineMessage>}
       <div className="mt-4 flex gap-2"><Button variant="success" onClick={() => void sign(signing)} disabled={signature.length === 0} pending={loading} pendingLabel="جارٍ التوقيع…">توقيع ومصادقة</Button><Button variant="secondary" disabled={loading || signature.length === 0} onClick={() => { setSignature([]); setSignatureError(null); }}><RotateCcw size={13} />مسح</Button></div>
       {signature.length === 0 && <p className="mt-2 text-q-caption text-q-text-3">ارسم توقيعك أو استخدم المحفوظ لتفعيل المصادقة.</p>}
+    </Dialog>}
+    {approvingEarly && early && <Dialog title="اعتماد المحضر قبل اكتمال التوقيعات" onClose={() => setApprovingEarly(false)} closeDisabled={loading}>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2">وقّع {early.signed} من {early.total} حاضراً. باعتمادك يُقفل المحضر ويُغلق الاجتماع وتُعتمد قراراته، ولا يمكن التراجع عن ذلك. من لم يوقّع يُسجَّل في المحضر «لم يوقّع حتى تاريخ الاعتماد» ويبقى له أن يوقّع لاحقاً.</p>
+      <TextArea label="سبب الاعتماد قبل اكتمال التوقيعات" autoFocus value={earlyReason} maxLength={2000} disabled={loading} onChange={(event) => setEarlyReason(event.target.value)} placeholder="مثال: تعذّر توقيع بعض الأعضاء لسفرهم والقرارات مطلوبة للتنفيذ..." hint="خمسة أحرف على الأقل. يُحفظ السبب في المحضر وسجل التدقيق." />
+      {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
+      <div className="mt-4 flex flex-wrap gap-2"><Button variant="primary" onClick={() => void runDialog(() => onApproveEarly(earlyReason.trim()), () => setApprovingEarly(false))} disabled={earlyReason.trim().length < 5} pending={loading} pendingLabel="جارٍ الاعتماد…">اعتماد المحضر وإغلاق الاجتماع</Button><Button variant="ghost" disabled={loading} onClick={() => setApprovingEarly(false)}>إلغاء</Button></div>
+      {earlyReason.trim().length < 5 && <p className="mt-2 text-q-caption text-q-text-3">اكتب السبب لتفعيل الاعتماد.</p>}
+    </Dialog>}
+    {cancelling && <Dialog title="سحب طلب الإعادة" onClose={() => setCancelling(null)} closeDisabled={loading}>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2">يُسحب طلبك ولا ينظر فيه رئيس المجلس، ويُبلَّغ بذلك. يبقى المحضر والتوقيعات كما هي، ويمكنك تقديم طلب جديد ما دام المحضر بانتظار التوقيعات.</p>
+      {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
+      <div className="mt-4 flex flex-wrap gap-2"><Button variant="primary" onClick={() => void runDialog(() => onCancelReturn(cancelling), () => setCancelling(null))} pending={loading} pendingLabel="جارٍ السحب…">سحب طلبي</Button><Button variant="ghost" disabled={loading} onClick={() => setCancelling(null)}>إبقاء الطلب</Button></div>
     </Dialog>}
     {returning && <Dialog title="طلب إعادة المحضر" onClose={() => setReturning(null)} closeDisabled={loading}>
       <p className="mb-3 text-q-caption leading-6 text-q-text-2">يصل طلبك وسببه إلى رئيس المجلس. لا يتغير المحضر ولا التوقيعات حتى يوافق، وإن وافق عاد المحضر للتعديل ووقّع الجميع النسخة المعدلة.</p>
@@ -157,7 +180,9 @@ function CompletionPanel({ meeting, minutes }: { meeting: MeetingDetail; minutes
     <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
       <div className="flex items-center gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-q-control bg-q-success-soft text-q-success "><CheckCircle2 size={27} /></span>
-        <div><p className="text-q-caption font-bold text-q-success">اكتملت دورة الاجتماع بنجاح</p><h4 className="mt-1 text-q-body font-bold text-q-text">اعتمد المحضر وأُغلق الاجتماع</h4><p className="mt-1 max-w-2xl text-q-caption leading-6 text-q-text-2">أصبحت هذه نسخة نهائية مقفلة. حُفظت بصمتها وتوقيعات جميع الحاضرين في سجل التدقيق ولا يمكن تعديلها بعد الإغلاق.</p></div>
+        <div><p className="text-q-caption font-bold text-q-success">اكتملت دورة الاجتماع بنجاح</p><h4 className="mt-1 text-q-body font-bold text-q-text">اعتمد المحضر وأُغلق الاجتماع</h4><p className="mt-1 max-w-2xl text-q-caption leading-6 text-q-text-2">{minutes.approval_basis === "chair_before_all_signatures"
+          ? `اعتمده رئيس المجلس${minutes.chair_approved_by_name_ar ? ` ${minutes.chair_approved_by_name_ar}` : ""} قبل اكتمال التوقيعات، وقد وقّع عند الاعتماد ${minutes.chair_approval_signed_count ?? 0} من ${minutes.chair_approval_total_count ?? 0} حاضراً. النص مقفل لا يُعدَّل، ولمن لم يوقّع أن يوقّع لاحقاً.`
+          : "أصبحت هذه نسخة نهائية مقفلة. حُفظت بصمتها وتوقيعات جميع الحاضرين في سجل التدقيق ولا يمكن تعديلها بعد الإغلاق."}</p>{minutes.approval_basis === "chair_before_all_signatures" && minutes.chair_approval_reason && <p className="mt-1 max-w-2xl text-q-caption leading-6 text-q-text-2"><strong>سبب الاعتماد:</strong> {minutes.chair_approval_reason}</p>}</div>
       </div>
       <span className="inline-flex items-center gap-2 rounded-full border border-q-success bg-q-surface px-4 py-2 text-q-caption font-bold text-q-success"><LockKeyhole size={14} />نسخة نهائية معتمدة</span>
     </div>
@@ -168,10 +193,10 @@ function CompletionPanel({ meeting, minutes }: { meeting: MeetingDetail; minutes
   </section>;
 }
 
-function ApprovalCard({ approval, myReturnPending, onSign, onReturn }: { approval: MinuteApproval; myReturnPending: boolean; onSign: () => void; onReturn: () => void }) {
+function ApprovalCard({ approval, afterChairApproval, myReturnPending, onSign, onReturn }: { approval: MinuteApproval; afterChairApproval: boolean; myReturnPending: boolean; onSign: () => void; onReturn: () => void }) {
   const approved = approval.approval_status === "approved";
-  return <div className={`rounded-q-control border p-4 ${approval.can_respond ? "border-q-primary bg-q-surface-2/60 ring-2 ring-q-primary" : approved ? "border-q-success bg-q-surface-2/60" : "border-q-border bg-q-surface"}`}><div className="flex items-center gap-3"><span className={`grid h-10 w-10 place-items-center rounded-q-control text-q-ui font-bold ${approved ? "bg-q-success-soft text-q-success" : "bg-q-surface-2 text-q-primary"}`}>{approved ? <CheckCircle2 size={18} /> : (approval.name_ar?.trim()[0] ?? "ع")}</span><div className="min-w-0 flex-1"><h5 className="truncate text-q-caption font-bold text-q-text">{approval.name_ar ?? "عضو حاضر"}{approval.can_respond ? " · توقيعك" : ""}</h5><p className="mt-1 text-q-caption text-q-text-2">{approved ? `تم التوقيع ${formatDate(approval.signed_at)}` : "بانتظار التوقيع"}</p></div>{approved && <FileSignature size={18} className="text-q-success" />}</div>
-    {(approval.can_respond && !approved || approval.can_request_return) && <div className="mt-3 flex gap-2">{approval.can_respond && !approved && <Button variant="success" type="button" onClick={onSign} className="flex flex-1 items-center justify-center gap-1 rounded-q-control px-3 py-2 font-bold "><PenLine size={13} />فتح مربع توقيعي</Button>}{approval.can_request_return && <Button variant="secondary" type="button" onClick={onReturn} className="flex items-center gap-1 rounded-q-control border px-3 py-2 font-bold "><Undo2 size={13} />طلب إعادة</Button>}</div>}
+  return <div className={`rounded-q-control border p-4 ${approval.can_respond ? "border-q-primary bg-q-surface-2/60 ring-2 ring-q-primary" : approved ? "border-q-success bg-q-surface-2/60" : "border-q-border bg-q-surface"}`}><div className="flex items-center gap-3"><span className={`grid h-10 w-10 place-items-center rounded-q-control text-q-ui font-bold ${approved ? "bg-q-success-soft text-q-success" : "bg-q-surface-2 text-q-primary"}`}>{approved ? <CheckCircle2 size={18} /> : (approval.name_ar?.trim()[0] ?? "ع")}</span><div className="min-w-0 flex-1"><h5 className="truncate text-q-caption font-bold text-q-text">{approval.name_ar ?? "عضو حاضر"}{approval.can_respond ? " · توقيعك" : ""}</h5><p className="mt-1 text-q-caption text-q-text-2">{approved ? `تم التوقيع ${formatDate(approval.signed_at)}` : afterChairApproval ? "لم يوقّع حتى تاريخ الاعتماد" : "بانتظار التوقيع"}</p></div>{approved && <FileSignature size={18} className="text-q-success" />}</div>
+    {(approval.can_respond && !approved || approval.can_request_return) && <div className="mt-3 flex gap-2">{approval.can_respond && !approved && <Button variant="success" type="button" onClick={onSign} className="flex flex-1 items-center justify-center gap-1 rounded-q-control px-3 py-2 font-bold "><PenLine size={13} />{afterChairApproval ? "توقيع المحضر المعتمد" : "فتح مربع توقيعي"}</Button>}{approval.can_request_return && <Button variant="secondary" type="button" onClick={onReturn} className="flex items-center gap-1 rounded-q-control border px-3 py-2 font-bold "><Undo2 size={13} />طلب إعادة</Button>}</div>}
     {approval.is_mine && myReturnPending && <p className="mt-3 text-q-caption font-bold text-q-warning">طلبك لإعادة المحضر قيد نظر رئيس المجلس.</p>}
   </div>;
 }
@@ -181,11 +206,12 @@ const RETURN_STATUS: Record<MinuteReturnRequest["status"], { label: string; tone
   accepted: { label: "قُبل وأُعيد المحضر", tone: "success" },
   rejected: { label: "رُفض", tone: "danger" },
   superseded: { label: "انتهى بسحب المحضر", tone: "neutral" },
+  cancelled: { label: "سحبه مقدّمه", tone: "neutral" },
 };
 
-function ReturnRequestsPanel({ requests, canWithdraw, busy, onDecide, onWithdraw }: {
+function ReturnRequestsPanel({ requests, canWithdraw, busy, onDecide, onWithdraw, onCancel }: {
   requests: MinuteReturnRequest[]; canWithdraw: boolean; busy: boolean;
-  onDecide: (request: MinuteReturnRequest, decision: ReturnDecision) => void; onWithdraw: () => void;
+  onDecide: (request: MinuteReturnRequest, decision: ReturnDecision) => void; onWithdraw: () => void; onCancel: (request: MinuteReturnRequest) => void;
 }) {
   return <section aria-labelledby="minutes-return-requests" className="rounded-q-control border border-q-border bg-q-surface p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +223,25 @@ function ReturnRequestsPanel({ requests, canWithdraw, busy, onDecide, onWithdraw
       <p className="mt-2 whitespace-pre-line text-q-caption leading-6 text-q-text">{request.reason}</p>
       {request.decision_note && <p className="mt-2 text-q-caption leading-6 text-q-text-2"><strong>{request.status === "rejected" ? "سبب الرفض" : "ملاحظة الرئيس"}:</strong> {request.decision_note}</p>}
       {request.can_decide && <div className="mt-3 flex flex-wrap gap-2"><Button variant="primary" onClick={() => onDecide(request, "accept")} disabled={busy}>قبول وإعادة المحضر</Button><Button variant="secondary" onClick={() => onDecide(request, "reject")} disabled={busy}>رفض</Button></div>}
+      {request.can_cancel && <div className="mt-3"><Button variant="secondary" onClick={() => onCancel(request)} disabled={busy}>سحب طلبي</Button></div>}
     </li>; })}</ul>}
+  </section>;
+}
+
+/** The council chair's power to approve the minutes before every attendee has signed, with each unmet condition named. */
+function EarlyApprovalPanel({ early, busy, onApprove }: { early: MinutesEarlyApproval; busy: boolean; onApprove: () => void }) {
+  const conditions: Array<{ met: boolean; label: string }> = [
+    { met: early.viewer_signed, label: early.viewer_signed ? "وقّعتَ المحضر" : "وقّع المحضر أولاً" },
+    { met: early.rapporteur_signed && early.leaders_pending === 0, label: early.rapporteur_signed && early.leaders_pending === 0 ? "وقّع مقرر المجلس" : "لم يوقّع مقرر المجلس بعد" },
+    { met: early.signed >= early.needed, label: `وقّع ${early.signed} من ${early.total} حاضراً، واللازم ${early.needed} على الأقل` },
+    { met: early.pending_returns === 0, label: early.pending_returns === 0 ? "لا طلب إعادة قيد النظر" : "ابتّ في طلب الإعادة المعلّق أولاً" },
+  ];
+  return <section aria-labelledby="minutes-early-approval" className="rounded-q-control border border-q-border bg-q-surface p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0"><h4 id="minutes-early-approval" className="text-q-caption font-bold text-q-text">اعتماد المحضر قبل اكتمال التوقيعات</h4><p className="mt-1 text-q-caption leading-6 text-q-text-2">صلاحية رئيس المجلس حين يتأخر بعض الحاضرين عن التوقيع. يُغلق الاجتماع وتُعتمد قراراته، ويبقى لمن لم يوقّع أن يوقّع لاحقاً.</p></div>
+      <Button variant="primary" onClick={onApprove} disabled={busy || !early.can_approve} className="flex items-center gap-1.5"><ShieldCheck size={14} />اعتماد المحضر الآن</Button>
+    </div>
+    <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">{conditions.map((condition) => <li key={condition.label} className={`flex items-center gap-2 text-q-caption ${condition.met ? "text-q-success" : "font-bold text-q-warning"}`}>{condition.met ? <CheckCircle2 size={14} aria-hidden /> : <LockKeyhole size={14} aria-hidden />}<span>{condition.met ? "تحقق: " : "لم يتحقق: "}{condition.label}</span></li>)}</ul>
   </section>;
 }
 

@@ -123,6 +123,16 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       "سُحب المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها.");
   }
 
+  function approveEarly(reason: string) {
+    return dialogAction(() => meetingRpc("approve_minutes_before_all_signatures_v2", { p_meeting_id: meetingId, p_reason: reason, p_expected_updated_at: minutes?.updated_at ?? null }),
+      "اعتُمد المحضر وأُغلق الاجتماع، وأُبلغ من لم يوقّع بأن له أن يوقّع لاحقاً.");
+  }
+
+  function cancelReturn(request: MinuteReturnRequest) {
+    return dialogAction(() => meetingRpc("cancel_minutes_return_request_v2", { p_request_id: request.id, p_expected_updated_at: request.updated_at }),
+      "سُحب طلب الإعادة.");
+  }
+
   if (loading && !meeting) return <div className="grid min-h-[520px] place-items-center"><div className="text-center"><LoaderCircle className="mx-auto animate-spin text-q-primary" size={34} /><p className="mt-3 text-q-caption font-bold text-q-text-3">جارٍ تجهيز مساحة المحضر...</p></div></div>;
   if (!meeting) return <Card className="rounded-q-card border border-q-danger bg-q-danger-soft p-5 text-q-ui font-bold text-q-danger">تعذر فتح الاجتماع أو أنك لا تملك صلاحية الاطلاع على محضره.</Card>;
   const completed = ["closed", "archived"].includes(meeting.status);
@@ -139,7 +149,7 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       onGenerate={() => void perform(() => meetingRpc("generate_meeting_minutes_draft", { p_meeting_id: meeting.id }), "جُهزت مسودة منظمة من بيانات الجلسة.")}
       onSave={() => void perform(() => meetingRpc("save_meeting_minutes_draft", { p_meeting_id: meeting.id, p_content: text, p_expected_updated_at: minutes?.updated_at ?? null }), "حُفظت مسودة المحضر بنجاح.")}
       onSubmit={() => void perform(() => meetingRpc("submit_meeting_minutes", { p_meeting_id: meeting.id, p_content_final: text, p_expected_updated_at: minutes?.updated_at ?? null }), "ثُبتت النسخة النهائية وأُرسلت إلى جميع الحاضرين للمصادقة.")}
-      onSign={sign} onReturn={requestReturn} onDecideReturn={decideReturn} onWithdraw={withdrawForEdit} />
+      onSign={sign} onReturn={requestReturn} onDecideReturn={decideReturn} onWithdraw={withdrawForEdit} onApproveEarly={approveEarly} onCancelReturn={cancelReturn} />
   </div>;
 }
 

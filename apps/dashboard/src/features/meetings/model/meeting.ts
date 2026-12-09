@@ -134,12 +134,19 @@ export type MinuteApproval = {
   /** This signature request is the viewer's own. */
   is_mine?: boolean;
 };
-export type MinuteReturnRequestStatus = "pending" | "accepted" | "rejected" | "superseded";
+export type MinuteReturnRequestStatus = "pending" | "accepted" | "rejected" | "superseded" | "cancelled";
 /** A signer's reasoned request to return the minutes; the council chair accepts or rejects it. */
 export type MinuteReturnRequest = {
   id: string; requested_by_user_id: string; requested_by_name_ar?: string | null; reason: string;
   status: MinuteReturnRequestStatus; decision_note?: string | null; decided_by_name_ar?: string | null;
   decided_at?: string | null; created_at: string; updated_at: string; is_mine?: boolean; can_decide?: boolean;
+  /** The viewer filed this request and it is still pending, so they may cancel it. */
+  can_cancel?: boolean;
+};
+/** What the chair's approval before all signatures needs, and what is met so far. */
+export type MinutesEarlyApproval = {
+  is_chair: boolean; can_approve: boolean; total: number; signed: number; needed: number;
+  viewer_signed: boolean; rapporteur_signed: boolean; leaders_pending: number; pending_returns: number;
 };
 export type MeetingMinutes = {
   id?: string; content_draft?: string | null; content_final?: string | null; status: string;
@@ -156,6 +163,12 @@ export type MeetingMinutes = {
   pending_return_requests?: number;
   /** All requests for the chair and rapporteur; a member sees only their own. */
   return_requests?: MinuteReturnRequest[];
+  /** Present while the minutes are out for signature. */
+  early_approval?: MinutesEarlyApproval | null;
+  /** How the minutes were approved: every attendee signed, or the council chair approved before all had signed. */
+  approval_basis?: "all_signatures" | "chair_before_all_signatures";
+  chair_approved_by_name_ar?: string | null; chair_approval_reason?: string | null;
+  chair_approval_signed_count?: number | null; chair_approval_total_count?: number | null;
 };
 export type MeetingReadiness = { ready: boolean; checks: Array<{ code: string; label: string; complete: boolean; count?: number }> };
 export type MeetingStartTiming = {

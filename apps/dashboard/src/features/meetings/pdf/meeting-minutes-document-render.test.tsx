@@ -56,3 +56,15 @@ it("renders the minutes on the university letterhead", async () => {
   expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
   if (process.env.QARAR_PDF_SAMPLE) writeFileSync(process.env.QARAR_PDF_SAMPLE, buffer);
 }, 60_000);
+
+it("renders minutes the chair approved before all signatures: who has not signed and who signed afterwards", async () => {
+  const letterhead = `data:image/png;base64,${readFileSync("public/brand/razi-letterhead.png").toString("base64")}`;
+  const early = { ...minutes, approval_basis: "chair_before_all_signatures", chair_approved_by_name_ar: "أ.د. خليل الوجيه", chair_approval_reason: "سفر بعض الأعضاء",
+    chair_approval_signed_count: 2, chair_approval_total_count: 4,
+    approvals: [...(minutes.approvals ?? []),
+      { id: "a8", name_ar: "تركي القباني", approval_status: "pending", updated_at: "x", signed_at: null, signature_strokes: null },
+      { id: "a9", name_ar: "أحمد جمال الدين", approval_status: "approved", updated_at: "x", signed_at: "2026-12-05T06:00:00Z", signature_strokes: [[[0, 0], [10, 10], [20, 4]]] }] } as unknown as MeetingMinutes;
+  const buffer = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: early, letterhead }) as Parameters<typeof renderToBuffer>[0]);
+  expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+  if (process.env.QARAR_PDF_SAMPLE_EARLY) writeFileSync(process.env.QARAR_PDF_SAMPLE_EARLY, buffer);
+}, 60_000);

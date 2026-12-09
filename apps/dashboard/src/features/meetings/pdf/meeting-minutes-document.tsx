@@ -64,10 +64,11 @@ export function MeetingMinutesDocument({ meeting, minutes, letterhead }: { meeti
 
       {approvals.length > 0 && <View wrap={false}>
         <Text style={s.signHeading}>المصادقة والتوقيع</Text>
-        <View style={s.signRow}>{approvals.map((approval) => <SignatureCell key={approval.id} approval={approval} />)}</View>
+        <View style={s.signRow}>{approvals.map((approval) => <SignatureCell key={approval.id} approval={approval} approvedAt={minutes.approved_at} />)}</View>
       </View>}
       {minutes.approved_at && <Text style={[s.code, { textAlign: "right", marginTop: 8 }]}>اعتُمد المحضر في {formatDateTime(minutes.approved_at)}</Text>}
-      {code && <Text style={s.code}>{`Verification code: ${code}`}</Text>}
+      {minutes.approval_basis === "chair_before_all_signatures" && <Text style={[s.code, { textAlign: "right" }]}>{rtl(`اعتمده رئيس المجلس${minutes.chair_approved_by_name_ar ? ` ${minutes.chair_approved_by_name_ar}` : ""} قبل اكتمال التوقيعات؛ وقّع عند الاعتماد ${minutes.chair_approval_signed_count ?? 0} من ${minutes.chair_approval_total_count ?? 0} من الحاضرين.`)}</Text>}
+      {code && <Text style={[s.code, { textAlign: "right" }]}>{`رمز التحقق: ${code}`}</Text>}
       <Text style={s.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
     </Page>
   </Document>;
@@ -113,11 +114,18 @@ function Block({ block }: { block: MinutesBlock }) {
   }
 }
 
-function SignatureCell({ approval }: { approval: MinuteApproval }) {
+function SignatureCell({ approval, approvedAt }: { approval: MinuteApproval; approvedAt?: string | null }) {
+  // The chair approved before this attendee signed: the cell says so instead of showing a signature.
+  if (approval.approval_status !== "approved") return <View style={s.signCell}>
+    <Text style={s.signName}>{`\u200F${approval.name_ar ?? ""}\u200F`}</Text>
+    <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}><Text style={{ fontSize: 8, color: c.muted }}>{rtl("لم يوقّع حتى تاريخ الاعتماد")}</Text></View>
+    <Text style={s.signDate}>{" "}</Text>
+  </View>;
+  const late = Boolean(approvedAt && approval.signed_at && new Date(approval.signed_at).getTime() > new Date(approvedAt).getTime());
   return <View style={s.signCell}>
-    <Text style={s.signName}>{rtl(approval.name_ar ?? "")}</Text>
+    <Text style={s.signName}>{`\u200F${approval.name_ar ?? ""}\u200F`}</Text>
     <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}>{approval.signature_strokes?.length ? <SignatureMark strokes={approval.signature_strokes} /> : <Text style={{ fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>}</View>
-    <Text style={s.signDate}>{formatDateTime(approval.signed_at)}</Text>
+    <Text style={s.signDate}>{late ? rtl(`وقّع بعد الاعتماد: ${formatDateTime(approval.signed_at)}`) : `\u200F${formatDateTime(approval.signed_at)}`}</Text>
   </View>;
 }
 

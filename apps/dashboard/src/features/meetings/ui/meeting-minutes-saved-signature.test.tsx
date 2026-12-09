@@ -21,7 +21,7 @@ const minutes: MeetingMinutes = {
 };
 function setup(onSign = vi.fn(async () => undefined)) {
   render(<MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text="" loading={false} onTextChange={vi.fn()} onGenerate={vi.fn()} onSave={vi.fn()} onSubmit={vi.fn()}
-    onSign={onSign} onReturn={vi.fn(async () => undefined)} onDecideReturn={vi.fn(async () => undefined)} onWithdraw={vi.fn(async () => undefined)} />);
+    onSign={onSign} onReturn={vi.fn(async () => undefined)} onDecideReturn={vi.fn(async () => undefined)} onWithdraw={vi.fn(async () => undefined)} onApproveEarly={vi.fn(async () => undefined)} onCancelReturn={vi.fn(async () => undefined)} />);
   return onSign;
 }
 const open = () => userEvent.click(screen.getByRole("button", { name: "فتح مربع توقيعي" }));

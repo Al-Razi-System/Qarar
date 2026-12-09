@@ -12,7 +12,7 @@ const minutes: MeetingMinutes = {
 
 function setup(text: string) {
   const onSubmit = vi.fn();
-  const props = { meeting, minutes, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined) };
+  const props = { meeting, minutes, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), onApproveEarly: vi.fn(async () => undefined), onCancelReturn: vi.fn(async () => undefined) };
   return { onSubmit, view: render(<MeetingMinutesWorkspace {...props} text={text} />), props };
 }
 
@@ -47,9 +47,9 @@ describe("MeetingMinutesWorkspace return requests (owner decision 8 December 202
     id: "min1", status: "ready_for_approval", updated_at: "2026-12-08T09:00:00Z", content_final: "نص المحضر النهائي للمصادقة",
     approvals: [{ id: "a1", name_ar: "العضو أ", approval_status: "approved", updated_at: "2026-12-08T09:05:00Z", is_mine: true, can_request_return: true }],
   };
-  function render2(minutes: MeetingMinutes, overrides: Partial<Pick<Parameters<typeof MeetingMinutesWorkspace>[0], "onReturn" | "onDecideReturn" | "onWithdraw">> = {}) {
+  function render2(minutes: MeetingMinutes, overrides: Partial<Pick<Parameters<typeof MeetingMinutesWorkspace>[0], "onReturn" | "onDecideReturn" | "onWithdraw" | "onApproveEarly" | "onCancelReturn">> = {}) {
     const props = { meeting: out, minutes, text: "", loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit: vi.fn(),
-      onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), ...overrides };
+      onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), onApproveEarly: vi.fn(async () => undefined), onCancelReturn: vi.fn(async () => undefined), ...overrides };
     render(<MeetingMinutesWorkspace {...props} />);
     return props;
   }
@@ -107,5 +107,79 @@ describe("MeetingMinutesWorkspace return requests (owner decision 8 December 202
     render2(base);
     expect(screen.queryByRole("button", { name: "سحب المحضر للتعديل" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "رفض" })).not.toBeInTheDocument();
+  });
+
+  it("lets the requester cancel their own pending request after confirming", async () => {
+    const props = render2({ ...base, pending_return_requests: 1, return_requests: [{ id: "r1", requested_by_user_id: "u1", reason: "بند ناقص في المحضر", status: "pending", created_at: "2026-12-09T09:00:00Z", updated_at: "2026-12-09T09:00:00Z", is_mine: true, can_cancel: true }] });
+    await userEvent.click(screen.getByRole("button", { name: "سحب طلبي" }));
+    expect(props.onCancelReturn).not.toHaveBeenCalled();
+    expect(screen.getByText(/يبقى المحضر والتوقيعات كما هي/)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "سحب طلبي" }).at(-1)!);
+    expect(props.onCancelReturn).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }));
+  });
+
+  it("names a cancelled request in Arabic and offers no action on it", () => {
+    render2({ ...base, return_requests: [{ id: "r1", requested_by_user_id: "u1", reason: "بند ناقص في المحضر", status: "cancelled", created_at: "2026-12-09T09:00:00Z", updated_at: "2026-12-09T09:10:00Z", is_mine: true }] });
+    expect(screen.getByText("سحبه مقدّمه")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "سحب طلبي" })).not.toBeInTheDocument();
+  });
+});
+
+describe("MeetingMinutesWorkspace chair approval before all signatures (owner decision 9 December 2026)", () => {
+  const out: MeetingDetail = { id: "m1", title_ar: "اجتماع المجلس", status: "waiting_for_approval" };
+  const early = { is_chair: true, can_approve: true, total: 13, signed: 7, needed: 7, viewer_signed: true, rapporteur_signed: true, leaders_pending: 0, pending_returns: 0 };
+  const waiting: MeetingMinutes = {
+    id: "min1", status: "ready_for_approval", updated_at: "2026-12-09T09:00:00Z", content_final: "نص المحضر النهائي للمصادقة", early_approval: early,
+    approvals: [{ id: "a1", name_ar: "الرئيس", approval_status: "approved", updated_at: "2026-12-09T09:05:00Z", is_mine: true }, { id: "a2", name_ar: "العضو ب", approval_status: "pending", updated_at: "2026-12-09T09:00:00Z" }],
+  };
+  function show(meeting: MeetingDetail, minutes: MeetingMinutes, onApproveEarly = vi.fn(async () => undefined)) {
+    render(<MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text="" loading={false} onTextChange={vi.fn()} onGenerate={vi.fn()} onSave={vi.fn()} onSubmit={vi.fn()}
+      onSign={vi.fn(async () => undefined)} onReturn={vi.fn(async () => undefined)} onDecideReturn={vi.fn(async () => undefined)} onWithdraw={vi.fn(async () => undefined)} onApproveEarly={onApproveEarly} onCancelReturn={vi.fn(async () => undefined)} />);
+    return onApproveEarly;
+  }
+
+  it("approves only after a written reason, saying what the approval does", async () => {
+    const onApproveEarly = show(out, waiting);
+    await userEvent.click(screen.getByRole("button", { name: "اعتماد المحضر الآن" }));
+    expect(screen.getByText(/وقّع 7 من 13 حاضراً. باعتمادك يُقفل المحضر ويُغلق الاجتماع/)).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "اعتماد المحضر وإغلاق الاجتماع" });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("سبب الاعتماد قبل اكتمال التوقيعات"), "سفر بعض الأعضاء والقرارات عاجلة");
+    await userEvent.click(confirm);
+    expect(onApproveEarly).toHaveBeenCalledWith("سفر بعض الأعضاء والقرارات عاجلة");
+  });
+
+  it("disables the approval and names each unmet condition beside it", () => {
+    show(out, { ...waiting, early_approval: { ...early, can_approve: false, signed: 5, rapporteur_signed: false, pending_returns: 1 } });
+    expect(screen.getByRole("button", { name: "اعتماد المحضر الآن" })).toBeDisabled();
+    expect(screen.getByText(/لم يتحقق: لم يوقّع مقرر المجلس بعد/)).toBeInTheDocument();
+    expect(screen.getByText(/لم يتحقق: وقّع 5 من 13 حاضراً، واللازم 7 على الأقل/)).toBeInTheDocument();
+    expect(screen.getByText(/لم يتحقق: ابتّ في طلب الإعادة المعلّق أولاً/)).toBeInTheDocument();
+    expect(screen.getByText(/تحقق: وقّعتَ المحضر/)).toBeInTheDocument();
+  });
+
+  it("keeps a refused approval inside its dialog with what was typed", async () => {
+    show(out, waiting, vi.fn(async () => { throw new Error("يوجد طلب إعادة قيد النظر؛ ابتّ فيه قبل اعتماد المحضر."); }));
+    await userEvent.click(screen.getByRole("button", { name: "اعتماد المحضر الآن" }));
+    await userEvent.type(screen.getByLabelText("سبب الاعتماد قبل اكتمال التوقيعات"), "سفر بعض الأعضاء");
+    await userEvent.click(screen.getByRole("button", { name: "اعتماد المحضر وإغلاق الاجتماع" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("يوجد طلب إعادة قيد النظر");
+    expect(screen.getByLabelText("سبب الاعتماد قبل اكتمال التوقيعات")).toHaveValue("سفر بعض الأعضاء");
+  });
+
+  it("does not offer the approval to a rapporteur or member", () => {
+    show(out, { ...waiting, early_approval: { ...early, is_chair: false, can_approve: false } });
+    expect(screen.queryByRole("button", { name: "اعتماد المحضر الآن" })).not.toBeInTheDocument();
+  });
+
+  it("after the approval, says who approved and why, marks who has not signed, and lets them sign", () => {
+    show({ ...out, status: "closed" }, { ...waiting, status: "approved", early_approval: null, approval_basis: "chair_before_all_signatures", chair_approved_by_name_ar: "أ.د. الرئيس",
+      chair_approval_reason: "سفر بعض الأعضاء", chair_approval_signed_count: 7, chair_approval_total_count: 13,
+      approvals: [waiting.approvals![0], { ...waiting.approvals![1], is_mine: true, can_respond: true }] });
+    expect(screen.getByText(/اعتمده رئيس المجلس أ.د. الرئيس قبل اكتمال التوقيعات، وقد وقّع عند الاعتماد 7 من 13 حاضراً/)).toBeInTheDocument();
+    expect(screen.getByText("سفر بعض الأعضاء")).toBeInTheDocument();
+    expect(screen.getByText("لم يوقّع حتى تاريخ الاعتماد")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "توقيع المحضر المعتمد" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "اعتماد المحضر الآن" })).not.toBeInTheDocument();
   });
 });

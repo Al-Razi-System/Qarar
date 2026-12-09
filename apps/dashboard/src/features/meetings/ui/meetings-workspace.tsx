@@ -377,6 +377,16 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       "سُحب المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها.");
   }
 
+  function approveMinutesEarly(reason: string) {
+    return minutesDialogAction("approve_minutes_before_all_signatures_v2", { p_meeting_id: selected?.id, p_reason: reason, p_expected_updated_at: minutes?.updated_at ?? null },
+      "اعتُمد المحضر وأُغلق الاجتماع، وأُبلغ من لم يوقّع بأن له أن يوقّع لاحقاً.");
+  }
+
+  function cancelMinutesReturn(request: MinuteReturnRequest) {
+    return minutesDialogAction("cancel_minutes_return_request_v2", { p_request_id: request.id, p_expected_updated_at: request.updated_at },
+      "سُحب طلب الإعادة.");
+  }
+
   async function signMinutes(approval: MinuteApproval, signature: SignatureStrokes) {
     if (!selected) return;
     setMinutesLoading(true); setNotice(null);
@@ -885,7 +895,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
               {readiness && ["draft","scheduled","ready_to_start"].includes(selected.status) && <div className="p-5"><h3 className="mb-3 text-q-caption font-bold text-q-text">جاهزية الاجتماع</h3><div className="grid gap-2 sm:grid-cols-2">{readiness.checks.map((check) => <div key={check.code} className={`flex items-center gap-2 rounded-q-control border px-3 py-2 text-q-caption font-bold ${check.complete ? "border-q-success bg-q-success-soft text-q-success" : "border-q-warning bg-q-warning-soft text-q-warning"}`}><span className={`grid h-5 w-5 place-items-center rounded-full ${check.complete ? "bg-q-success text-q-on-primary" : "bg-q-warning text-q-on-primary"}`}>{check.complete ? "✓" : "!"}</span><span>{check.label}{typeof check.count === "number" ? ` (${check.count})` : ""}</span></div>)}</div></div>}
 
               {(["waiting_for_minutes", "waiting_for_approval"].includes(selected.status)) && (
-                <div className="p-5"><MeetingMinutesWorkspace meeting={selected} minutes={minutes} text={minutesText} loading={minutesLoading} onTextChange={setMinutesText} onGenerate={() => void generateMinutesDraft()} onSave={() => void saveMinutesDraft()} onSubmit={() => void submitMinutes()} onSign={signMinutes} onReturn={returnMinutes} onDecideReturn={decideMinutesReturn} onWithdraw={withdrawMinutes} /></div>
+                <div className="p-5"><MeetingMinutesWorkspace meeting={selected} minutes={minutes} text={minutesText} loading={minutesLoading} onTextChange={setMinutesText} onGenerate={() => void generateMinutesDraft()} onSave={() => void saveMinutesDraft()} onSubmit={() => void submitMinutes()} onSign={signMinutes} onReturn={returnMinutes} onDecideReturn={decideMinutesReturn} onWithdraw={withdrawMinutes} onApproveEarly={approveMinutesEarly} onCancelReturn={cancelMinutesReturn} /></div>
               )}
 
               {/* Transition Actions */}

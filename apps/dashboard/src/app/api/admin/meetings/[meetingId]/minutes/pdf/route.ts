@@ -20,7 +20,9 @@ export async function GET(_request: Request, context: { params: Promise<{ meetin
     if (!["closed", "archived"].includes(meeting.status) || minutes.status !== "approved" || !minutes.content_final) {
       return Response.json({ error: { message: "لا يمكن تصدير المحضر قبل اكتمال المصادقات وإغلاق الاجتماع." } }, { status: 409 });
     }
-    if ((minutes.approvals ?? []).some((approval) => approval.approval_status !== "approved" || !approval.signature_strokes?.length)) {
+    // When the council chair approved before all signatures, an attendee without a signature is printed as not having signed.
+    const approvedByChair = minutes.approval_basis === "chair_before_all_signatures";
+    if ((minutes.approvals ?? []).some((approval) => approval.approval_status === "approved" ? !approval.signature_strokes?.length : !approvedByChair)) {
       return Response.json({ error: { message: "بيانات التواقيع المعتمدة غير مكتملة." } }, { status: 409 });
     }
     const letterhead = `data:image/png;base64,${letterheadBuffer.toString("base64")}`;
