@@ -19,6 +19,7 @@ export function templateFor(context) {
     case "oversight.violation.detected": return "oversight_violation";
     case "oversight.violation.escalated": return "oversight_escalation";
     case "oversight.digest": return "oversight_digest";
+    case "minutes.signature.reminder.due": return "minutes_signature_reminder";
     default: return null;
   }
 }
@@ -49,6 +50,7 @@ function applicationVariables(payload, appBaseUrl) {
   return {
     ...payload,
     meeting_url: meetingId ? `${origin}/admin/meetings/${encodeURIComponent(meetingId)}` : undefined,
+    minutes_url: meetingId ? `${origin}/admin/meetings/${encodeURIComponent(meetingId)}/minutes` : undefined,
     task_url: taskId ? `${origin}/admin/tasks?task=${encodeURIComponent(taskId)}` : undefined,
     violation_url: subjectLink ? `${origin}${subjectLink}` : undefined,
     violations_url: `${origin}/admin/violations`

@@ -162,7 +162,21 @@ function digestFields(variables) {
   ];
 }
 
+function signatureReminderFields(variables) {
+  const signed = Number(variables.signed_count), total = Number(variables.total_count);
+  return [
+    field("الاجتماع", required(variables.title_ar, "عنوان الاجتماع")),
+    field("الرقم المرجعي", variables.meeting_no),
+    field("المجلس", variables.governance_unit_name_ar),
+    field("تاريخ الاجتماع", variables.scheduled_date ? formatDate(variables.scheduled_date, "تاريخ الاجتماع") : null),
+    field("بانتظار توقيعك منذ", daysText(variables.days_waiting)),
+    Number.isInteger(signed) && Number.isInteger(total) && total > 0 ? field("وقّع حتى الآن", `${signed} من ${total}`) : null,
+    field("صفحة المحضر", variables.minutes_url),
+  ];
+}
+
 const templates = Object.freeze({
+  minutes_signature_reminder: variables => message("محضر بانتظار توقيعك", recipient(variables.recipient_name_ar), custom(variables.custom_intro,"محضر الاجتماع التالي ما زال بانتظار توقيعك:"), signatureReminderFields(variables), custom(variables.custom_action,"يرجى مراجعة المحضر وتوقيعه في نظام قرار، أو طلب إعادته إن كان فيه ما يلزم تصحيحه.")),
   meeting_invitation: variables => message("دعوة اجتماع", recipient(variables.recipient_name_ar), custom(variables.custom_intro,"ندعوك لحضور الاجتماع التالي:"), meetingFields(variables), custom(variables.custom_action,"يرجى الدخول إلى نظام قرار للاطلاع على جدول الأعمال وتأكيد حضورك.")),
   meeting_reminder: variables => message("تذكير باجتماع", recipient(variables.recipient_name_ar), custom(variables.custom_intro,"نذكّرك بقرب موعد الاجتماع التالي:"), meetingFields(variables), custom(variables.custom_action,"يرجى التأكد من جاهزيتك والاطلاع على جدول الأعمال قبل الموعد.")),
   meeting_cycle_due_soon: variables => message("قرب انتهاء دورة اجتماع", recipient(variables.recipient_name_ar), custom(variables.custom_intro,"اقتربت نهاية فترة الاجتماع ولم يُثبت موعده بعد:"), meetingFields(variables, true), custom(variables.custom_action,"يرجى تحديد موعد الاجتماع في نظام قرار قبل انتهاء الفترة.")),
