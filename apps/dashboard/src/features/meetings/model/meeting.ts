@@ -124,7 +124,8 @@ export type ScheduledAgendaSuggestion = {
   required_attachment_count: number;
 };
 
-export type SignatureStrokes = Array<Array<[number, number]>>;
+export type { SignatureStrokes } from "@/shared/ui/signature-pad";
+import type { SignatureStrokes } from "@/shared/ui/signature-pad";
 export type MinuteApproval = {
   id: string; name_ar?: string; approval_status: string; notes?: string | null; updated_at: string; user_id?: string;
   signed_at?: string | null; has_signature?: boolean; can_respond?: boolean; signature_strokes?: SignatureStrokes | null;

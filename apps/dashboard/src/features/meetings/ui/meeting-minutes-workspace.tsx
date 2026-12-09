@@ -4,7 +4,7 @@ import { Dialog } from "@/shared/ui/dialog";
 
 import { Button } from "@/shared/ui/button";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Download, FileSignature, LoaderCircle, LockKeyhole, PenLine, RotateCcw, Send, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { InlineMessage } from "@/shared/ui/inline-message";
@@ -14,6 +14,8 @@ import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { InstructionContent } from "@/shared/content/instruction-content";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, SignatureStrokes } from "../model/meeting";
 import { decisionsMissingFromMinutes, plainMinutesText } from "../model/minutes-decisions";
+import { SignaturePad, sameSignature } from "@/shared/ui/signature-pad";
+import { readSavedSignature, writeSavedSignature, type SavedSignature } from "@/shared/lib/saved-signature";
 
 type ReturnDecision = "accept" | "reject";
 
@@ -29,6 +31,11 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const [signing, setSigning] = useState<MinuteApproval | null>(null);
   const [signature, setSignature] = useState<SignatureStrokes>([]);
   const [signatureError, setSignatureError] = useState<string | null>(null);
+  // The user's saved signature: loaded when the signing box opens, never placed in it without a click.
+  const [saved, setSaved] = useState<SavedSignature | "loading" | "unavailable" | null>(null);
+  // Offered after a hand-drawn signature is accepted: keep it for next time, or replace the saved one.
+  const [offer, setOffer] = useState<{ strokes: SignatureStrokes; revision: number; replaces: boolean } | null>(null);
+  const [offerState, setOfferState] = useState<{ pending: boolean; done: boolean; error: string | null }>({ pending: false, done: false, error: null });
   const [returning, setReturning] = useState<MinuteApproval | null>(null);
   const [returnReason, setReturnReason] = useState("");
   const [deciding, setDeciding] = useState<{ request: MinuteReturnRequest; decision: ReturnDecision } | null>(null);
@@ -49,6 +56,25 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const withdrawnVersions = minutes?.withdrawn_versions ?? 0;
   const decisionNoteShort = deciding?.decision === "reject" && decisionNote.trim().length < 5;
 
+  function openSigning(approval: MinuteApproval) {
+    setSigning(approval); setSignature([]); setSignatureError(null); setOffer(null); setOfferState({ pending: false, done: false, error: null });
+    setSaved("loading");
+    readSavedSignature().then(setSaved, () => setSaved("unavailable"));
+  }
+  async function sign(approval: MinuteApproval) {
+    try {
+      await onSign(approval, signature);
+      setSigning(null); setSignatureError(null);
+      if (saved && typeof saved === "object" && !sameSignature(saved.strokes, signature)) setOffer({ strokes: signature, revision: saved.revision, replaces: saved.has_signature });
+    } catch (error) { setSignatureError(error instanceof Error ? error.message : "تعذر حفظ التوقيع. حاول مرة أخرى."); }
+  }
+  async function keepSignature() {
+    if (!offer || offerState.pending) return;
+    setOfferState({ pending: true, done: false, error: null });
+    try { await writeSavedSignature(offer.strokes, offer.revision); setOfferState({ pending: false, done: true, error: null }); }
+    catch (error) { setOfferState({ pending: false, done: false, error: error instanceof Error ? error.message : "تعذر حفظ التوقيع." }); }
+  }
+
   async function runDialog(action: () => Promise<void>, close: () => void) {
     setDialogError(null);
     try { await action(); close(); }
@@ -65,7 +91,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
     {loading ? <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-q-primary" size={28} /></div> : <div className="space-y-5 p-5 sm:p-6">
       {awaitingApproval && <section className={`flex flex-wrap items-center justify-between gap-4 rounded-q-control border p-4 sm:p-5 ${myPendingApproval ? "border-q-warning bg-q-surface-2" : "border-q-success bg-q-surface-2"}`}>
         <div className="flex items-center gap-3"><span className={`grid h-11 w-11 place-items-center rounded-q-control ${myPendingApproval ? "bg-q-warning-soft text-q-warning" : "bg-q-success-soft text-q-success"}`}>{myPendingApproval ? <PenLine size={20} /> : <ShieldCheck size={20} />}</span><div><p className="text-q-caption font-bold text-q-text-2">مصادقتي الشخصية</p><h4 className="mt-1 text-q-ui font-bold text-q-text">{myPendingApproval ? "المحضر بانتظار توقيعك" : "لا يوجد طلب توقيع معلق على حسابك"}</h4><p className="mt-1 text-q-caption text-q-text-2">{myPendingApproval ? "راجع النص النهائي أدناه ثم افتح مربع التوقيع لإتمام مصادقتك." : "إذا كنت قد وقعت، فقد حُفظ توقيعك وربط ببصمة هذه النسخة النهائية."}</p></div></div>
-        {myPendingApproval && <Button variant="primary" type="submit" onClick={() => { setSigning(myPendingApproval); setSignature([]); setSignatureError(null); }} className="flex items-center gap-2 rounded-q-control px-5 py-3 font-bold transition "><PenLine size={15} />مراجعة المحضر والتوقيع</Button>}
+        {myPendingApproval && <Button variant="primary" type="submit" onClick={() => openSigning(myPendingApproval)} className="flex items-center gap-2 rounded-q-control px-5 py-3 font-bold transition "><PenLine size={15} />مراجعة المحضر والتوقيع</Button>}
       </section>}
       {awaitingApproval && pendingReturns > 0 && <InlineMessage tone="warning">يوجد طلب إعادة للمحضر قيد نظر رئيس المجلس. إن قبله، سُحبت هذه النسخة للتعديل وطُلب التوقيع على النسخة المعدلة.</InlineMessage>}
       {awaitingApproval && (returnRequests.length > 0 || minutes?.viewer_can_withdraw) && <ReturnRequestsPanel requests={returnRequests} canWithdraw={Boolean(minutes?.viewer_can_withdraw)} busy={loading}
@@ -79,11 +105,30 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         {staleDecisions.length > 0 && <InlineMessage tone="warning">لا يُرسل المحضر للمصادقة قبل أن يتضمن النص الحالي {staleDecisions.length === 1 ? "للقرار" : "للقرارات"} {staleDecisions.map((decision) => decision.decision_no).join("، ")}، فقد عُدِّل بعد تجهيز المسودة. أعد تجهيز المسودة من بيانات الجلسة أو ضمّن النص الحالي ثم احفظ.</InlineMessage>}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 
-      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => { setSigning(approval); setSignature([]); }} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
+      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => openSigning(approval)} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
+      {offer && <div className="rounded-q-control border border-q-border bg-q-surface-2 p-4">
+        {offerState.done ? <InlineMessage tone="success">{offer.replaces ? "تم تحديث توقيعك المحفوظ." : "تم حفظ توقيعك. ستجده في المرة القادمة بزر «استخدام توقيعي المحفوظ»."}</InlineMessage> : <>
+          <p className="text-q-ui text-q-text">{offer.replaces ? "وقّعت برسم يختلف عن توقيعك المحفوظ. هل تريد تحديث المحفوظ بهذا التوقيع؟" : "هل تريد حفظ هذا التوقيع لاستخدامه لاحقاً بنقرة واحدة؟"}</p>
+          <div className="mt-3 flex flex-wrap gap-2"><Button onClick={() => void keepSignature()} pending={offerState.pending} pendingLabel="جارٍ الحفظ…">{offer.replaces ? "تحديث توقيعي المحفوظ" : "حفظ هذا التوقيع"}</Button><Button variant="ghost" disabled={offerState.pending} onClick={() => setOffer(null)}>ليس الآن</Button></div>
+          {offerState.error && <InlineMessage tone="error" className="mt-3">{offerState.error}</InlineMessage>}
+        </>}
+      </div>}
       {minutes?.status === "approved" && <CompletionPanel meeting={meeting} minutes={minutes} />}
     </div>}
 
-    {signing && <Dialog title="التوقيع على المحضر النهائي" onClose={() => setSigning(null)}><p className="mb-4 text-q-caption leading-6 text-q-text-2">بتوقيعك تؤكد أنك راجعت النسخة النهائية المعروضة وأن التوقيع يخص هذه النسخة فقط.</p><SignaturePad value={signature} onChange={(value) => { setSignature(value); setSignatureError(null); }} />{signatureError && <div role="alert" className="mt-3 rounded-q-control border border-q-danger bg-q-danger-soft p-3 text-q-caption font-bold leading-5 text-q-danger">{signatureError}</div>}<div className="mt-4 flex gap-2"><Button variant="success" type="submit" onClick={async () => { try { await onSign(signing, signature); setSigning(null); setSignatureError(null); } catch (error) { setSignatureError(error instanceof Error ? error.message : "تعذر حفظ التوقيع. حاول مرة أخرى."); } }} disabled={signature.length === 0 || loading} className="rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40">توقيع ومصادقة</Button><Button variant="secondary" type="submit" onClick={() => { setSignature([]); setSignatureError(null); }} className="flex items-center gap-1 rounded-q-control border px-4 py-2.5 font-bold "><RotateCcw size={13} />مسح</Button></div></Dialog>}
+    {signing && <Dialog title="التوقيع على المحضر النهائي" onClose={() => setSigning(null)} closeDisabled={loading}>
+      <p className="mb-4 text-q-caption leading-6 text-q-text-2">بتوقيعك تؤكد أنك راجعت النسخة النهائية المعروضة وأن التوقيع يخص هذه النسخة فقط.</p>
+      {saved !== null && typeof saved === "object" && saved.has_signature && saved.strokes && <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" disabled={loading} onClick={() => { setSignature(saved.strokes ?? []); setSignatureError(null); }}><FileSignature size={15} />استخدام توقيعي المحفوظ</Button>
+        <span className="text-q-caption text-q-text-2">يوضع في المربع لتراه، ثم تصادق بزر «توقيع ومصادقة».</span>
+      </div>}
+      {saved === "loading" && <p className="mb-3 text-q-caption text-q-text-2" role="status">جارٍ تحميل توقيعك المحفوظ…</p>}
+      {saved === "unavailable" && <InlineMessage tone="info" className="mb-3">تعذر تحميل توقيعك المحفوظ. يمكنك رسم توقيعك في المربع.</InlineMessage>}
+      <SignaturePad value={signature} onChange={(value) => { setSignature(value); setSignatureError(null); }} disabled={loading} />
+      {signatureError && <InlineMessage tone="error" className="mt-3">{signatureError}</InlineMessage>}
+      <div className="mt-4 flex gap-2"><Button variant="success" onClick={() => void sign(signing)} disabled={signature.length === 0} pending={loading} pendingLabel="جارٍ التوقيع…">توقيع ومصادقة</Button><Button variant="secondary" disabled={loading || signature.length === 0} onClick={() => { setSignature([]); setSignatureError(null); }}><RotateCcw size={13} />مسح</Button></div>
+      {signature.length === 0 && <p className="mt-2 text-q-caption text-q-text-3">ارسم توقيعك أو استخدم المحفوظ لتفعيل المصادقة.</p>}
+    </Dialog>}
     {returning && <Dialog title="طلب إعادة المحضر" onClose={() => setReturning(null)} closeDisabled={loading}>
       <p className="mb-3 text-q-caption leading-6 text-q-text-2">يصل طلبك وسببه إلى رئيس المجلس. لا يتغير المحضر ولا التوقيعات حتى يوافق، وإن وافق عاد المحضر للتعديل ووقّع الجميع النسخة المعدلة.</p>
       <TextArea label="سبب الإعادة" autoFocus value={returnReason} maxLength={2000} disabled={loading} onChange={(event) => setReturnReason(event.target.value)} placeholder="اذكر ما يلزم تصحيحه أو استكماله في المحضر..." hint="خمسة أحرف على الأقل." />
@@ -154,31 +199,6 @@ function ReturnRequestsPanel({ requests, canWithdraw, busy, onDecide, onWithdraw
       {request.can_decide && <div className="mt-3 flex flex-wrap gap-2"><Button variant="primary" onClick={() => onDecide(request, "accept")} disabled={busy}>قبول وإعادة المحضر</Button><Button variant="secondary" onClick={() => onDecide(request, "reject")} disabled={busy}>رفض</Button></div>}
     </li>; })}</ul>}
   </section>;
-}
-
-function SignaturePad({ value, onChange }: { value: SignatureStrokes; onChange: (value: SignatureStrokes) => void }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const current = useRef<Array<[number, number]>>([]);
-  const [preview, setPreview] = useState<Array<[number, number]>>([]);
-  useEffect(() => {
-    const canvas = canvasRef.current; if (!canvas) return;
-    const rect = canvas.getBoundingClientRect(); const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(rect.width * ratio)); canvas.height = Math.max(1, Math.round(rect.height * ratio));
-    const context = canvas.getContext("2d"); if (!context) return;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, rect.width, rect.height);
-    context.strokeStyle = getComputedStyle(canvas).getPropertyValue("--q-text").trim(); context.lineWidth = 2.4; context.lineCap = "round"; context.lineJoin = "round";
-    [...value, preview].filter((stroke) => stroke.length > 0).forEach((stroke) => { context.beginPath(); stroke.forEach(([x, y], index) => { const px=x*rect.width, py=y*rect.height; if(index===0) context.moveTo(px,py); else context.lineTo(px,py); }); context.stroke(); });
-  }, [preview, value]);
-  function point(event: React.PointerEvent<HTMLCanvasElement>): [number, number] { const rect=event.currentTarget.getBoundingClientRect(); return [(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]; }
-  function finishStroke() {
-    if (!drawing.current) return;
-    drawing.current = false;
-    if (current.current.length > 1) onChange([...value, current.current]);
-    current.current = [];
-    setPreview([]);
-  }
-  return <div><canvas ref={canvasRef} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); drawing.current=true; current.current=[point(event)]; setPreview(current.current); }} onPointerMove={(event) => { if(!drawing.current)return; current.current=[...current.current,point(event)]; setPreview(current.current); }} onPointerUp={finishStroke} onPointerCancel={finishStroke} className="h-52 w-full touch-none rounded-q-control border-2 border-dashed border-q-primary bg-q-surface-2" aria-label="مربع رسم التوقيع" /><p className="mt-2 text-center text-q-caption text-q-text-2">ارسم توقيعك بالفأرة أو القلم أو اللمس داخل المربع.</p></div>;
 }
 
 function StatusBadge({ status }: { status: string }) { const value=status==="approved"?["معتمد","bg-q-success-soft text-q-success"]:status==="ready_for_approval"?["بانتظار توقيعات الحاضرين","bg-q-warning-soft text-q-warning"]:["مسودة قابلة للتحرير","bg-q-surface-2 text-q-link"]; return <span className={`rounded-full px-3 py-1.5 text-q-caption font-bold ${value[1]}`}>{value[0]}</span>; }

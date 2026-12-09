@@ -8,8 +8,10 @@ import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { InlineMessage } from "@/shared/ui/inline-message";
 import { AvatarPanel } from "./avatar-panel";
+import { SignaturePanel } from "./signature-panel";
+import type { SignatureStrokes } from "@/shared/ui/signature-pad";
 
-export type SelfAccount = { id: string; email: string; full_name_ar: string; mobile: string | null; job_title: string | null; avatar_revision?:number;has_avatar?:boolean };
+export type SelfAccount = { id: string; email: string; full_name_ar: string; mobile: string | null; job_title: string | null; avatar_revision?:number;has_avatar?:boolean; signature_revision?: number; signature_strokes?: SignatureStrokes | null };
 const input = "mt-2 h-12 w-full rounded-q-control border border-q-border bg-q-surface px-4 text-q-ui text-q-text outline-none focus:border-q-primary focus:ring-2 focus:ring-q-primary";
 const button = "inline-flex min-h-11 items-center rounded-q-control bg-q-primary px-5 py-3 text-q-ui font-bold text-q-on-primary";
 type Feedback = { error: boolean; text: string } | null;
@@ -74,6 +76,7 @@ export function AccountWorkspace({ account }: { account: SelfAccount }) {
       <div><h1 className="text-q-h1 font-bold">حسابي</h1><p className="mt-2 text-q-ui text-q-text-2">بياناتك الشخصية وأمان الدخول، في مكان واحد.</p></div>
     </Card>
     <AvatarPanel name={name} initialRevision={account.avatar_revision} initialHasImage={account.has_avatar} />
+    <SignaturePanel initialRevision={account.signature_revision} initialStrokes={account.signature_strokes} />
     <Card className="p-6 sm:p-8">
       <h2 className="text-q-h3 font-bold">البيانات الشخصية</h2>
       <p className="mt-2 break-all text-q-ui text-q-text-2" dir="ltr">{account.email}</p>
