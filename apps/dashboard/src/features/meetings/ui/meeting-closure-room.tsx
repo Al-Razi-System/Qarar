@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Check, CheckCircle2, FileSignature, LoaderCircle, PenLine, Radio, RefreshCw, Send } from "lucide-react";
 import { meetingRpc } from "../api/meetings-client";
-import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
+import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, SignatureStrokes } from "../model/meeting";
 import { MeetingMinutesWorkspace } from "./meeting-minutes-workspace";
 
 type Notice = { kind: "success" | "error"; text: string };
@@ -98,9 +98,29 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
     } finally { setBusy(false); }
   }
 
-  async function returnForRevision(approval: MinuteApproval, reason: string) {
-    const ok = await perform(() => meetingRpc("respond_meeting_minutes_approval", { p_approval_id: approval.id, p_decision: "return", p_notes: reason, p_expected_updated_at: approval.updated_at }), "أُعيد المحضر إلى المقرر مع الملاحظة المسجلة.");
-    if (!ok) throw new Error("تعذر إعادة المحضر.");
+  // Dialog actions: the error stays in the dialog that raised it, beside its action.
+  async function dialogAction(action: () => Promise<unknown>, success: string) {
+    setBusy(true); setNotice(null);
+    try {
+      await action();
+      await load(true, true);
+      setNotice({ kind: "success", text: success });
+    } finally { setBusy(false); }
+  }
+
+  function requestReturn(approval: MinuteApproval, reason: string) {
+    return dialogAction(() => meetingRpc("request_minutes_return_v2", { p_approval_id: approval.id, p_reason: reason, p_expected_updated_at: approval.updated_at }),
+      "أُرسل طلب الإعادة إلى رئيس المجلس. يبقى المحضر للتوقيع حتى يقرر.");
+  }
+
+  function decideReturn(request: MinuteReturnRequest, decision: "accept" | "reject", note: string) {
+    return dialogAction(() => meetingRpc("decide_minutes_return_request_v2", { p_request_id: request.id, p_decision: decision, p_note: note || null, p_expected_updated_at: request.updated_at }),
+      decision === "accept" ? "قُبل الطلب وعاد المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها." : "رُفض الطلب وأُبلغ صاحبه بالسبب.");
+  }
+
+  function withdrawForEdit(reason: string) {
+    return dialogAction(() => meetingRpc("withdraw_minutes_for_edit_v2", { p_meeting_id: meetingId, p_reason: reason, p_expected_updated_at: minutes?.updated_at ?? null }),
+      "سُحب المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها.");
   }
 
   if (loading && !meeting) return <div className="grid min-h-[520px] place-items-center"><div className="text-center"><LoaderCircle className="mx-auto animate-spin text-q-primary" size={34} /><p className="mt-3 text-q-caption font-bold text-q-text-3">جارٍ تجهيز مساحة المحضر...</p></div></div>;
@@ -119,7 +139,7 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       onGenerate={() => void perform(() => meetingRpc("generate_meeting_minutes_draft", { p_meeting_id: meeting.id }), "جُهزت مسودة منظمة من بيانات الجلسة.")}
       onSave={() => void perform(() => meetingRpc("save_meeting_minutes_draft", { p_meeting_id: meeting.id, p_content: text, p_expected_updated_at: minutes?.updated_at ?? null }), "حُفظت مسودة المحضر بنجاح.")}
       onSubmit={() => void perform(() => meetingRpc("submit_meeting_minutes", { p_meeting_id: meeting.id, p_content_final: text, p_expected_updated_at: minutes?.updated_at ?? null }), "ثُبتت النسخة النهائية وأُرسلت إلى جميع الحاضرين للمصادقة.")}
-      onSign={sign} onReturn={returnForRevision} />
+      onSign={sign} onReturn={requestReturn} onDecideReturn={decideReturn} onWithdraw={withdrawForEdit} />
   </div>;
 }
 

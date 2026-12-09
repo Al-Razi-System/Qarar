@@ -42,6 +42,7 @@ const contracts = new Set([
   "get_meeting_minutes", "save_meeting_minutes_draft", "submit_meeting_minutes",
   "respond_meeting_minutes_approval", "generate_meeting_minutes_draft",
   "sign_meeting_minutes_approval",
+  "request_minutes_return_v2", "decide_minutes_return_request_v2", "withdraw_minutes_for_edit_v2",
 ]);
 const cancellableReadContracts = new Set([
   "search_meetings", "list_meeting_series", "get_meeting_detail", "get_completed_meeting_record", "get_meeting_session_start_timing_v2",

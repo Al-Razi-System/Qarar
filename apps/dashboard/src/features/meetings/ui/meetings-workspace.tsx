@@ -9,7 +9,7 @@ import { meetingRpc as rpc } from "../api/meetings-client";
 import {
   isAgendaEditable, meetingStatusLabels as statusLabels, meetingStatusTone as statusTone,
   type AgendaCandidate, type Meeting, type MeetingDetail, type MeetingFormOptions,
-  type MeetingMinutes, type MeetingReadiness, type MeetingStartTiming, type MeetingTopicAttachment, type MinuteApproval, type ScheduledAgendaSuggestion, type SignatureStrokes,
+  type MeetingMinutes, type MeetingReadiness, type MeetingStartTiming, type MeetingTopicAttachment, type MinuteApproval, type MinuteReturnRequest, type ScheduledAgendaSuggestion, type SignatureStrokes,
   type MeetingKind,
 } from "../model/meeting";
 import { Button } from "@/shared/ui/button";
@@ -351,15 +351,30 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     finally { setMinutesLoading(false); }
   }
 
-  async function returnMinutes(approval: MinuteApproval, notes: string) {
+  // Minutes dialog actions: a failure is shown inside the dialog that raised it.
+  async function minutesDialogAction(contract: string, params: Record<string, unknown>, success: string) {
     if (!selected) return;
     setMinutesLoading(true); setNotice(null);
     try {
-      await rpc("respond_meeting_minutes_approval", { p_approval_id: approval.id, p_decision: "return", p_notes: notes, p_expected_updated_at: approval.updated_at });
+      await rpc(contract, params);
       await openDetail(selected.id); await loadMeetings();
-      setNotice({ kind: "success", text: "أُعيد المحضر للمقرر مع إلغاء طلبات التوقيع المرتبطة بالنسخة السابقة." });
-    } catch (err) { setNotice({ kind: "error", text: err instanceof Error ? err.message : "تعذر حسم المصادقة." }); }
-    finally { setMinutesLoading(false); }
+      setNotice({ kind: "success", text: success });
+    } finally { setMinutesLoading(false); }
+  }
+
+  function returnMinutes(approval: MinuteApproval, reason: string) {
+    return minutesDialogAction("request_minutes_return_v2", { p_approval_id: approval.id, p_reason: reason, p_expected_updated_at: approval.updated_at },
+      "أُرسل طلب الإعادة إلى رئيس المجلس. يبقى المحضر للتوقيع حتى يقرر.");
+  }
+
+  function decideMinutesReturn(request: MinuteReturnRequest, decision: "accept" | "reject", note: string) {
+    return minutesDialogAction("decide_minutes_return_request_v2", { p_request_id: request.id, p_decision: decision, p_note: note || null, p_expected_updated_at: request.updated_at },
+      decision === "accept" ? "قُبل الطلب وعاد المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها." : "رُفض الطلب وأُبلغ صاحبه بالسبب.");
+  }
+
+  function withdrawMinutes(reason: string) {
+    return minutesDialogAction("withdraw_minutes_for_edit_v2", { p_meeting_id: selected?.id, p_reason: reason, p_expected_updated_at: minutes?.updated_at ?? null },
+      "سُحب المحضر للتعديل، وحُفظت التوقيعات السابقة مع نسختها.");
   }
 
   async function signMinutes(approval: MinuteApproval, signature: SignatureStrokes) {
@@ -870,7 +885,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
               {readiness && ["draft","scheduled","ready_to_start"].includes(selected.status) && <div className="p-5"><h3 className="mb-3 text-q-caption font-bold text-q-text">جاهزية الاجتماع</h3><div className="grid gap-2 sm:grid-cols-2">{readiness.checks.map((check) => <div key={check.code} className={`flex items-center gap-2 rounded-q-control border px-3 py-2 text-q-caption font-bold ${check.complete ? "border-q-success bg-q-success-soft text-q-success" : "border-q-warning bg-q-warning-soft text-q-warning"}`}><span className={`grid h-5 w-5 place-items-center rounded-full ${check.complete ? "bg-q-success text-q-on-primary" : "bg-q-warning text-q-on-primary"}`}>{check.complete ? "✓" : "!"}</span><span>{check.label}{typeof check.count === "number" ? ` (${check.count})` : ""}</span></div>)}</div></div>}
 
               {(["waiting_for_minutes", "waiting_for_approval"].includes(selected.status)) && (
-                <div className="p-5"><MeetingMinutesWorkspace meeting={selected} minutes={minutes} text={minutesText} loading={minutesLoading} onTextChange={setMinutesText} onGenerate={() => void generateMinutesDraft()} onSave={() => void saveMinutesDraft()} onSubmit={() => void submitMinutes()} onSign={signMinutes} onReturn={returnMinutes} /></div>
+                <div className="p-5"><MeetingMinutesWorkspace meeting={selected} minutes={minutes} text={minutesText} loading={minutesLoading} onTextChange={setMinutesText} onGenerate={() => void generateMinutesDraft()} onSave={() => void saveMinutesDraft()} onSubmit={() => void submitMinutes()} onSign={signMinutes} onReturn={returnMinutes} onDecideReturn={decideMinutesReturn} onWithdraw={withdrawMinutes} /></div>
               )}
 
               {/* Transition Actions */}

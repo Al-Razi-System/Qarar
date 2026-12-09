@@ -8,22 +8,34 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Download, FileSignature, LoaderCircle, LockKeyhole, PenLine, RotateCcw, Send, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { InlineMessage } from "@/shared/ui/inline-message";
+import { Badge } from "@/shared/ui/badge";
+import { TextArea } from "@/shared/ui/text-area";
 import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { InstructionContent } from "@/shared/content/instruction-content";
-import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
+import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, SignatureStrokes } from "../model/meeting";
 import { decisionsMissingFromMinutes, plainMinutesText } from "../model/minutes-decisions";
 
-export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn }: {
+type ReturnDecision = "accept" | "reject";
+
+export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw }: {
   meeting: MeetingDetail; minutes: MeetingMinutes | null; text: string; loading: boolean;
   onTextChange: (value: string) => void; onGenerate: () => void; onSave: () => void; onSubmit: () => void;
   onSign: (approval: MinuteApproval, signature: SignatureStrokes) => Promise<void>;
+  /** Files a reasoned return request for the council chair; the minutes do not change. */
   onReturn: (approval: MinuteApproval, reason: string) => Promise<void>;
+  onDecideReturn: (request: MinuteReturnRequest, decision: ReturnDecision, note: string) => Promise<void>;
+  onWithdraw: (reason: string) => Promise<void>;
 }) {
   const [signing, setSigning] = useState<MinuteApproval | null>(null);
   const [signature, setSignature] = useState<SignatureStrokes>([]);
   const [signatureError, setSignatureError] = useState<string | null>(null);
   const [returning, setReturning] = useState<MinuteApproval | null>(null);
   const [returnReason, setReturnReason] = useState("");
+  const [deciding, setDeciding] = useState<{ request: MinuteReturnRequest; decision: ReturnDecision } | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState("");
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const canEdit = meeting.status === "waiting_for_minutes" && Boolean(minutes?.viewer_can_edit);
   const staleDecisions = decisionsMissingFromMinutes(text, minutes?.decisions);
   const final = minutes?.content_final ?? text;
@@ -32,6 +44,16 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const myPendingApproval = approvals.find((approval) => approval.can_respond && approval.approval_status === "pending");
   const myApproval = approvals.find((approval) => approval.can_respond);
   const awaitingApproval = meeting.status === "waiting_for_approval";
+  const returnRequests = minutes?.return_requests ?? [];
+  const pendingReturns = minutes?.pending_return_requests ?? 0;
+  const withdrawnVersions = minutes?.withdrawn_versions ?? 0;
+  const decisionNoteShort = deciding?.decision === "reject" && decisionNote.trim().length < 5;
+
+  async function runDialog(action: () => Promise<void>, close: () => void) {
+    setDialogError(null);
+    try { await action(); close(); }
+    catch (error) { setDialogError(error instanceof Error ? error.message : "تعذر تنفيذ العملية. حاول مرة أخرى."); }
+  }
 
   return <section className="overflow-hidden rounded-[1.6rem] border border-q-border bg-q-surface ">
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-q-border bg-q-surface-2 p-5 sm:p-6">
@@ -45,6 +67,11 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         <div className="flex items-center gap-3"><span className={`grid h-11 w-11 place-items-center rounded-q-control ${myPendingApproval ? "bg-q-warning-soft text-q-warning" : "bg-q-success-soft text-q-success"}`}>{myPendingApproval ? <PenLine size={20} /> : <ShieldCheck size={20} />}</span><div><p className="text-q-caption font-bold text-q-text-2">مصادقتي الشخصية</p><h4 className="mt-1 text-q-ui font-bold text-q-text">{myPendingApproval ? "المحضر بانتظار توقيعك" : "لا يوجد طلب توقيع معلق على حسابك"}</h4><p className="mt-1 text-q-caption text-q-text-2">{myPendingApproval ? "راجع النص النهائي أدناه ثم افتح مربع التوقيع لإتمام مصادقتك." : "إذا كنت قد وقعت، فقد حُفظ توقيعك وربط ببصمة هذه النسخة النهائية."}</p></div></div>
         {myPendingApproval && <Button variant="primary" type="submit" onClick={() => { setSigning(myPendingApproval); setSignature([]); setSignatureError(null); }} className="flex items-center gap-2 rounded-q-control px-5 py-3 font-bold transition "><PenLine size={15} />مراجعة المحضر والتوقيع</Button>}
       </section>}
+      {awaitingApproval && pendingReturns > 0 && <InlineMessage tone="warning">يوجد طلب إعادة للمحضر قيد نظر رئيس المجلس. إن قبله، سُحبت هذه النسخة للتعديل وطُلب التوقيع على النسخة المعدلة.</InlineMessage>}
+      {awaitingApproval && (returnRequests.length > 0 || minutes?.viewer_can_withdraw) && <ReturnRequestsPanel requests={returnRequests} canWithdraw={Boolean(minutes?.viewer_can_withdraw)} busy={loading}
+        onDecide={(request, decision) => { setDeciding({ request, decision }); setDecisionNote(""); setDialogError(null); }}
+        onWithdraw={() => { setWithdrawing(true); setWithdrawReason(""); setDialogError(null); }} />}
+      {canEdit && withdrawnVersions > 0 && <InlineMessage tone="info">سُحبت {withdrawnVersions === 1 ? "نسخة سابقة" : `${withdrawnVersions} نسخ سابقة`} من المحضر للتعديل، وحُفظت توقيعاتها معها. بعد الإرسال يوقّع جميع الحاضرين هذه النسخة من جديد.</InlineMessage>}
       {canEdit ? <>
         <Card className="rounded-q-card border border-q-primary bg-q-surface-2/50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-q-caption font-bold text-q-text">تجهيز المسودة من سجل الجلسة</h4><p className="mt-1 text-q-caption leading-5 text-q-text-2">يجمع الحضور المعتمد والبنود بالترتيب وملخص النتائج. هذه خطوة منظمة تمهّد لإرسال المحتوى إلى خدمة الذكاء الاصطناعي عند ربطها، ولا تدّعي توليدًا ذكيًا حاليًا.</p></div><Button variant="primary" type="submit" onClick={onGenerate} disabled={loading} className="flex items-center gap-2 rounded-q-control px-4 py-2.5 font-bold disabled:opacity-40"><Sparkles size={15} />تجهيز مسودة من بيانات الجلسة</Button></div></Card>
         <InstructionEditor label="نص المحضر الذي سيراجعه الحاضرون" optional={false} tall tables limit={200000} value={text} onChange={onTextChange} hint="حرّر المحضر بالتنسيق الذي تريده: العناوين والجداول والقوائم. يُثبَّت التنسيق كما تراه." placeholder="جهّز المسودة من بيانات الجلسة أو اكتب المحضر هنا..." />
@@ -52,12 +79,30 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         {staleDecisions.length > 0 && <InlineMessage tone="warning">لا يُرسل المحضر للمصادقة قبل أن يتضمن النص الحالي {staleDecisions.length === 1 ? "للقرار" : "للقرارات"} {staleDecisions.map((decision) => decision.decision_no).join("، ")}، فقد عُدِّل بعد تجهيز المسودة. أعد تجهيز المسودة من بيانات الجلسة أو ضمّن النص الحالي ثم احفظ.</InlineMessage>}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 
-      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} onSign={() => { setSigning(approval); setSignature([]); }} onReturn={() => { setReturning(approval); setReturnReason(""); }} />)}</div></div>}
+      {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => { setSigning(approval); setSignature([]); }} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
       {minutes?.status === "approved" && <CompletionPanel meeting={meeting} minutes={minutes} />}
     </div>}
 
     {signing && <Dialog title="التوقيع على المحضر النهائي" onClose={() => setSigning(null)}><p className="mb-4 text-q-caption leading-6 text-q-text-2">بتوقيعك تؤكد أنك راجعت النسخة النهائية المعروضة وأن التوقيع يخص هذه النسخة فقط.</p><SignaturePad value={signature} onChange={(value) => { setSignature(value); setSignatureError(null); }} />{signatureError && <div role="alert" className="mt-3 rounded-q-control border border-q-danger bg-q-danger-soft p-3 text-q-caption font-bold leading-5 text-q-danger">{signatureError}</div>}<div className="mt-4 flex gap-2"><Button variant="success" type="submit" onClick={async () => { try { await onSign(signing, signature); setSigning(null); setSignatureError(null); } catch (error) { setSignatureError(error instanceof Error ? error.message : "تعذر حفظ التوقيع. حاول مرة أخرى."); } }} disabled={signature.length === 0 || loading} className="rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40">توقيع ومصادقة</Button><Button variant="secondary" type="submit" onClick={() => { setSignature([]); setSignatureError(null); }} className="flex items-center gap-1 rounded-q-control border px-4 py-2.5 font-bold "><RotateCcw size={13} />مسح</Button></div></Dialog>}
-    {returning && <Dialog title="إعادة المحضر إلى المقرر" onClose={() => setReturning(null)}><p className="mb-3 text-q-caption leading-6 text-q-text-2">ستُلغى طلبات التوقيع الحالية لأن أي تعديل ينتج نسخة نهائية جديدة.</p><textarea autoFocus value={returnReason} onChange={(event) => setReturnReason(event.target.value)} placeholder="اذكر الملاحظة المطلوب تصحيحها..." className="min-h-28 w-full rounded-q-control border border-q-border p-3 text-q-caption leading-6 outline-none focus:border-q-danger" /><div className="mt-4 flex gap-2"><Button variant="danger" type="submit" onClick={async () => { await onReturn(returning, returnReason.trim()); setReturning(null); }} disabled={returnReason.trim().length < 5 || loading} className="rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40">تأكيد الإعادة</Button></div></Dialog>}
+    {returning && <Dialog title="طلب إعادة المحضر" onClose={() => setReturning(null)} closeDisabled={loading}>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2">يصل طلبك وسببه إلى رئيس المجلس. لا يتغير المحضر ولا التوقيعات حتى يوافق، وإن وافق عاد المحضر للتعديل ووقّع الجميع النسخة المعدلة.</p>
+      <TextArea label="سبب الإعادة" autoFocus value={returnReason} maxLength={2000} disabled={loading} onChange={(event) => setReturnReason(event.target.value)} placeholder="اذكر ما يلزم تصحيحه أو استكماله في المحضر..." hint="خمسة أحرف على الأقل." />
+      {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
+      <div className="mt-4 flex gap-2"><Button variant="danger" onClick={() => void runDialog(() => onReturn(returning, returnReason.trim()), () => setReturning(null))} disabled={returnReason.trim().length < 5} pending={loading} pendingLabel="جارٍ الإرسال…">إرسال الطلب لرئيس المجلس</Button></div>
+    </Dialog>}
+    {deciding && <Dialog title={deciding.decision === "accept" ? "قبول طلب الإعادة" : "رفض طلب الإعادة"} onClose={() => setDeciding(null)} closeDisabled={loading}>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2"><strong className="text-q-text">{deciding.request.requested_by_name_ar ?? "عضو"}:</strong> {deciding.request.reason}</p>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2">{deciding.decision === "accept" ? "يعود المحضر للمقرر للتعديل. تُحفظ التوقيعات الحالية مع هذه النسخة، ويوقّع جميع الحاضرين النسخة المعدلة." : "يبقى المحضر كما هو للتوقيع، ويصل سبب الرفض إلى صاحب الطلب."}</p>
+      <TextArea label={deciding.decision === "accept" ? "ملاحظة لصاحب الطلب (اختيارية)" : "سبب الرفض"} autoFocus value={decisionNote} maxLength={2000} disabled={loading} onChange={(event) => setDecisionNote(event.target.value)} hint={deciding.decision === "reject" ? "خمسة أحرف على الأقل." : undefined} />
+      {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
+      <div className="mt-4 flex gap-2"><Button variant={deciding.decision === "accept" ? "primary" : "danger"} onClick={() => void runDialog(() => onDecideReturn(deciding.request, deciding.decision, decisionNote.trim()), () => setDeciding(null))} disabled={decisionNoteShort} pending={loading} pendingLabel="جارٍ الحفظ…">{deciding.decision === "accept" ? "قبول وإعادة المحضر للتعديل" : "رفض الطلب"}</Button></div>
+    </Dialog>}
+    {withdrawing && <Dialog title="سحب المحضر للتعديل" onClose={() => setWithdrawing(false)} closeDisabled={loading}>
+      <p className="mb-3 text-q-caption leading-6 text-q-text-2">يعود المحضر مسودة قابلة للتعديل. تُحفظ التوقيعات الحالية مع هذه النسخة، ويُطلب من جميع الحاضرين توقيع النسخة المعدلة بعد إرسالها.</p>
+      <TextArea label="سبب السحب" autoFocus value={withdrawReason} maxLength={2000} disabled={loading} onChange={(event) => setWithdrawReason(event.target.value)} placeholder="مثلاً: استكمال بند التعيينات" hint="خمسة أحرف على الأقل. يصل السبب إلى من وقّع." />
+      {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
+      <div className="mt-4 flex gap-2"><Button variant="danger" onClick={() => void runDialog(() => onWithdraw(withdrawReason.trim()), () => setWithdrawing(false))} disabled={withdrawReason.trim().length < 5} pending={loading} pendingLabel="جارٍ السحب…">سحب المحضر للتعديل</Button></div>
+    </Dialog>}
   </section>;
 }
 
@@ -78,9 +123,37 @@ function CompletionPanel({ meeting, minutes }: { meeting: MeetingDetail; minutes
   </section>;
 }
 
-function ApprovalCard({ approval, onSign, onReturn }: { approval: MinuteApproval; onSign: () => void; onReturn: () => void }) {
+function ApprovalCard({ approval, myReturnPending, onSign, onReturn }: { approval: MinuteApproval; myReturnPending: boolean; onSign: () => void; onReturn: () => void }) {
   const approved = approval.approval_status === "approved";
-  return <div className={`rounded-q-control border p-4 ${approval.can_respond ? "border-q-primary bg-q-surface-2/60 ring-2 ring-q-primary" : approved ? "border-q-success bg-q-surface-2/60" : "border-q-border bg-q-surface"}`}><div className="flex items-center gap-3"><span className={`grid h-10 w-10 place-items-center rounded-q-control text-q-ui font-bold ${approved ? "bg-q-success-soft text-q-success" : "bg-q-surface-2 text-q-primary"}`}>{approved ? <CheckCircle2 size={18} /> : (approval.name_ar?.trim()[0] ?? "ع")}</span><div className="min-w-0 flex-1"><h5 className="truncate text-q-caption font-bold text-q-text">{approval.name_ar ?? "عضو حاضر"}{approval.can_respond ? " · توقيعك" : ""}</h5><p className="mt-1 text-q-caption text-q-text-2">{approved ? `تم التوقيع ${formatDate(approval.signed_at)}` : "بانتظار التوقيع"}</p></div>{approved && <FileSignature size={18} className="text-q-success" />}</div>{approval.can_respond && !approved && <div className="mt-3 flex gap-2"><Button variant="success" type="submit" onClick={onSign} className="flex flex-1 items-center justify-center gap-1 rounded-q-control px-3 py-2 font-bold "><PenLine size={13} />فتح مربع توقيعي</Button><Button variant="secondary" type="submit" onClick={onReturn} className="flex items-center gap-1 rounded-q-control border px-3 py-2 font-bold "><Undo2 size={13} />إعادة</Button></div>}</div>;
+  return <div className={`rounded-q-control border p-4 ${approval.can_respond ? "border-q-primary bg-q-surface-2/60 ring-2 ring-q-primary" : approved ? "border-q-success bg-q-surface-2/60" : "border-q-border bg-q-surface"}`}><div className="flex items-center gap-3"><span className={`grid h-10 w-10 place-items-center rounded-q-control text-q-ui font-bold ${approved ? "bg-q-success-soft text-q-success" : "bg-q-surface-2 text-q-primary"}`}>{approved ? <CheckCircle2 size={18} /> : (approval.name_ar?.trim()[0] ?? "ع")}</span><div className="min-w-0 flex-1"><h5 className="truncate text-q-caption font-bold text-q-text">{approval.name_ar ?? "عضو حاضر"}{approval.can_respond ? " · توقيعك" : ""}</h5><p className="mt-1 text-q-caption text-q-text-2">{approved ? `تم التوقيع ${formatDate(approval.signed_at)}` : "بانتظار التوقيع"}</p></div>{approved && <FileSignature size={18} className="text-q-success" />}</div>
+    {(approval.can_respond && !approved || approval.can_request_return) && <div className="mt-3 flex gap-2">{approval.can_respond && !approved && <Button variant="success" type="button" onClick={onSign} className="flex flex-1 items-center justify-center gap-1 rounded-q-control px-3 py-2 font-bold "><PenLine size={13} />فتح مربع توقيعي</Button>}{approval.can_request_return && <Button variant="secondary" type="button" onClick={onReturn} className="flex items-center gap-1 rounded-q-control border px-3 py-2 font-bold "><Undo2 size={13} />طلب إعادة</Button>}</div>}
+    {approval.is_mine && myReturnPending && <p className="mt-3 text-q-caption font-bold text-q-warning">طلبك لإعادة المحضر قيد نظر رئيس المجلس.</p>}
+  </div>;
+}
+
+const RETURN_STATUS: Record<MinuteReturnRequest["status"], { label: string; tone: "warning" | "success" | "danger" | "neutral" }> = {
+  pending: { label: "قيد نظر رئيس المجلس", tone: "warning" },
+  accepted: { label: "قُبل وأُعيد المحضر", tone: "success" },
+  rejected: { label: "رُفض", tone: "danger" },
+  superseded: { label: "انتهى بسحب المحضر", tone: "neutral" },
+};
+
+function ReturnRequestsPanel({ requests, canWithdraw, busy, onDecide, onWithdraw }: {
+  requests: MinuteReturnRequest[]; canWithdraw: boolean; busy: boolean;
+  onDecide: (request: MinuteReturnRequest, decision: ReturnDecision) => void; onWithdraw: () => void;
+}) {
+  return <section aria-labelledby="minutes-return-requests" className="rounded-q-control border border-q-border bg-q-surface p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h4 id="minutes-return-requests" className="text-q-caption font-bold text-q-text">طلبات إعادة المحضر</h4><p className="mt-1 text-q-caption text-q-text-2">{requests.length ? "يقرر رئيس المجلس كل طلب بالقبول أو الرفض." : "لا توجد طلبات إعادة."}</p></div>
+      {canWithdraw && <Button variant="secondary" onClick={onWithdraw} disabled={busy} className="flex items-center gap-1.5"><Undo2 size={14} />سحب المحضر للتعديل</Button>}
+    </div>
+    {requests.length > 0 && <ul className="mt-3 space-y-2">{requests.map((request) => { const status = RETURN_STATUS[request.status]; return <li key={request.id} className="rounded-q-control border border-q-border bg-q-bg p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-q-caption font-bold text-q-text">{request.is_mine ? "طلبك" : request.requested_by_name_ar ?? "عضو"} <span className="font-normal text-q-text-2">· {formatDate(request.created_at)}</span></p><Badge tone={status.tone}>{status.label}</Badge></div>
+      <p className="mt-2 whitespace-pre-line text-q-caption leading-6 text-q-text">{request.reason}</p>
+      {request.decision_note && <p className="mt-2 text-q-caption leading-6 text-q-text-2"><strong>{request.status === "rejected" ? "سبب الرفض" : "ملاحظة الرئيس"}:</strong> {request.decision_note}</p>}
+      {request.can_decide && <div className="mt-3 flex flex-wrap gap-2"><Button variant="primary" onClick={() => onDecide(request, "accept")} disabled={busy}>قبول وإعادة المحضر</Button><Button variant="secondary" onClick={() => onDecide(request, "reject")} disabled={busy}>رفض</Button></div>}
+    </li>; })}</ul>}
+  </section>;
 }
 
 function SignaturePad({ value, onChange }: { value: SignatureStrokes; onChange: (value: SignatureStrokes) => void }) {

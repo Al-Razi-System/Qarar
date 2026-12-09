@@ -1,8 +1,10 @@
 -- Returning the minutes from approval to draft works and reopens the decision text.
+-- Since 8 December 2026 an approver's return is a request the council chair accepts
+-- (docs/engineering/impact/MINUTES_RETURN_REQUEST_TO_CHAIR_20261208_AR.md).
 -- Impact map: docs/engineering/impact/MINUTES_RETURN_FIX_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(17);
+select plan(18);
 
 insert into public.organizations(id,code,name_ar) values
 ('88000000-0000-0000-0000-000000000001','s88-prod','Minutes Return Production'),
@@ -138,10 +140,14 @@ set local "request.jwt.claims"='{"sub":"88000000-0000-0000-0000-000000000016","r
 select throws_ok($$select api_v1.respond_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).id,'return','Not my approval to return.',(pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).updated_at)$$,
  '42501',null,'someone who is not the approver cannot return the minutes');
 
--- Changed stage: a member returns the minutes.
+-- Changed stage: a member asks for a return and the chair accepts it.
 set local "request.jwt.claims"='{"sub":"88000000-0000-0000-0000-000000000013","role":"authenticated"}';
 select lives_ok($$select api_v1.respond_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).id,'return','The decision wording needs a correction.',(pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).updated_at)$$,
- 'an approver returns the minutes with a reason');
+ 'an approver asks for a return with a reason');
+set local "request.jwt.claims"='{"sub":"88000000-0000-0000-0000-000000000011","role":"authenticated"}';
+select lives_ok($$select api_v2.decide_minutes_return_request_v2((r->>'id')::uuid,'accept',null,(r->>'updated_at')::timestamptz)
+  from jsonb_array_elements(api_v1.get_meeting_minutes('88000000-0000-0000-0000-000000000081')->'return_requests') r where r->>'status'='pending'$$,
+ 'the chair accepts the return request');
 reset role;
 select is((select status from qarar_meetings.meetings where id='88000000-0000-0000-0000-000000000081'),'waiting_for_minutes','the meeting is back in minutes preparation');
 select is((select status from qarar_minutes.meeting_minutes where meeting_id='88000000-0000-0000-0000-000000000081'),'draft','the minutes are a draft again');

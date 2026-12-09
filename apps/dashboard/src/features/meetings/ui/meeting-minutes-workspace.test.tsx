@@ -12,7 +12,7 @@ const minutes: MeetingMinutes = {
 
 function setup(text: string) {
   const onSubmit = vi.fn();
-  const props = { meeting, minutes, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined) };
+  const props = { meeting, minutes, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined) };
   return { onSubmit, view: render(<MeetingMinutesWorkspace {...props} text={text} />), props };
 }
 
@@ -38,5 +38,74 @@ describe("MeetingMinutesWorkspace and the current decision text", () => {
     expect(screen.queryByText("اختياري")).not.toBeInTheDocument();
     // The decision is carried although the formatting escapes and bolds its words.
     expect(screen.queryByText(/لا يُرسل المحضر للمصادقة/)).not.toBeInTheDocument();
+  });
+});
+
+describe("MeetingMinutesWorkspace return requests (owner decision 8 December 2026)", () => {
+  const out: MeetingDetail = { id: "m1", title_ar: "اجتماع المجلس", status: "waiting_for_approval" };
+  const base: MeetingMinutes = {
+    id: "min1", status: "ready_for_approval", updated_at: "2026-12-08T09:00:00Z", content_final: "نص المحضر النهائي للمصادقة",
+    approvals: [{ id: "a1", name_ar: "العضو أ", approval_status: "approved", updated_at: "2026-12-08T09:05:00Z", is_mine: true, can_request_return: true }],
+  };
+  function render2(minutes: MeetingMinutes, overrides: Partial<Pick<Parameters<typeof MeetingMinutesWorkspace>[0], "onReturn" | "onDecideReturn" | "onWithdraw">> = {}) {
+    const props = { meeting: out, minutes, text: "", loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit: vi.fn(),
+      onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), ...overrides };
+    render(<MeetingMinutesWorkspace {...props} />);
+    return props;
+  }
+
+  it("lets a signer, even one who signed, send a reasoned request to the chair without changing the minutes", async () => {
+    const props = render2(base);
+    await userEvent.click(screen.getByRole("button", { name: "طلب إعادة" }));
+    expect(screen.getByText(/لا يتغير المحضر ولا التوقيعات حتى يوافق/)).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "إرسال الطلب لرئيس المجلس" });
+    expect(send).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("سبب الإعادة"), "بند التعيينات ناقص");
+    await userEvent.click(send);
+    expect(props.onReturn).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), "بند التعيينات ناقص");
+  });
+
+  it("keeps a refused request's error inside its dialog", async () => {
+    render2(base, { onReturn: vi.fn(async () => { throw new Error("لديك طلب إعادة قيد نظر رئيس المجلس."); }) });
+    await userEvent.click(screen.getByRole("button", { name: "طلب إعادة" }));
+    await userEvent.type(screen.getByLabelText("سبب الإعادة"), "بند التعيينات ناقص");
+    await userEvent.click(screen.getByRole("button", { name: "إرسال الطلب لرئيس المجلس" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("لديك طلب إعادة قيد نظر رئيس المجلس.");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("tells every signer that a return is under the chair's review", () => {
+    render2({ ...base, pending_return_requests: 1 });
+    expect(screen.getByText(/يوجد طلب إعادة للمحضر قيد نظر رئيس المجلس/)).toBeInTheDocument();
+  });
+
+  it("lets the chair reject a request only with a reason, or accept it", async () => {
+    const request = { id: "r1", requested_by_user_id: "u2", requested_by_name_ar: "العضو ب", reason: "بند التعيينات ناقص", status: "pending" as const,
+      created_at: "2026-12-08T09:10:00Z", updated_at: "2026-12-08T09:10:00Z", can_decide: true };
+    const props = render2({ ...base, viewer_can_decide_returns: true, pending_return_requests: 1, return_requests: [request] });
+    await userEvent.click(screen.getByRole("button", { name: "رفض" }));
+    const reject = screen.getByRole("button", { name: "رفض الطلب" });
+    expect(reject).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("سبب الرفض"), "البند مذكور في الملحق");
+    await userEvent.click(reject);
+    expect(props.onDecideReturn).toHaveBeenCalledWith(request, "reject", "البند مذكور في الملحق");
+    await userEvent.click(screen.getByRole("button", { name: "قبول وإعادة المحضر" }));
+    expect(screen.getByText(/تُحفظ التوقيعات الحالية مع هذه النسخة/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "قبول وإعادة المحضر للتعديل" }));
+    expect(props.onDecideReturn).toHaveBeenLastCalledWith(request, "accept", "");
+  });
+
+  it("offers the chair or rapporteur to withdraw the minutes for editing with a reason", async () => {
+    const props = render2({ ...base, viewer_can_withdraw: true });
+    await userEvent.click(screen.getByRole("button", { name: "سحب المحضر للتعديل" }));
+    await userEvent.type(screen.getByLabelText("سبب السحب"), "استكمال بند التعيينات");
+    await userEvent.click(screen.getAllByRole("button", { name: "سحب المحضر للتعديل" }).at(-1)!);
+    expect(props.onWithdraw).toHaveBeenCalledWith("استكمال بند التعيينات");
+  });
+
+  it("does not offer a member the withdrawal or the decision", () => {
+    render2(base);
+    expect(screen.queryByRole("button", { name: "سحب المحضر للتعديل" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "رفض" })).not.toBeInTheDocument();
   });
 });

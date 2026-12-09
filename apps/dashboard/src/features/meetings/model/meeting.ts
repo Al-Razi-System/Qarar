@@ -128,12 +128,33 @@ export type SignatureStrokes = Array<Array<[number, number]>>;
 export type MinuteApproval = {
   id: string; name_ar?: string; approval_status: string; notes?: string | null; updated_at: string; user_id?: string;
   signed_at?: string | null; has_signature?: boolean; can_respond?: boolean; signature_strokes?: SignatureStrokes | null;
+  /** The viewer may ask the council chair to return the minutes (signed or not, no request of theirs pending). */
+  can_request_return?: boolean;
+  /** This signature request is the viewer's own. */
+  is_mine?: boolean;
+};
+export type MinuteReturnRequestStatus = "pending" | "accepted" | "rejected" | "superseded";
+/** A signer's reasoned request to return the minutes; the council chair accepts or rejects it. */
+export type MinuteReturnRequest = {
+  id: string; requested_by_user_id: string; requested_by_name_ar?: string | null; reason: string;
+  status: MinuteReturnRequestStatus; decision_note?: string | null; decided_by_name_ar?: string | null;
+  decided_at?: string | null; created_at: string; updated_at: string; is_mine?: boolean; can_decide?: boolean;
 };
 export type MeetingMinutes = {
   id?: string; content_draft?: string | null; content_final?: string | null; status: string;
   updated_at?: string; approved_at?: string | null; approvals?: MinuteApproval[]; viewer_can_edit?: boolean; final_content_hash?: string | null;
   /** The current text of each decision of the meeting; the minutes must carry each one to be submitted. */
   decisions?: MinutesDecision[];
+  /** The viewer holds the council chair role and decides return requests. */
+  viewer_can_decide_returns?: boolean;
+  /** The viewer is the chair or rapporteur and the minutes are out for signature. */
+  viewer_can_withdraw?: boolean;
+  /** Versions withdrawn for editing; their signatures are kept with them. */
+  withdrawn_versions?: number;
+  /** Requests still under the chair's review, visible to every signer as a count. */
+  pending_return_requests?: number;
+  /** All requests for the chair and rapporteur; a member sees only their own. */
+  return_requests?: MinuteReturnRequest[];
 };
 export type MeetingReadiness = { ready: boolean; checks: Array<{ code: string; label: string; complete: boolean; count?: number }> };
 export type MeetingStartTiming = {
