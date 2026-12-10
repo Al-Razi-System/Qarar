@@ -210,11 +210,11 @@ select is((api_v1.list_meeting_decisions('87000000-0000-0000-0000-000000000081')
 -- The attendees approve the minutes: the text is final.
 -- Returning the minutes (respond 'return') reopens the text; that path is covered
 -- by 88_minutes_return_test.sql.
-select api_v1.respond_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000011')).id,'approve',null,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000011')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000011')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000011')).updated_at);
 set local "request.jwt.claims"='{"sub":"87000000-0000-0000-0000-000000000012","role":"authenticated"}';
-select api_v1.respond_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000012')).id,'approve',null,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000012')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000012')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000012')).updated_at);
 set local "request.jwt.claims"='{"sub":"87000000-0000-0000-0000-000000000013","role":"authenticated"}';
-select api_v1.respond_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000013')).id,'approve',null,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000013')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s87_approval('87000000-0000-0000-0000-000000000013')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s87_approval('87000000-0000-0000-0000-000000000013')).updated_at);
 set local "request.jwt.claims"='{"sub":"87000000-0000-0000-0000-000000000011","role":"authenticated"}';
 select is((select status from public.meetings where id='87000000-0000-0000-0000-000000000081'),'closed','approving the minutes closes the meeting');
 select throws_ok($$select api_v1.update_meeting_decision_text((select decision_id from s87_state),'Wording after the minutes were approved.',pg_temp.s87_decision_token())$$,

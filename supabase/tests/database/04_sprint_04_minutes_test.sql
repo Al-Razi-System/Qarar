@@ -49,13 +49,13 @@ insert into approval_fixture select user_id,id,updated_at from qarar_minutes.min
 select is((select count(*)::integer from approval_fixture),2,'submission creates chair and rapporteur approvals');
 select is((select status from qarar_meetings.meetings where id='66666666-6666-6666-6666-666666666666'),'waiting_for_approval','submission advances the meeting');
 set local role authenticated;
-select throws_ok($$select api_v1.respond_meeting_minutes_approval((select id from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),'approve',null,(select updated_at from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'))$$,'42501',null,'rapporteur cannot approve for chair');
-select api_v1.respond_meeting_minutes_approval((select id from approval_fixture where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),'approve',null,(select updated_at from approval_fixture where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'));
+select throws_ok($$select api_v1.sign_meeting_minutes_approval((select id from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),'[[[0,0],[10,10]]]'::jsonb,(select updated_at from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'))$$,'42501',null,'rapporteur cannot approve for chair');
+select api_v1.sign_meeting_minutes_approval((select id from approval_fixture where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),'[[[0,0],[10,10]]]'::jsonb,(select updated_at from approval_fixture where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'));
 reset role;
 select is((select status from qarar_minutes.meeting_minutes where id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'),'ready_for_approval','one approval does not close minutes');
 set local role authenticated;
 set local "request.jwt.claims"='{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated","aal":"aal2"}';
-select api_v1.respond_meeting_minutes_approval((select id from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),'approve',null,(select updated_at from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'));
+select api_v1.sign_meeting_minutes_approval((select id from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),'[[[0,0],[10,10]]]'::jsonb,(select updated_at from approval_fixture where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'));
 reset role;
 select is((select status from qarar_meetings.meetings where id='66666666-6666-6666-6666-666666666666'),'closed','all required approvals close the meeting');
 select * from finish();rollback;

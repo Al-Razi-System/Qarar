@@ -167,11 +167,11 @@ select throws_ok($$select api_v1.submit_meeting_minutes('88000000-0000-0000-0000
 update s88_state set (minutes_updated_at,draft)=(select (g->>'updated_at')::timestamptz, g->>'content_draft' from (select api_v1.generate_meeting_minutes_draft('88000000-0000-0000-0000-000000000081') g) x);
 select is(api_v1.submit_meeting_minutes('88000000-0000-0000-0000-000000000081',(select draft from s88_state),(select minutes_updated_at from s88_state))->>'status',
  'ready_for_approval','the regenerated minutes are submitted again');
-select api_v1.respond_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000011')).id,'approve',null,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000011')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000011')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000011')).updated_at);
 set local "request.jwt.claims"='{"sub":"88000000-0000-0000-0000-000000000012","role":"authenticated"}';
-select api_v1.respond_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000012')).id,'approve',null,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000012')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000012')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000012')).updated_at);
 set local "request.jwt.claims"='{"sub":"88000000-0000-0000-0000-000000000013","role":"authenticated"}';
-select api_v1.respond_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).id,'approve',null,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).updated_at);
+select api_v1.sign_meeting_minutes_approval((pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s88_approval('88000000-0000-0000-0000-000000000013')).updated_at);
 reset role;
 select is((select status from qarar_meetings.meetings where id='88000000-0000-0000-0000-000000000081'),'closed','full approval closes the meeting');
 select ok((select content_final from qarar_minutes.meeting_minutes where meeting_id='88000000-0000-0000-0000-000000000081') like '%Approve the proposal with the wording the members asked for.%',

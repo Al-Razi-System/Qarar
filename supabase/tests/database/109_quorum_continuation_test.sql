@@ -143,7 +143,7 @@ select matches((api_v1.get_meeting_minutes('b1000000-0000-0000-0000-000000000081
 update s109_state set (minutes_updated_at,draft)=(select (g->>'updated_at')::timestamptz,g->>'content_draft' from (select api_v1.generate_meeting_minutes_draft('b1000000-0000-0000-0000-000000000081') g)x);
 select throws_ok($$select api_v1.submit_meeting_minutes('b1000000-0000-0000-0000-000000000081',replace((select draft from s109_state),'تنبيه: انعقد الاجتماع واتُخذت قراراته بنصاب غير مكتمل.',''),(select minutes_updated_at from s109_state))$$,'23514',null,'warning cannot be removed before certification');
 select lives_ok($$select api_v1.submit_meeting_minutes('b1000000-0000-0000-0000-000000000081',(select draft from s109_state),(select minutes_updated_at from s109_state))$$,'warning-bearing minutes go to certification');
-select lives_ok($$select api_v1.respond_meeting_minutes_approval((pg_temp.s109_approval('b1000000-0000-0000-0000-000000000011')).id,'approve',null,(pg_temp.s109_approval('b1000000-0000-0000-0000-000000000011')).updated_at)$$,'the present member certifies the minutes');
+select lives_ok($$select api_v1.sign_meeting_minutes_approval((pg_temp.s109_approval('b1000000-0000-0000-0000-000000000011')).id,'[[[0,0],[10,10]]]'::jsonb,(pg_temp.s109_approval('b1000000-0000-0000-0000-000000000011')).updated_at)$$,'the present member certifies the minutes');
 select is((select status from public.meetings where id='b1000000-0000-0000-0000-000000000081'),'closed','certification closes the explicitly flagged meeting');
 select * from finish();
 rollback;

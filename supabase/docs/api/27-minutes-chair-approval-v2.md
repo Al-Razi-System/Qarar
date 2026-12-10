@@ -37,3 +37,12 @@ leaders_pending, pending_returns}`); and `can_cancel` on each return request.
 
 Not covered: a vice-chair presiding over a session has no authority here, because the
 system records neither the role nor who presided.
+
+## Closed on 10 December 2026
+
+- `api_v1.respond_meeting_minutes_approval` with `p_decision = 'approve'` raises `22023`
+  («المصادقة على المحضر تكون برسم توقيعك في مربع التوقيع.»); approve with
+  `api_v1.sign_meeting_minutes_approval` and a drawn signature. `'return'` still files a request.
+- `request_minutes_return` (v1 `'return'` and `api_v2.request_minutes_return_v2`) raises `42501` for the
+  council chair and rapporteur, who withdraw the minutes with `withdraw_minutes_for_edit_v2`;
+  `get_meeting_minutes` returns `can_request_return = false` on their own approval.
