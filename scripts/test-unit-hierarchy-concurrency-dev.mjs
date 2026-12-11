@@ -7,7 +7,8 @@ const args = ['exec', '-i', db, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-
 function sql(input) { return execFileSync('docker', args, { input, encoding: 'utf8' }).trim(); }
 sql(`begin;
   insert into qarar_core.organizations(id,code,name_ar) values ('${org}','concurrent-${org}','اختبار تزامن معزول');
-  insert into auth.users(id,email) values ('${actor}','concurrent-${actor}@example.test');
+  -- The actor acts through SQL claims only; its identity can never sign in.
+  insert into auth.users(id,email,banned_until) values ('${actor}','concurrent-${actor}@example.test',now()+interval '100 years');
   insert into qarar_iam.users(id,organization_id,email,full_name_ar,is_system_admin) values ('${actor}','${org}','concurrent-${actor}@example.test','اختبار تزامن',true);
   insert into qarar_core.governance_unit_types(id,organization_id,code,name_ar,is_council_type) values ('${type}','${org}','department','قسم',false);
   insert into qarar_core.governance_units(id,organization_id,unit_type_id,code,name_ar,status) values

@@ -98,6 +98,8 @@ try {
 } finally {
  await browser?.close();
  if(actor) {
-  await fetch(base+"/auth/v1/admin/users/"+actor,{method:"PUT",headers:{apikey:env.ANON_KEY,Authorization:"Bearer "+env.SERVICE_ROLE_KEY,"Content-Type":"application/json"},body:JSON.stringify({ban_duration:"876000h"}),signal:AbortSignal.timeout(60000)});
+  // A failed ban leaves a signable test administrator behind; say so and fail the run.
+  try{const response=await fetch(base+"/auth/v1/admin/users/"+actor,{method:"PUT",headers:{apikey:env.ANON_KEY,Authorization:"Bearer "+env.SERVICE_ROLE_KEY,"Content-Type":"application/json"},body:JSON.stringify({ban_duration:"876000h"}),signal:AbortSignal.timeout(60000)});if(!response.ok)throw Error(String(response.status));}
+  catch(error){console.error(`Test identity ${actor} is still able to sign in (${error.message}); run scripts/retire-stale-test-identities.mjs`);process.exitCode=1;}
  }
 }
