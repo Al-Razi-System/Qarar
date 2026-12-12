@@ -549,6 +549,24 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     } finally { setDetailLoading(false); }
   }
 
+  // Uploads one file to a topic; a dropped connection is retried once before it is reported.
+  async function uploadTopicFile(topicId: string, file: File) {
+    for (let attempt = 1; ; attempt++) {
+      const body = new FormData(); body.set("topicId", topicId); body.set("file", file);
+      let response: Response;
+      try { response = await fetch("/api/admin/topics/upload", { method: "POST", body }); }
+      catch { if (attempt < 2) continue; throw new Error("انقطع الاتصال أثناء الرفع؛ تحقق من الشبكة ثم أعد المحاولة"); }
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.data?.attachment) throw new Error(result?.error?.message ?? "تعذر تأكيد الرفع");
+      return;
+    }
+  }
+
+  async function attachToDirectTopic(topicId: string, file: File) {
+    await uploadTopicFile(topicId, file);
+    if (selected) setTopicAttachments(await rpc<MeetingTopicAttachment[]>("list_meeting_topic_attachments", { p_meeting_id: selected.id }, { timeoutMs: 12_000 }));
+  }
+
   async function addDirectAgendaTopic(input: { requestId: string; title: string; description: string; priority: "low" | "medium" | "high" | "urgent"; requiresVoting: boolean; files?: File[] }) {
     if (!selected) return;
     setDirectTopicPending(true); setDirectTopicError(null);
@@ -565,16 +583,12 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       // The topic exists from here on; a file that fails is reported, never lost silently.
       const failed: string[] = [];
       for (const file of input.files ?? []) {
-        const body = new FormData(); body.set("topicId", created?.topic_id ?? ""); body.set("file", file);
-        try {
-          const response = await fetch("/api/admin/topics/upload", { method: "POST", body });
-          const result = await response.json().catch(() => null);
-          if (!response.ok || !result?.data?.attachment) failed.push(`${file.name}: ${result?.error?.message ?? "تعذر تأكيد الرفع"}`);
-        } catch { failed.push(`${file.name}: انقطع الاتصال`); }
+        try { await uploadTopicFile(created?.topic_id ?? "", file); }
+        catch (error) { failed.push(`${file.name}: ${error instanceof Error ? error.message : "تعذر تأكيد الرفع"}`); }
       }
       await openDetail(selected.id);
       await loadMeetings({ background: true });
-      if (failed.length) { setNotice({ kind: "error", text: `أُضيف الموضوع، لكن تعذر رفع ${failed.length} من مرفقاته: ${failed.join("؛ ")}. أعد رفعها من تفاصيل الموضوع.` }); return; }
+      if (failed.length) { setNotice({ kind: "error", text: `أُضيف الموضوع، لكن تعذر رفع ${failed.length} من مرفقاته: ${failed.join("؛ ")}. أعد رفعها بزر «إرفاق ملف» تحت الموضوع في جدول الأعمال.` }); return; }
       setNotice({ kind: "success", text: input.requiresVoting ? "أُضيف الموضوع المباشر مع التصويت إلى جدول الأعمال." : "أُضيف موضوع المناقشة المباشر إلى جدول الأعمال." });
     } catch (err) {
       setDirectTopicError(meetingErrorMessage(err, "تعذر إضافة الموضوع المباشر."));
@@ -888,6 +902,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
                 onAddDirect={() => { setDirectTopicError(null); setDirectTopicModal(true); }}
                 onMove={(index, direction) => void moveAgendaItem(index, direction)}
                 onRemove={(id) => void removeAgendaItem(id)}
+                onAttachToDirectTopic={attachToDirectTopic}
                 onEditInstructions={selected.capabilities?.can_edit_topic_instructions?item=>{if(item.topic)setInstructionTarget({topicId:item.topic.id,title:item.topic.title_ar,text:item.discussion_instructions??"",updatedAt:item.updated_at});}:undefined}
                 downloadState={{...downloadState,onChange:(agendaItemId,allowed,revision)=>void setAgendaItemDownloads(agendaItemId,allowed,revision)}}
               />}
