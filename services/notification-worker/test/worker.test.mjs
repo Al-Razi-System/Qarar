@@ -13,7 +13,7 @@ test("worker renders, sends and acknowledges a delivery",async()=>{
   const provider={code:"fake",send:async request=>{calls.push(["send",request]);return{providerCode:"fake",providerMessageId:"m1"};}};
   const result=await runDeliveryBatch({client,provider,workerId:"33333333-3333-4333-8333-333333333333"});
   assert.equal(result[0].status,"accepted");
-  assert.match(calls[0][1].text,/TSK-1/);
+  assert.equal(calls[0][1].text.includes("TSK-1"),false);
   assert.equal(calls[1][0],"complete");
   assert.equal(calls.some(call=>call[0]==="fail"),false);
 });

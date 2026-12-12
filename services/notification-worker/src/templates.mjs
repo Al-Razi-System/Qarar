@@ -59,7 +59,6 @@ const custom = (value, fallback) => clean(value) ?? fallback;
 function meetingFields(variables, cycle = false) {
   const fields = [
     field("الاجتماع", required(variables.title_ar ?? variables.meeting_title, "عنوان الاجتماع")),
-    field("الرقم المرجعي", variables.meeting_no),
     field("المجلس", variables.governance_unit_name_ar)
   ];
   if (cycle) {
@@ -102,11 +101,8 @@ function remainingDuration(value) {
 function taskFields(variables, role, dueLabel = "موعد الإنجاز") {
   return [
     field("التكليف", required(variables.title_ar, "عنوان التكليف")),
-    field("رقم التكليف", required(variables.action_no, "رقم التكليف")),
     field("نص التكليف", compactDescription(variables.description ?? variables.description_ar)),
-    field("القرار المرتبط", variables.decision_no),
     field("الاجتماع المصدر", variables.meeting_title_ar),
-    field("مرجع الاجتماع", variables.meeting_no),
     field("تاريخ الاجتماع", variables.meeting_date ? formatDate(variables.meeting_date, "تاريخ الاجتماع") : null),
     field("المجلس", variables.governance_unit_name_ar),
     field("صفتك", role),
@@ -166,7 +162,6 @@ function signatureReminderFields(variables) {
   const signed = Number(variables.signed_count), total = Number(variables.total_count);
   return [
     field("الاجتماع", required(variables.title_ar, "عنوان الاجتماع")),
-    field("الرقم المرجعي", variables.meeting_no),
     field("المجلس", variables.governance_unit_name_ar),
     field("تاريخ الاجتماع", variables.scheduled_date ? formatDate(variables.scheduled_date, "تاريخ الاجتماع") : null),
     field("بانتظار توقيعك منذ", daysText(variables.days_waiting)),

@@ -20,7 +20,7 @@ test("meeting invitation is a readable Arabic card with agenda, reference, sched
   });
   assert.match(text, /^\*قرار \| دعوة اجتماع\*/);
   assert.match(text, /مرحبًا تركي القباني/);
-  assert.match(text, /\*الرقم المرجعي:\* MTG-2026-000021/);
+  assert.equal(text.includes("MTG-2026-000021"), false, "meeting references are not sent");
   assert.match(text, /\*التاريخ:\* الأربعاء، 21 أكتوبر 2026/);
   assert.match(text, /\*الوقت:\* 10:00 ص – 11:30 ص/);
   assert.match(text, /\*المكان:\* قاعة المجلس الرئيسية/);
@@ -49,13 +49,13 @@ test("task assignment shows full operational context and a direct link", () => {
     task_url: "https://devqarar.prideidea.com/admin/tasks?task=task-31"
   });
   assert.match(text, /\*قرار \| تكليف جديد\*/);
-  assert.match(text, /\*رقم التكليف:\* TSK-2026-000031/);
-  assert.match(text, /\*القرار المرتبط:\* DEC-2026-000014/);
+  assert.equal(/TSK-|رقم التكليف/.test(text), false, "task references are not sent");
+  assert.equal(/DEC-|القرار المرتبط/.test(text), false, "decision references are not sent");
   assert.match(text, /\*صفتك:\* المكلّف بالتنفيذ/);
   assert.match(text, /\*موعد الإنجاز:\* الأحد، 25 أكتوبر 2026/);
   assert.match(text, /\*نص التكليف:\* إعداد الخطة التنفيذية ورفعها للمراجعة\./);
   assert.match(text, /\*الاجتماع المصدر:\* اجتماع مجلس الجامعة الدوري/);
-  assert.match(text, /\*مرجع الاجتماع:\* MTG-2026-000021/);
+  assert.equal(/MTG-|مرجع الاجتماع/.test(text), false);
   assert.match(text, /\*تاريخ الاجتماع:\* الثلاثاء، 20 أكتوبر 2026/);
   assert.match(text, /\*المجلس:\* مجلس الجامعة/);
   assert.match(text, /\*المكلّف:\* أحمد علي/);
@@ -120,7 +120,7 @@ test("meeting change templates state the change and retain complete meeting cont
   const updated = renderTemplate("meeting_invitation_updated", common);
   assert.match(updated, /تحديث دعوة اجتماع/);
   assert.match(updated, /1\. اعتماد الخطة/);
-  assert.match(updated, /MTG-2026-000055/);
+  assert.equal(updated.includes("MTG-2026-000055"), false);
 });
 
 test("optional legacy metadata is omitted without leaking UUID labels", () => {
@@ -136,5 +136,5 @@ test("optional legacy metadata is omitted without leaking UUID labels", () => {
 
 test("custom copy preserves authoritative details and the fixed footer",()=>{
   const text=renderTemplate("meeting_invitation",{recipient_name_ar:"تركي",title_ar:"مجلس الجامعة",meeting_no:"MTG-9",scheduled_date:"2026-10-21",custom_intro:"يسرّنا دعوتك:",custom_action:"نرجو تأكيد الحضور."});
-  assert.match(text,/يسرّنا دعوتك/);assert.match(text,/MTG-9/);assert.match(text,/نرجو تأكيد الحضور/);assert.equal(text.endsWith(footer),true);
+  assert.match(text,/يسرّنا دعوتك/);assert.equal(text.includes("MTG-9"),false);assert.match(text,/نرجو تأكيد الحضور/);assert.equal(text.endsWith(footer),true);
 });
