@@ -19,7 +19,19 @@ afterEach(() => {
 
 describe("LeadershipDialog", () => {
   const users = [{ id: "member", full_name_ar: "عضو فعال", email: "member@example.test" }];
-  const members = [{ user_id: "member", is_effective: true }] as CouncilMembership[];
+  const members = [{ user_id: "member", full_name_ar: "عضو فعال", role_code: "council_member", is_effective: true }] as CouncilMembership[];
+  it("يعرض كل عضو فعال في المجلس ولو لم يكن في القائمة الأولية للمستخدمين", () => {
+    const roster = [
+      ...members,
+      { user_id: "far", full_name_ar: "عضو خارج المئة الأولى", role_code: "council_member", is_effective: true },
+      { user_id: "far", full_name_ar: "عضو خارج المئة الأولى", role_code: "council_chair", is_effective: true },
+      { user_id: "ended", full_name_ar: "عضو منتهية عضويته", role_code: "council_member", is_effective: false },
+      { user_id: "chair-only", full_name_ar: "رئيس بلا عضوية", role_code: "council_chair", is_effective: true },
+    ] as CouncilMembership[];
+    render(<LeadershipDialog users={users} members={roster} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    const options = [...(screen.getByLabelText("رئيس المجلس") as HTMLSelectElement).options].map((option) => option.value).filter(Boolean);
+    expect(options.sort()).toEqual(["far", "member"]);
+  });
   for (const role of ["رئيس المجلس", "مقرر المجلس"]) {
     it(`يسمح بتعيين ${role} وحده`, async () => {
       const confirm = vi.fn().mockResolvedValue(undefined);

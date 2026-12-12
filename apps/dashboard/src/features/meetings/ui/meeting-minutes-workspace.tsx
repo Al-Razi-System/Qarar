@@ -13,13 +13,13 @@ import { TextArea } from "@/shared/ui/text-area";
 import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { InstructionContent } from "@/shared/content/instruction-content";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, MinutesEarlyApproval, SignatureStrokes } from "../model/meeting";
-import { decisionsMissingFromMinutes, plainMinutesText } from "../model/minutes-decisions";
+import { decisionsMissingFromMinutes, minutesWordingFor, plainMinutesText, type MinutesDecision } from "../model/minutes-decisions";
 import { SignaturePad, sameSignature } from "@/shared/ui/signature-pad";
 import { readSavedSignature, writeSavedSignature, type SavedSignature } from "@/shared/lib/saved-signature";
 
 type ReturnDecision = "accept" | "reject";
 
-export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn }: {
+export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn, onAdoptDecisionWording }: {
   meeting: MeetingDetail; minutes: MeetingMinutes | null; text: string; loading: boolean;
   onTextChange: (value: string) => void; onGenerate: () => void; onSave: () => void; onSubmit: () => void;
   onSign: (approval: MinuteApproval, signature: SignatureStrokes) => Promise<void>;
@@ -31,6 +31,8 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   onApproveEarly: (reason: string) => Promise<void>;
   /** A signer cancels their own pending return request. */
   onCancelReturn: (request: MinuteReturnRequest) => Promise<void>;
+  /** The chair or rapporteur makes the wording written in the minutes the decision's recorded text. */
+  onAdoptDecisionWording?: (decision: MinutesDecision, wording: string) => Promise<void>;
 }) {
   const [signing, setSigning] = useState<MinuteApproval | null>(null);
   const [signature, setSignature] = useState<SignatureStrokes>([]);
@@ -50,6 +52,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
   const [earlyReason, setEarlyReason] = useState("");
   const [cancelling, setCancelling] = useState<MinuteReturnRequest | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [confirmingGenerate, setConfirmingGenerate] = useState(false);
   const canEdit = meeting.status === "waiting_for_minutes" && Boolean(minutes?.viewer_can_edit);
   const staleDecisions = decisionsMissingFromMinutes(text, minutes?.decisions);
   const final = minutes?.content_final ?? text;
@@ -110,10 +113,10 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
       {awaitingApproval && early?.is_chair && <EarlyApprovalPanel early={early} busy={loading} onApprove={() => { setApprovingEarly(true); setEarlyReason(""); setDialogError(null); }} />}
       {canEdit && withdrawnVersions > 0 && <InlineMessage tone="info">سُحبت {withdrawnVersions === 1 ? "نسخة سابقة" : `${withdrawnVersions} نسخ سابقة`} من المحضر للتعديل، وحُفظت توقيعاتها معها. بعد الإرسال يوقّع جميع الحاضرين هذه النسخة من جديد.</InlineMessage>}
       {canEdit ? <>
-        <Card className="rounded-q-card border border-q-primary bg-q-surface-2/50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-q-caption font-bold text-q-text">تجهيز المسودة من سجل الجلسة</h4><p className="mt-1 text-q-caption leading-5 text-q-text-2">يجمع الحضور المعتمد والبنود بالترتيب وملخص النتائج. هذه خطوة منظمة تمهّد لإرسال المحتوى إلى خدمة الذكاء الاصطناعي عند ربطها، ولا تدّعي توليدًا ذكيًا حاليًا.</p></div><Button variant="primary" type="submit" onClick={onGenerate} disabled={loading} className="flex items-center gap-2 rounded-q-control px-4 py-2.5 font-bold disabled:opacity-40"><Sparkles size={15} />تجهيز مسودة من بيانات الجلسة</Button></div></Card>
+        <Card className="rounded-q-card border border-q-primary bg-q-surface-2/50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-q-caption font-bold text-q-text">تجهيز المسودة من سجل الجلسة</h4><p className="mt-1 text-q-caption leading-5 text-q-text-2">يجمع الحضور المعتمد والبنود بالترتيب وملخص النتائج. هذه خطوة منظمة تمهّد لإرسال المحتوى إلى خدمة الذكاء الاصطناعي عند ربطها، ولا تدّعي توليدًا ذكيًا حاليًا.</p></div><Button variant="primary" type="submit" onClick={() => plainMinutesText(text).length > 0 ? setConfirmingGenerate(true) : onGenerate()} disabled={loading} className="flex items-center gap-2 rounded-q-control px-4 py-2.5 font-bold disabled:opacity-40"><Sparkles size={15} />تجهيز مسودة من بيانات الجلسة</Button></div></Card>
         <InstructionEditor label="نص المحضر الذي سيراجعه الحاضرون" optional={false} tall tables limit={200000} value={text} onChange={onTextChange} hint="حرّر المحضر بالتنسيق الذي تريده: العناوين والجداول والقوائم. يُثبَّت التنسيق كما تراه." placeholder="جهّز المسودة من بيانات الجلسة أو اكتب المحضر هنا..." />
         <div className="flex flex-wrap gap-2"><Button variant="secondary" type="submit" onClick={onSave} disabled={loading || plainMinutesText(text).length < 20} className="flex items-center gap-2 rounded-q-control border px-4 py-2.5 font-bold disabled:opacity-40"><PenLine size={14} />حفظ المسودة</Button><Button variant="ghost" type="submit" onClick={onSubmit} disabled={loading || !minutes?.id || plainMinutesText(text).length < 20 || staleDecisions.length > 0} className="flex items-center gap-2 rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40"><Send size={14} />تثبيت النسخة وإرسالها لجميع الحاضرين</Button></div>
-        {staleDecisions.length > 0 && <InlineMessage tone="warning">لا يُرسل المحضر للمصادقة قبل أن يتضمن النص الحالي {staleDecisions.length === 1 ? "للقرار" : "للقرارات"} {staleDecisions.map((decision) => decision.decision_no).join("، ")}، فقد عُدِّل بعد تجهيز المسودة. أعد تجهيز المسودة من بيانات الجلسة أو ضمّن النص الحالي ثم احفظ.</InlineMessage>}
+        {staleDecisions.length > 0 && <StaleDecisionsPanel decisions={staleDecisions} text={text} canReword={Boolean(minutes?.viewer_can_edit_decisions && onAdoptDecisionWording)} busy={loading} onAdopt={onAdoptDecisionWording} />}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 
       {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} afterChairApproval={approvedByChair} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => openSigning(approval)} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
@@ -164,6 +167,10 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
       <TextArea label={deciding.decision === "accept" ? "ملاحظة لصاحب الطلب (اختيارية)" : "سبب الرفض"} autoFocus value={decisionNote} maxLength={2000} disabled={loading} onChange={(event) => setDecisionNote(event.target.value)} hint={deciding.decision === "reject" ? "خمسة أحرف على الأقل." : undefined} />
       {dialogError && <InlineMessage tone="error" className="mt-3">{dialogError}</InlineMessage>}
       <div className="mt-4 flex gap-2"><Button variant={deciding.decision === "accept" ? "primary" : "danger"} onClick={() => void runDialog(() => onDecideReturn(deciding.request, deciding.decision, decisionNote.trim()), () => setDeciding(null))} disabled={decisionNoteShort} pending={loading} pendingLabel="جارٍ الحفظ…">{deciding.decision === "accept" ? "قبول وإعادة المحضر للتعديل" : "رفض الطلب"}</Button></div>
+    </Dialog>}
+    {confirmingGenerate && <Dialog title="إعادة تجهيز المسودة" onClose={() => setConfirmingGenerate(false)} closeDisabled={loading}>
+      <p className="text-q-caption leading-6 text-q-text-2">تُكتب المسودة من جديد من بيانات الجلسة، فيُستبدل النص الحالي بكل ما أُدخل عليه من تعديلات وتنسيق. إن كانت تعديلاتك على صياغة القرارات، فاعتمدها من تنبيه القرارات أسفل المحرر بدل إعادة التجهيز.</p>
+      <div className="mt-4 flex gap-2"><Button variant="danger" onClick={() => { setConfirmingGenerate(false); onGenerate(); }} disabled={loading}>استبدال النص الحالي</Button><Button variant="secondary" onClick={() => setConfirmingGenerate(false)}>إبقاء النص الحالي</Button></div>
     </Dialog>}
     {withdrawing && <Dialog title="سحب المحضر للتعديل" onClose={() => setWithdrawing(false)} closeDisabled={loading}>
       <p className="mb-3 text-q-caption leading-6 text-q-text-2">يعود المحضر مسودة قابلة للتعديل. تُحفظ التوقيعات الحالية مع هذه النسخة، ويُطلب من جميع الحاضرين توقيع النسخة المعدلة بعد إرسالها.</p>
@@ -247,3 +254,53 @@ function EarlyApprovalPanel({ early, busy, onApprove }: { early: MinutesEarlyApp
 
 function StatusBadge({ status }: { status: string }) { const value=status==="approved"?["معتمد","bg-q-success-soft text-q-success"]:status==="ready_for_approval"?["بانتظار توقيعات الحاضرين","bg-q-warning-soft text-q-warning"]:["مسودة قابلة للتحرير","bg-q-surface-2 text-q-link"]; return <span className={`rounded-full px-3 py-1.5 text-q-caption font-bold ${value[1]}`}>{value[0]}</span>; }
 function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat("ar-SA-u-nu-latn",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value)) : ""; }
+
+/**
+ * Decisions whose recorded text the minutes no longer carry, because the wording was improved in the minutes or
+ * the record was edited after the draft. The chair and rapporteur adopt the minutes wording as the decision text
+ * here; nobody has to regenerate the draft and lose their edits.
+ */
+function StaleDecisionsPanel({ decisions, text, canReword, busy, onAdopt }: {
+  decisions: MinutesDecision[]; text: string; canReword: boolean; busy: boolean;
+  onAdopt?: (decision: MinutesDecision, wording: string) => Promise<void>;
+}) {
+  return <section aria-label="قرارات تختلف صياغتها في المحضر" className="space-y-3 rounded-q-control border border-q-warning bg-q-warning-soft p-4">
+    <div>
+      <h4 className="text-q-ui font-bold text-q-text">{decisions.length === 1 ? "قرار تختلف صياغته في المحضر عن نصه المسجّل" : `${decisions.length.toLocaleString("ar-SA-u-nu-latn")} قرارات تختلف صياغتها في المحضر عن نصوصها المسجّلة`}</h4>
+      <p className="mt-1 text-q-caption leading-6 text-q-text-2">{canReword
+        ? "يُرسل المحضر حين يطابق نصُّ كل قرار ما في المحضر. اعتمد صياغة المحضر نصاً للقرار، فيُحدَّث سجل القرار ويبقى المحضر كما حرّرته."
+        : "يُرسل المحضر حين يطابق نصُّ كل قرار ما في المحضر. اعتماد صياغة المحضر نصاً للقرار من اختصاص رئيس المجلس أو مقرره؛ أو أعد كتابة القرار في المحضر بنصه المسجّل ثم احفظ."}</p>
+    </div>
+    {decisions.map((decision) => <StaleDecisionRow key={decision.id} decision={decision} text={text} canReword={canReword} busy={busy} onAdopt={onAdopt} />)}
+  </section>;
+}
+
+function StaleDecisionRow({ decision, text, canReword, busy, onAdopt }: {
+  decision: MinutesDecision; text: string; canReword: boolean; busy: boolean;
+  onAdopt?: (decision: MinutesDecision, wording: string) => Promise<void>;
+}) {
+  const found = minutesWordingFor(text, decision);
+  const [wording, setWording] = useState(found ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inMinutes = wording.trim().length >= 10 && plainMinutesText(text).includes(plainMinutesText(wording));
+  async function adopt() {
+    if (!onAdopt || pending || !inMinutes) return;
+    setPending(true); setError(null);
+    try { await onAdopt(decision, wording.trim()); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر اعتماد الصياغة. أعد المحاولة."); }
+    finally { setPending(false); }
+  }
+  return <article className="rounded-q-control border border-q-border bg-q-surface p-4">
+    <div className="flex flex-wrap items-center gap-2"><Badge tone="warning">{decision.decision_no}</Badge><span className="text-q-caption font-bold text-q-text-2">النص المسجّل حالياً</span></div>
+    <p className="mt-2 whitespace-pre-line text-q-caption leading-6 text-q-text-2">{decision.decision_text}</p>
+    {canReword ? <>
+      <div className="mt-3"><TextArea label="صياغته في المحضر، وهي التي ستُعتمد" value={wording} rows={Math.min(8, Math.max(3, wording.split("\n").length + 1))} disabled={pending || busy}
+        onChange={(event) => { setWording(event.target.value); setError(null); }}
+        hint={found ? "قرأها النظام من المحضر. راجعها، واحذف منها ما ليس من نص القرار." : "لم يجد النظام القرار في المحضر. انسخ صياغته من المحرر والصقها هنا."} /></div>
+      {!inMinutes && wording.trim().length > 0 && <InlineMessage tone="warning" className="mt-2">هذه الصياغة ليست في نص المحضر كما هو؛ عدّلها لتطابقه حرفياً، أو عدّل المحضر ثم احفظه.</InlineMessage>}
+      {error && <InlineMessage tone="error" className="mt-2">{error}</InlineMessage>}
+      <div className="mt-3"><Button variant="primary" onClick={() => void adopt()} disabled={!inMinutes || busy} pending={pending} pendingLabel="جارٍ الاعتماد…">اعتماد صياغة المحضر نصاً للقرار</Button></div>
+    </> : null}
+  </article>;
+}

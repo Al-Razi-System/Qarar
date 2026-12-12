@@ -157,6 +157,8 @@ export type MeetingMinutes = {
   viewer_can_decide_returns?: boolean;
   /** The viewer is the chair or rapporteur and the minutes are out for signature. */
   viewer_can_withdraw?: boolean;
+  /** The chair and rapporteur may reword a decision while the minutes are prepared. */
+  viewer_can_edit_decisions?: boolean;
   /** Versions withdrawn for editing; their signatures are kept with them. */
   withdrawn_versions?: number;
   /** Requests still under the chair's review, visible to every signer as a count. */

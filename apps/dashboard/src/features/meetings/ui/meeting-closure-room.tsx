@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertCircle, Check, LoaderCircle } from "lucide-react";
 import { meetingRpc } from "../api/meetings-client";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, SignatureStrokes } from "../model/meeting";
+import type { MinutesDecision } from "../model/minutes-decisions";
 import { MeetingMinutesWorkspace } from "./meeting-minutes-workspace";
 import { MinutesPageHeader } from "./minutes-page-header";
 
@@ -127,6 +128,16 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       "اعتُمد المحضر وأُغلق الاجتماع، وأُبلغ من لم يوقّع بأن له أن يوقّع لاحقاً.");
   }
 
+  // The decision record takes the wording written in the minutes. The editor keeps any unsaved text.
+  async function adoptDecisionWording(decision: MinutesDecision, wording: string) {
+    setBusy(true); setNotice(null);
+    try {
+      await meetingRpc("update_meeting_decision_text", { p_decision_id: decision.id, p_decision_text: wording, p_expected_updated_at: decision.updated_at ?? null });
+      await load(true, false);
+      setNotice({ kind: "success", text: `اعتُمدت صياغة المحضر نصاً للقرار ${decision.decision_no}.` });
+    } finally { setBusy(false); }
+  }
+
   function cancelReturn(request: MinuteReturnRequest) {
     return dialogAction(() => meetingRpc("cancel_minutes_return_request_v2", { p_request_id: request.id, p_expected_updated_at: request.updated_at }),
       "سُحب طلب الإعادة.");
@@ -145,7 +156,7 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       onGenerate={() => void perform(() => meetingRpc("generate_meeting_minutes_draft", { p_meeting_id: meeting.id }), "جُهزت مسودة منظمة من بيانات الجلسة.")}
       onSave={() => void perform(() => meetingRpc("save_meeting_minutes_draft", { p_meeting_id: meeting.id, p_content: text, p_expected_updated_at: minutes?.updated_at ?? null }), "حُفظت مسودة المحضر بنجاح.")}
       onSubmit={() => void perform(() => meetingRpc("submit_meeting_minutes", { p_meeting_id: meeting.id, p_content_final: text, p_expected_updated_at: minutes?.updated_at ?? null }), "ثُبتت النسخة النهائية وأُرسلت إلى جميع الحاضرين للمصادقة.")}
-      onSign={sign} onReturn={requestReturn} onDecideReturn={decideReturn} onWithdraw={withdrawForEdit} onApproveEarly={approveEarly} onCancelReturn={cancelReturn} />
+      onSign={sign} onReturn={requestReturn} onDecideReturn={decideReturn} onWithdraw={withdrawForEdit} onApproveEarly={approveEarly} onCancelReturn={cancelReturn} onAdoptDecisionWording={adoptDecisionWording} />
   </div>;
 }
 
