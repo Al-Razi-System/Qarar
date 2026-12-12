@@ -72,3 +72,19 @@ it("groups the agenda by domain under its opening and stops a topic from moving 
  screen.getAllByRole("button",{name:"نقل البند إلى أعلى"}).forEach((button)=>expect(button).toBeDisabled());
  screen.getAllByRole("button",{name:"نقل البند إلى أسفل"}).forEach((button)=>expect(button).toBeDisabled());
 });
+
+it("lets the agenda manager attach a file to a direct topic, with the failure beside it",async()=>{
+ const attach=vi.fn().mockRejectedValueOnce(new Error("انقطع الاتصال")).mockResolvedValueOnce(undefined);
+ render(<MeetingAgendaPanel meetingId="meeting" items={[{id:"item-1",agenda_order:1,topic:{id:"topic-1",title_ar:"اعتماد خطة البحث",is_direct:true}}]} attachments={[]} editable busy={false} eligibleCount={null} onAddProposals={()=>{}} onMove={()=>{}} onRemove={()=>{}} onAttachToDirectTopic={attach}/>);
+ const file=new File(["%PDF"],"محضر القسم.pdf",{type:"application/pdf"});
+ await userEvent.upload(screen.getByLabelText("إرفاق ملف إلى «اعتماد خطة البحث»"),file);
+ expect(attach).toHaveBeenCalledWith("topic-1",file);
+ expect(await screen.findByText(/تعذر رفع «محضر القسم.pdf»: انقطع الاتصال/)).toBeInTheDocument();
+ await userEvent.upload(screen.getByLabelText("إرفاق ملف إلى «اعتماد خطة البحث»"),file);
+ expect(await screen.findByText("أُرفق «محضر القسم.pdf».")).toBeInTheDocument();
+});
+
+it("does not offer attaching when the agenda is not editable",()=>{
+ render(<MeetingAgendaPanel meetingId="meeting" items={[{id:"item-1",agenda_order:1,topic:{id:"topic-1",title_ar:"اعتماد خطة البحث",is_direct:true}}]} attachments={[]} editable={false} busy={false} eligibleCount={null} onAddProposals={()=>{}} onMove={()=>{}} onRemove={()=>{}} onAttachToDirectTopic={vi.fn()}/>);
+ expect(screen.queryByLabelText("إرفاق ملف إلى «اعتماد خطة البحث»")).not.toBeInTheDocument();
+});
