@@ -18,6 +18,7 @@ import {MeetingMinutesDownloadButton} from "@/features/meetings/ui/meeting-minut
 import { TopicCorrectionsPanel } from "./topic-corrections-panel";
 import { TopicScheduleOccurrences } from "./topic-schedule-occurrences";
 import { voteTallyLabel } from "@/features/meetings/model/agenda-flow";
+import { asReturnCorrectionView, ReturnForCorrectionAction, SubmitterCorrectionPanel, TopicVersionsPanel, type CorrectionKind, type CorrectionLocation, type ReturnCorrectionView } from "./topic-return-correction";
 
 type TopicDetail = {
   id: string;
@@ -260,6 +261,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [readErrors,setReadErrors]=useState<string[]>([]);
   const [readAttempt,setReadAttempt]=useState(0);
+  const [correctionView, setCorrectionView] = useState<ReturnCorrectionView | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -279,6 +281,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
           rpc<TopicMeetingHistory[]>("get_topic_meeting_history", { p_topic_id: topicId }).then((data) => { if (alive) setMeetingHistory(data ?? []); }).catch(failed("اجتماعات الموضوع")),
           rpc<TopicActivity[]>("get_topic_activity_timeline", { p_topic_id: topicId }).then((data) => { if (alive) setActivityTimeline(data ?? []); }).catch(failed("سجل النشاط والتدقيق")),
           rpc<PriorRouteRequest | null>("get_topic_prior_route_request", { p_topic_id: topicId }).then((data) => { if (alive) setPriorRouteRequest(data); }).catch(failed("أدلة المسار السابق")),
+          rpc<unknown>("get_topic_return_correction_v2", { p_topic_id: topicId }).then((data) => { if (alive) setCorrectionView(asReturnCorrectionView(data)); }).catch(() => undefined),
         ];
         if (detail.status === "returned") {
           background.push(
@@ -386,6 +389,29 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "تعذر تأكيد استيفاء المتطلب." });
     } finally { setAttachmentBusy(false); }
   }
+  async function refreshCorrectionView() {
+    setCorrectionView(asReturnCorrectionView(await rpc<unknown>("get_topic_return_correction_v2", { p_topic_id: topicId }).catch(() => null)));
+  }
+
+  async function returnForCorrection(input: { kind: CorrectionKind; locations: CorrectionLocation[]; reason: string }) {
+    await rpc("return_topic_for_correction_v2", {
+      p_topic_id: topicId, p_kind: input.kind, p_reason: input.reason, p_locations: input.locations,
+      p_idempotency_key: crypto.randomUUID(), p_expected_version: correctionView?.expected_version ?? null,
+    });
+    setNotice({ kind: "success", text: input.kind === "clerical" ? "أُعيد الموضوع لمقدّمه لتصحيح شكلي، وأُبلغ بالمطلوب." : "أُعيد الموضوع لمقدّمه لتعديل جوهري، وأُبلغ بالمطلوب." });
+    setReadAttempt((value) => value + 1);
+  }
+
+  async function saveCorrection(input: { titleAr: string | null; description: string | null }) {
+    const correctionId = correctionView?.open_correction?.id;
+    if (!correctionId) return;
+    const saved = await rpc<{ title_ar: string; description?: string | null }>("save_topic_correction_v2", {
+      p_correction_id: correctionId, p_title_ar: input.titleAr, p_description: input.description, p_expected_updated_at: correctionView?.topic_updated_at ?? null,
+    });
+    setTopic((current) => current ? { ...current, title_ar: saved.title_ar, description: saved.description ?? null } : current);
+    await refreshCorrectionView();
+  }
+
   async function resubmitTopic() {
     if (!resubmissionOption?.available || resubmissionOption.expected_version == null) return;
     setResubmitting(true);
@@ -401,6 +427,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
       setWorkflow((current) => current ? { ...current, status: "active" } : current);
       setResubmissionOption(null);
       setNotice({ kind: "success", text: `أُعيد إرسال الموضوع إلى ${destination} بنجاح.` });
+      void refreshCorrectionView();
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "تعذر إعادة إرسال الموضوع." });
     } finally {
@@ -451,7 +478,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
     </Card>
 
     <section className="rounded-q-control border border-q-border bg-q-surface p-5  sm:p-7">
-      {activeTab === "summary" && <div className="space-y-6"><Summary topic={topic} workflow={workflow} preview={preview} priorRouteRequest={priorRouteRequest} resubmissionOption={resubmissionOption} resubmitting={resubmitting} onResubmit={resubmitTopic} /><TopicScheduleOccurrences topicId={topic.id}/></div>}
+      {activeTab === "summary" && <div className="space-y-6">{correctionView?.open_correction && <SubmitterCorrectionPanel view={correctionView} attachments={attachments} attachmentBusy={attachmentBusy} onSave={saveCorrection} onUpload={async (file) => { await uploadAttachment(file); await refreshCorrectionView(); }} onRemove={async (id) => { await removeAttachment(id); await refreshCorrectionView(); }} />}{correctionView && (correctionView.can_return || correctionView.return_unavailable_reason) && <div className="flex flex-wrap items-center gap-3"><ReturnForCorrectionAction view={correctionView} onReturn={returnForCorrection} /></div>}{correctionView && <TopicVersionsPanel versions={correctionView.versions} view={correctionView} />}<Summary topic={topic} workflow={workflow} preview={preview} priorRouteRequest={priorRouteRequest} resubmissionOption={resubmissionOption} resubmitting={resubmitting} onResubmit={resubmitTopic} /><TopicScheduleOccurrences topicId={topic.id}/></div>}
       {activeTab === "regulation" && (topic.topic_type_version_id ? <TypedTopicAuthorities snapshot={topic.typed_creation_request?.snapshot} /> : <Regulation topic={topic} preview={preview} references={regulationReferences} />)}
       {activeTab === "requirements" && <Requirements preview={preview} requirementsStatus={requirementsStatus} attachments={attachments} priorRouteRequest={priorRouteRequest} busy={attachmentBusy} onUpload={uploadAttachment} onUploadPriorEvidence={uploadPriorRouteEvidence} onSubmitPriorRoute={submitPriorRouteRequest} onRemove={removeAttachment} onFulfill={fulfillRequirement} />}
       {activeTab === "workflow" && <Workflow workflow={workflow} priorRouteRequest={priorRouteRequest} />}
