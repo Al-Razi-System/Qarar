@@ -115,6 +115,20 @@ export function voteOutcomeLabel(round: { result?: string | null; resolution_met
   return voteResultLabel(round.result);
 }
 
+type TallyRound = { result?: string | null; resolution_method?: string; unanimity_present_count?: number | null; approve_count?: number | null; reject_count?: number | null; abstain_count?: number | null };
+
+/**
+ * One line for a closed round wherever it is listed: a unanimous declaration by the chair says so and how many
+ * were present (it has no individual votes, so its counts are empty), a member vote gives its three counts.
+ */
+export function voteTallyLabel(round: TallyRound) {
+  if (round.resolution_method === "chair_unanimous") {
+    const present = round.unanimity_present_count ? ` بحضور ${round.unanimity_present_count.toLocaleString("ar-SA-u-nu-latn")} عضواً` : "";
+    return `${voteOutcomeLabel(round)}${present}، دون تصويت فردي`;
+  }
+  return `موافق ${round.approve_count ?? 0} · غير موافق ${round.reject_count ?? 0} · ممتنع ${round.abstain_count ?? 0}`;
+}
+
 export function agendaItemState(item: AgendaDiscussionItem, flow: AgendaItemFlow): AgendaItemState {
   if (flow.open) return { label: "التصويت مفتوح", tone: "info" };
   if (item.agenda_status === "under_discussion") return { label: "قيد المناقشة", tone: "live" };

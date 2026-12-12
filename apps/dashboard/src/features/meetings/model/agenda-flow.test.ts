@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAgendaItemId, agendaItemState, chairActions, completionBlockers, itemFlow, sortAgenda, voteOutcomeLabel } from "./agenda-flow";
+import { activeAgendaItemId, agendaItemState, chairActions, completionBlockers, itemFlow, sortAgenda, voteOutcomeLabel, voteTallyLabel } from "./agenda-flow";
 import type { AgendaDiscussionItem, Decision, ItemReferral, LiveMeetingSession, VotingRound } from "./live-meeting";
 
 function session(overrides: Partial<LiveMeetingSession["meeting"]> = {}, quorumStatus = "met"): LiveMeetingSession {
@@ -242,5 +242,15 @@ describe("unanimous decision by the chair", () => {
     expect(voteOutcomeLabel({ ...consensus, result: "rejected" })).toBe("رفض بالإجماع");
     expect(voteOutcomeLabel(approved)).toBe("موافقة");
     expect(agendaItemState(item({ agenda_status: "discussed" }), itemFlow(item({ agenda_status: "discussed" }), session(), [consensus], [])).label).toBe("بانتظار صياغة القرار");
+  });
+});
+
+describe("voteTallyLabel", () => {
+  it("names a unanimous declaration with the present members, never zero votes", () => {
+    expect(voteTallyLabel({ resolution_method: "chair_unanimous", result: "approved", unanimity_present_count: 11 })).toBe("موافقة بالإجماع بحضور 11 عضواً، دون تصويت فردي");
+    expect(voteTallyLabel({ resolution_method: "chair_unanimous", result: "rejected", unanimity_present_count: null })).toBe("رفض بالإجماع، دون تصويت فردي");
+  });
+  it("gives the counts of a member vote", () => {
+    expect(voteTallyLabel({ resolution_method: "member_vote", result: "approved", approve_count: 7, reject_count: 2, abstain_count: null })).toBe("موافق 7 · غير موافق 2 · ممتنع 0");
   });
 });

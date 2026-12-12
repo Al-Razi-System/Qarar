@@ -7,6 +7,7 @@ import { Dialog } from "@/shared/ui/dialog";
 import { InlineMessage } from "@/shared/ui/inline-message";
 import { TextArea } from "@/shared/ui/text-area";
 import type { AgendaDiscussionItem, Decision, VotingRound } from "../model/live-meeting";
+import { voteTallyLabel } from "../model/agenda-flow";
 
 const MIN_DECISION_LENGTH = 10;
 
@@ -76,7 +77,7 @@ export function DecisionComposerDialog({ item, round, decision, busy, error, isR
           {kind === "rejection" && <Badge tone="danger">النتيجة النهائية: عدم موافقة</Badge>}
           {kind === "acknowledgement" && <Badge tone="neutral">بند للمناقشة بلا تصويت</Badge>}
         </div>
-        {round && <p className="m-0 text-q-ui">موافق {round.approve_count ?? 0} · غير موافق {round.reject_count ?? 0} · ممتنع {round.abstain_count ?? 0}</p>}
+        {round && <p className="m-0 text-q-ui">{voteTallyLabel(round)}</p>}
         {item.discussion_notes && <p className="m-0 text-q-ui text-q-text-2"><strong className="text-q-text">خلاصة المقرر:</strong> {item.discussion_notes}</p>}
       </section>
       <TextArea

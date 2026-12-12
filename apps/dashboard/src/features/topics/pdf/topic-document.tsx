@@ -1,6 +1,7 @@
 import path from "node:path";
 import { executedHistory } from "../model/topic-history";
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { voteTallyLabel } from "@/features/meetings/model/agenda-flow";
 
 // Alexandria, the interface font, as two static instances. Noto Kufi Arabic is not shaped correctly
 // by react-pdf: initial ghain and khah vanish, yeh loses its dots and marks drift (1 December 2026).
@@ -29,7 +30,7 @@ export type TopicPdfData = {
   meetings: Array<{
     agenda_item_id: string; agenda_status?: string; discussion_notes?: string | null;
     meeting: { meeting_no?: string; title: string; scheduled_date?: string; unit_name?: string };
-    voting_rounds?: Array<{ id: string; status?: string; result?: string | null; approve_count?: number; reject_count?: number; abstain_count?: number }>;
+    voting_rounds?: Array<{ id: string; status?: string; result?: string | null; approve_count?: number | null; reject_count?: number | null; abstain_count?: number | null; resolution_method?: string; unanimity_present_count?: number | null }>;
     decisions?: Array<{ id: string; decision_no: string; decision_text: string; decision_status?: string }>;
   }>;
   activity: Array<{ id: string; action?: string; summary?: string | null; occurred_at?: string; actor_name_ar?: string | null }>;
@@ -118,7 +119,7 @@ export function TopicDocument(data: TopicPdfData) {
         {previous.map((entry) => <View key={entry.agenda_item_id} style={styles.row} wrap={false}>
           <Text style={styles.rowTitle}>{entry.meeting.title}</Text><Text style={styles.rowMeta}>{[entry.meeting.unit_name, entry.meeting.meeting_no, formatDate(entry.meeting.scheduled_date)].filter(Boolean).join(" · ")}</Text>
           {entry.discussion_notes && <Text style={styles.rowMeta}>خلاصة المناقشة: {plainText(entry.discussion_notes)}</Text>}
-          {(entry.voting_rounds ?? []).filter((round) => round.status === "closed").map((round) => <Text key={round.id} style={styles.rowMeta}>التصويت: {round.approve_count ?? 0} موافق · {round.reject_count ?? 0} غير موافق · {round.abstain_count ?? 0} ممتنع</Text>)}
+          {(entry.voting_rounds ?? []).filter((round) => round.status === "closed").map((round) => <Text key={round.id} style={styles.rowMeta}>التصويت: {voteTallyLabel(round)}</Text>)}
           {(entry.decisions ?? []).map((decision) => <View key={decision.id} style={styles.decision}><Text style={styles.decisionNo}>{decision.decision_no}</Text><Text style={styles.decisionText}>{plainText(decision.decision_text)}</Text></View>)}
         </View>)}
       </Section>}

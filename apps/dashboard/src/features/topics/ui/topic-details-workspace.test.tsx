@@ -33,7 +33,7 @@ it("preserves referral, voting and activity tabs for typed topics",async()=>{
  fireEvent.click(screen.getByRole("button",{name:"القرارات والتصويت"}));
  expect(screen.getByRole("heading",{name:"القرارات والتصويت"})).toBeInTheDocument();
  expect(screen.getByText("القرار المحفوظ في الاجتماع")).toBeInTheDocument();
- expect(screen.getByText(/موافق: 7/)).toBeInTheDocument();
+ expect(screen.getByText(/موافق 7 · /)).toBeInTheDocument();
  expect(screen.queryByText(/999/)).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"سجل النشاط والتدقيق"}));
  expect(screen.getByRole("heading",{name:"سجل النشاط والتدقيق"})).toBeInTheDocument();

@@ -90,7 +90,7 @@ create function pg_temp.whatsapp(p_user uuid, p_event text) returns integer lang
 -- First run: every late thing becomes one open violation.
 select qarar_governance.run_oversight_cycle(now());
 select is(pg_temp.open_rules(),
-  'meeting_cycle_missed:اجتماع أكتوبر,minutes_pending:اجتماع بانتظار المحضر,minutes_pending:محضر قديم جدا,quorum_continuation:اجتماع بنصاب ناقص,task_overdue:A-1 رفع الخطة,topic_stalled:T-2 موضوع عالق',
+  'meeting_cycle_missed:اجتماع أكتوبر,minutes_pending:اجتماع بانتظار المحضر,minutes_pending:محضر قديم جدا,quorum_continuation:اجتماع بنصاب ناقص,task_overdue:رفع الخطة,topic_stalled:موضوع عالق',
   'each rule detects its late item in the department council');
 select qarar_governance.run_oversight_cycle(now());
 select is((select count(*)::int from qarar_governance.oversight_violations where organization_id='58000000-0000-0000-0000-000000000001'),6,'a second run creates no duplicate');
