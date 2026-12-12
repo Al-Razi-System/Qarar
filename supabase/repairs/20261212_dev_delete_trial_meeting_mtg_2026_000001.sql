@@ -1,6 +1,7 @@
 -- Owner's request (12 December 2026): delete the trial University Council meeting MTG-2026-000001 and everything
 -- that exists only because of it: its two topics, two decisions, two tasks and every row that depends on them.
 -- Scoped by reference to these records only; shared rows (users, councils, topic types) are never touched.
+-- Applied on dev on 13 December 2026 after a full backup; its oversight alerts were removed in the same session.
 -- Idempotent: once the meeting is gone the script finds nothing and deletes nothing.
 -- Run with psql -v dry_run=1 to list what would be deleted and roll back; without it the deletion commits.
 \set ON_ERROR_STOP 1
@@ -71,6 +72,9 @@ do $$ declare r record; begin
   end loop;
 end $$;
 delete from qarar_governance.notification_outbox where id in (select id from repair_notifications);
+-- Oversight alerts point at their subject by id without a foreign key; drop those about the deleted records.
+delete from qarar_governance.user_notifications n where exists (select 1 from repair_targets t where n.link_path like '%'||t.id||'%');
+delete from qarar_governance.oversight_violations v where v.subject_id in (select id from repair_targets);
 set local session_replication_role = origin;
 -- Prove nothing dangles: every foreign key into a deleted table still resolves.
 do $$ declare r record; n bigint; begin
