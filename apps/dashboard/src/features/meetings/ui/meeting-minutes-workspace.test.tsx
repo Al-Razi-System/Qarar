@@ -10,9 +10,9 @@ const minutes: MeetingMinutes = {
   decisions: [{ id: "d1", decision_no: "DEC-2026-000014", decision_text: "اعتماد الخطة بعد تعديل الميزانية." }],
 };
 
-function setup(text: string) {
+function setup(text: string, overrides: Partial<MeetingMinutes> = {}, onAdoptDecisionWording?: (...args: unknown[]) => Promise<void>) {
   const onSubmit = vi.fn();
-  const props = { meeting, minutes, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), onApproveEarly: vi.fn(async () => undefined), onCancelReturn: vi.fn(async () => undefined) };
+  const props = { meeting, minutes: { ...minutes, ...overrides }, onAdoptDecisionWording, loading: false, onTextChange: vi.fn(), onGenerate: vi.fn(), onSave: vi.fn(), onSubmit, onSign: vi.fn(async () => undefined), onReturn: vi.fn(async () => undefined), onDecideReturn: vi.fn(async () => undefined), onWithdraw: vi.fn(async () => undefined), onApproveEarly: vi.fn(async () => undefined), onCancelReturn: vi.fn(async () => undefined) };
   return { onSubmit, view: render(<MeetingMinutesWorkspace {...props} text={text} />), props };
 }
 
@@ -20,7 +20,41 @@ describe("MeetingMinutesWorkspace and the current decision text", () => {
   it("blocks submission with the reason beside it while a decision text is out of date", () => {
     setup("محضر اجتماع المجلس\nالقرار: اعتماد الخطة كما وردت في الموضوع.");
     expect(screen.getByRole("button", { name: "تثبيت النسخة وإرسالها لجميع الحاضرين" })).toBeDisabled();
-    expect(screen.getByText(/لا يُرسل المحضر للمصادقة قبل أن يتضمن النص الحالي للقرار DEC-2026-000014/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "قرار تختلف صياغته في المحضر عن نصه المسجّل" })).toBeInTheDocument();
+    expect(screen.getByText("DEC-2026-000014")).toBeInTheDocument();
+    expect(screen.getByText(/من اختصاص رئيس المجلس أو مقرره/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "اعتماد صياغة المحضر نصاً للقرار" })).not.toBeInTheDocument();
+  });
+
+  it("lets the rapporteur adopt the wording the minutes give the decision, without regenerating the draft", async () => {
+    const adopt = vi.fn(async () => undefined);
+    setup("qarar:markdown:v1\n**القرار (1):** اعتماد الخطة بعد تعديل الميزانية ومراجعة الجدول الزمني\\.\n\n**جهة التنفيذ:** الإدارة المالية",
+      { viewer_can_edit_decisions: true }, adopt);
+    expect(screen.getByLabelText("صياغته في المحضر، وهي التي ستُعتمد")).toHaveValue("اعتماد الخطة بعد تعديل الميزانية ومراجعة الجدول الزمني.");
+    await userEvent.click(screen.getByRole("button", { name: "اعتماد صياغة المحضر نصاً للقرار" }));
+    expect(adopt).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), "اعتماد الخطة بعد تعديل الميزانية ومراجعة الجدول الزمني.");
+  });
+
+  it("refuses a wording the minutes do not contain, with the reason beside it", async () => {
+    setup("محضر اجتماع المجلس\nالقرار: اعتماد الخطة كما وردت في الموضوع.", { viewer_can_edit_decisions: true }, vi.fn(async () => undefined));
+    await userEvent.type(screen.getByLabelText("صياغته في المحضر، وهي التي ستُعتمد"), "صياغة لا وجود لها في المحضر");
+    expect(screen.getByText(/هذه الصياغة ليست في نص المحضر كما هو/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "اعتماد صياغة المحضر نصاً للقرار" })).toBeDisabled();
+  });
+
+  it("shows the server refusal beside the decision", async () => {
+    setup("qarar:markdown:v1\n**القرار (1):** اعتماد الخطة بعد تعديل الميزانية ومراجعة الجدول الزمني.",
+      { viewer_can_edit_decisions: true }, vi.fn(async () => { throw new Error("عُدِّل القرار من مستخدم آخر؛ أعد التحميل ثم أعد المحاولة."); }));
+    await userEvent.click(screen.getByRole("button", { name: "اعتماد صياغة المحضر نصاً للقرار" }));
+    expect(await screen.findByText("عُدِّل القرار من مستخدم آخر؛ أعد التحميل ثم أعد المحاولة.")).toBeInTheDocument();
+  });
+
+  it("asks before a regenerated draft replaces the edited text", async () => {
+    const { props } = setup("محضر اجتماع المجلس\nالقرار: اعتماد الخطة بعد تعديل الميزانية.");
+    await userEvent.click(screen.getByRole("button", { name: /تجهيز مسودة من بيانات الجلسة/ }));
+    expect(props.onGenerate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "استبدال النص الحالي" }));
+    expect(props.onGenerate).toHaveBeenCalledTimes(1);
   });
 
   it("allows submission once the minutes carry the current text", async () => {

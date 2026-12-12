@@ -109,9 +109,9 @@ select is(jsonb_array_length(api_v1.get_meeting_minutes('85000000-0000-0000-0000
 reset role;
 select is((select status from qarar_meetings.meetings where id='85000000-0000-0000-0000-000000000081'),'waiting_for_minutes','the meeting is back to minutes drafting');
 select is((select count(*)::int from qarar_minutes.minute_version_approvals va join qarar_minutes.minute_versions v on v.id=va.version_id
-  where v.version_no=1 and va.approval_status='approved' and va.signature_hash is not null and va.signed_content_hash=v.final_content_hash),1,
+  where v.version_no=1 and va.organization_id='85000000-0000-0000-0000-000000000001' and va.approval_status='approved' and va.signature_hash is not null and va.signed_content_hash=v.final_content_hash),1,
   'the signature on version 1 is kept with version 1');
-select is((select count(*)::int from qarar_minutes.minute_version_approvals va join qarar_minutes.minute_versions v on v.id=va.version_id where v.version_no=1),4,
+select is((select count(*)::int from qarar_minutes.minute_version_approvals va join qarar_minutes.minute_versions v on v.id=va.version_id where v.version_no=1 and va.organization_id='85000000-0000-0000-0000-000000000001'),4,
   'every signature request of version 1 is archived');
 
 -- A member may not withdraw; the rapporteur withdraws version 2 directly.
