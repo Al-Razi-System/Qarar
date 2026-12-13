@@ -1,0 +1,118 @@
+# Application services for production on the second server.
+#   docker compose -f deploy/server2/docker-compose.app.yml --env-file deploy/server2/.env.production up -d
+# Run from the repository root on the server. Start docker-compose.supabase.yml first: this file
+# joins its network. The dashboard is the only published port, and only on 127.0.0.1 for the host nginx.
+name: qarar-prod-app
+
+services:
+  dashboard:
+    image: ${QARAR_DASHBOARD_IMAGE}
+    container_name: qarar-prod-dashboard
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+      PORT: 3000
+      QARAR_SUPABASE_ANON_KEY: ${ANON_KEY}
+      QARAR_SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      QARAR_SUPABASE_URL: http://kong:8000
+      QARAR_ACTIVATION_TOKEN_SECRET: ${QARAR_ACTIVATION_TOKEN_SECRET}
+      QARAR_LOGIN_RATE_LIMIT_CLIENT_IP_HEADER: x-qarar-client-ip
+      QARAR_LOGIN_RATE_LIMIT_HMAC_SECRET: ${QARAR_LOGIN_RATE_LIMIT_HMAC_SECRET}
+      QARAR_LOGIN_RATE_LIMIT_REDIS_HOST: login-rate-limit-redis
+      QARAR_LOGIN_RATE_LIMIT_REDIS_PASSWORD: ${QARAR_LOGIN_RATE_LIMIT_REDIS_PASSWORD}
+      QARAR_LOGIN_RATE_LIMIT_REDIS_PORT: 6379
+      GOVERNANCE_V2_UI_ENABLED: "true"
+      OPENWA_ADMIN_BASE_URL: http://openwa:2785
+      OPENWA_API_KEY_FILE: /run/openwa-data/.api-key
+      OPENWA_SESSION_NAME: ${OPENWA_SESSION_NAME}
+      QARAR_UPLOAD_SCAN_ADAPTER: clamav-internal
+      QARAR_UPLOAD_SCAN_HOST: clamav
+      QARAR_UPLOAD_SCAN_MAX_BYTES: 26214400
+      QARAR_UPLOAD_SCAN_PORT: 3310
+      QARAR_UPLOAD_SCAN_REQUIRED: "true"
+      QARAR_UPLOAD_SCAN_TIMEOUT_MS: 30000
+    ports:
+      - "127.0.0.1:${QARAR_DASHBOARD_PORT:-3100}:3000"
+    networks: [supabase, openwa, upload_scanner]
+    volumes:
+      - openwa_data:/run/openwa-data:ro
+    mem_limit: 768m
+    restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  notification-worker:
+    image: node:22-alpine
+    container_name: qarar-prod-notification-worker
+    working_dir: /workspace/services/notification-worker
+    command: npm start
+    environment:
+      QARAR_SUPABASE_URL: http://kong:8000
+      QARAR_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      QARAR_APP_URL: ${APP_ORIGIN}
+      OPENWA_BASE_URL: http://openwa:2785
+      OPENWA_SESSION_ID: ${OPENWA_SESSION_NAME}
+      OPENWA_API_KEY_FILE: /run/openwa-data/.api-key
+      NOTIFICATION_WORKER_INTERVAL_MS: 5000
+      NOTIFICATION_WORKER_BATCH_SIZE: 25
+    networks: [supabase, openwa]
+    volumes:
+      - ../..:/workspace:ro
+      - openwa_data:/run/openwa-data:ro
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logs
+
+  openwa:
+    image: ${QARAR_OPENWA_IMAGE}
+    container_name: qarar-prod-openwa
+    env_file: ./.env.openwa
+    networks: [openwa]
+    volumes:
+      - openwa_data:/app/data
+    shm_size: 1g
+    mem_limit: 1g
+    restart: unless-stopped
+    logging: *logs
+
+  clamav:
+    image: clamav/clamav:1.4.5_base-debian13-slim
+    container_name: qarar-prod-clamav
+    init: true
+    environment:
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_CONF_TCPAddr: "0.0.0.0"
+      CLAMD_CONF_TCPSocket: "3310"
+      CLAMD_CONF_StreamMaxLength: 26214400
+      CLAMD_CONF_MaxFileSize: 26214400
+      CLAMD_CONF_MaxScanSize: 26214400
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_MaxRecursion: "10"
+      CLAMD_CONF_MaxFiles: "1000"
+      CLAMD_CONF_ReadTimeout: "15"
+      CLAMD_CONF_CommandReadTimeout: "5"
+    networks: [upload_scanner]
+    volumes:
+      - clamav_db:/var/lib/clamav
+    mem_limit: 1536m
+    restart: unless-stopped
+    logging: *logs
+
+networks:
+  supabase:
+    external: true
+    name: qarar-prod_default
+  openwa:
+    name: qarar-prod-openwa
+  upload_scanner:
+    name: qarar-prod-upload-scanner
+
+volumes:
+  openwa_data:
+    name: qarar-prod-openwa-data
+  clamav_db:
+    name: qarar-prod-clamav-db

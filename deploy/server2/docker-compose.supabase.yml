@@ -1,0 +1,75 @@
+# Production on the second server (decision of 13 December 2026).
+# Layered over supabase/docker/docker-compose.yml:
+#   docker compose -f supabase/docker/docker-compose.yml -f deploy/server2/docker-compose.supabase.yml \
+#     --env-file deploy/server2/.env.production up -d
+# Nothing here publishes a port: Docker bypasses ufw, so the only way in is the host nginx
+# talking to the dashboard on 127.0.0.1 (see docker-compose.app.yml).
+name: qarar-prod
+
+x-mem: &small
+  mem_limit: 256m
+
+services:
+  db:
+    container_name: qarar-prod-db
+    ports: !reset []
+    mem_limit: 1536m
+  db-migrate:
+    container_name: qarar-prod-migrations
+    environment:
+      QARAR_APPLY_SEED: "false"
+  auth:
+    container_name: qarar-prod-auth
+    <<: *small
+  rest:
+    container_name: qarar-prod-rest
+    <<: *small
+  realtime:
+    container_name: qarar-prod-realtime
+    mem_limit: 384m
+  storage:
+    container_name: qarar-prod-storage
+    <<: *small
+  imgproxy:
+    container_name: qarar-prod-imgproxy
+    <<: *small
+  meta:
+    container_name: qarar-prod-meta
+    <<: *small
+  functions:
+    container_name: qarar-prod-functions
+    mem_limit: 384m
+  mail:
+    container_name: qarar-prod-mail
+    ports: !reset []
+    mem_limit: 64m
+  login-rate-limit-redis:
+    container_name: qarar-prod-login-rate-limit-redis
+    mem_limit: 64m
+  supavisor:
+    container_name: qarar-prod-pooler
+    ports: !reset []
+    mem_limit: 384m
+  kong:
+    container_name: qarar-prod-kong
+    ports: !reset []
+    mem_limit: 768m
+    depends_on: !override
+      db-migrate:
+        condition: service_completed_successfully
+      login-rate-limit-redis:
+        condition: service_healthy
+
+  # Development tooling: never started in production.
+  studio:
+    profiles: [disabled]
+  analytics:
+    profiles: [disabled]
+  vector:
+    profiles: [disabled]
+
+volumes:
+  qarar-db-data:
+    name: qarar-prod-db-data
+  qarar-storage-data:
+    name: qarar-prod-storage-data
