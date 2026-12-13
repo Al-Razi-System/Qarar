@@ -65,6 +65,12 @@ do $$ declare r record; begin
   end loop;
 end $$;
 delete from qarar_governance.user_notifications n where n.source_id in (select id from repair_targets);
+-- Delivery attempts hang off deliveries, which hang off the outbox: remove them first. The first run
+-- (12 December) missed this level and left 15 orphaned attempts, removed on 13 December.
+delete from qarar_governance.notification_delivery_attempts a
+  using qarar_governance.notification_deliveries d
+  where a.delivery_id = d.id and a.organization_id = d.organization_id
+    and d.outbox_event_id in (select id from repair_notifications);
 do $$ declare r record; begin
   for r in select c.conrelid::regclass child, a.attname col from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1]
     where c.contype='f' and c.confrelid='qarar_governance.notification_outbox'::regclass loop
@@ -76,14 +82,20 @@ delete from qarar_governance.notification_outbox where id in (select id from rep
 delete from qarar_governance.user_notifications n where exists (select 1 from repair_targets t where n.link_path like '%'||t.id||'%');
 delete from qarar_governance.oversight_violations v where v.subject_id in (select id from repair_targets);
 set local session_replication_role = origin;
--- Prove nothing dangles: every foreign key into a deleted table still resolves.
-do $$ declare r record; n bigint; begin
-  for r in select c.conrelid::regclass child, a.attname col, c.confrelid::regclass parent from pg_constraint c
-    join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1]
-    where c.contype='f' and c.confrelid in (select distinct tbl from repair_targets) and array_length(c.conkey,1)=1
-      and (select attname from pg_attribute where attrelid=c.confrelid and attnum=c.confkey[1])='id' loop
-    execute format('select count(*) from %s x where x.%I is not null and not exists (select 1 from %s p where p.id=x.%I)', r.child, r.col, r.parent, r.col) into n;
-    if n > 0 then raise exception 'dangling reference %.% -> % (% rows)', r.child, r.col, r.parent, n; end if;
+-- Prove nothing dangles: every Qarar foreign key, single- or multi-column, still resolves.
+-- Deletes above ran with triggers off, so the database itself did not check this.
+do $$ declare r record; n bigint; cond text; nonnull text; begin
+  for r in select c.conname, c.conrelid, c.confrelid, c.conkey, c.confkey from pg_constraint c
+    join pg_namespace ns on ns.oid=c.connamespace where c.contype='f' and ns.nspname like 'qarar%' loop
+    select string_agg(format('x.%I = p.%I', a.attname, b.attname), ' and '),
+           string_agg(format('x.%I is not null', a.attname), ' and ')
+      into cond, nonnull
+      from unnest(r.conkey, r.confkey) k(ck, pk)
+      join pg_attribute a on a.attrelid=r.conrelid and a.attnum=k.ck
+      join pg_attribute b on b.attrelid=r.confrelid and b.attnum=k.pk;
+    execute format('select count(*) from %s x where %s and not exists (select 1 from %s p where %s)',
+      r.conrelid::regclass, nonnull, r.confrelid::regclass, cond) into n;
+    if n > 0 then raise exception 'dangling reference % on % (% rows)', r.conname, r.conrelid::regclass, n; end if;
   end loop;
 end $$;
 commit;
