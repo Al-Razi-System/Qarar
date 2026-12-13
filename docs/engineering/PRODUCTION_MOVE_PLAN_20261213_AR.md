@@ -52,3 +52,30 @@ notification-worker، redis (حد الدخول)، clamav (فحص المرفقا�
 
 ## الرجوع
 حتى تأكيد نجاح النقل يبقى التطوير بنفس البيانات متوقفًا عن الكتابة؛ الرجوع = إعادة DNS.
+
+## الحالة — 13 ديسمبر 2026 (بروفة ناجحة)
+- السيرفر الثاني `62.171.146.203`: مستخدم `qarar` بمفتاح `~/.ssh/id_ed25519_qarar_prod`، Docker من حزم Ubuntu،
+  المصدر في `/home/qarar/qarar`، الأسرار في `deploy/server2/.env.production` و`.env.openwa` (خارج git، 600).
+- ملفات التشغيل: `deploy/server2/docker-compose.supabase.yml` و`docker-compose.app.yml`؛ الاستعادة
+  `deploy/server2/restore-from-dev.sh`؛ موقع nginx `deploy/server2/nginx-qarar.conf`؛ النسخ اليومي `backup-daily.sh` (cron 02:40، 14 يومًا).
+- أسرار جديدة للإنتاج (JWT، المفاتيح، كلمة مرور القاعدة، مفاتيح الدخول والتفعيل). مفاتيح التشفير ذات الحالة
+  (vault/realtime/pg-meta) تبقى كما في التطوير لأن البيانات المنسوخة تعتمد عليها.
+- البروفة: استعادة نسخة التطوير بلا أخطاء، الترحيلات لم تجد ما تطبّقه، الأعداد مطابقة (414/404/2/21)،
+  الدخول الفعلي عبر الواجهة نجح. واتساب وعامل الإشعارات متوقفان عمدًا حتى ليلة النقل.
+- اكتُشف أثناء البروفة: 15 محاولة إرسال يتيمة خلّفها حذف الاجتماع التجريبي؛ أُزيلت من التطوير (نسخة في
+  `backups/orphan-delivery-attempts-20261213.csv`) وصُحّح سكربت الحذف وفحصه.
+- nginx: موقع مستقل لـ qarar على 443 فقط، والجدار يسمح بـ 443 من نطاقات Cloudflare فقط. Frappe لم يتغير.
+- الشهادة الحالية مؤقتة ذاتية التوقيع (30 يومًا): تعمل فقط إن كان وضع SSL في Cloudflare «Full».
+  لوضع «Full (strict)» تُنسخ شهادة prideidea إلى `/etc/nginx/ssl/qarar/cert.pem` و`key.pem`.
+
+## ليلة النقل (≈ 30 دقيقة)
+1. على السيرفر الحالي: إيقاف `qarar-dashboard-dev` و`qarar-dashboard-live` و`qarar-notification-worker-dev`
+   و`qarar-openwa-test` (لا كتابة ولا رسائل).
+2. dump نهائي + roles + storage (الأوامر في رأس `restore-from-dev.sh`)، ونسخ مجلد بيانات واتساب
+   (`qarar-openwa-test-data`) إلى الحجم `qarar-prod-openwa-data`.
+3. على السيرفر الثاني: `sh deploy/server2/restore-from-dev.sh ~/restore` ثم
+   `docker compose -f deploy/server2/docker-compose.app.yml --env-file deploy/server2/.env.production up -d`.
+4. مقارنة الأعداد، تجربة دخول، فحص جلسة واتساب ورسالة تجريبية لرقم المالك.
+5. تحويل سجل qarar.prideidea.com في Cloudflare إلى `62.171.146.203`.
+6. devqarar يبقى متوقفًا حتى يُعاد بناؤه ببيانات تجريبية؛ الرجوع = إعادة DNS وتشغيل حاويات السيرفر الحالي.
+7. بعد الاستقرار: سحب `NOPASSWD` من `/etc/sudoers.d/qarar`، ونسخ `~/backups` خارج السيرفر الثاني.
