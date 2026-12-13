@@ -52,4 +52,7 @@ i=0; while [ "$(docker inspect -f '{{.State.Status}}' qarar-prod-migrations 2>/d
 code=$(docker inspect -f '{{.State.ExitCode}}' qarar-prod-migrations)
 docker logs qarar-prod-migrations 2>&1 | grep -E '^Applying|Skipping development seed|mismatch|absent' || true
 [ "$code" = "0" ] || { echo "migration runner failed ($code)" >&2; exit 1; }
+# The wipe above recreated the stack network; application containers must be recreated to join it.
+echo "== application services"
+docker compose -f deploy/server2/docker-compose.app.yml --env-file deploy/server2/.env.production up -d --force-recreate
 echo "== done"
