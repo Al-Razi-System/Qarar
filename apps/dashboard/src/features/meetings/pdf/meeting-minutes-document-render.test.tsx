@@ -111,3 +111,12 @@ it("leaves a blank line above every topic", () => {
   const marginTop = (topic?.style.flat().find((style) => style && typeof style === "object" && "marginTop" in style) as { marginTop: number }).marginTop;
   expect(marginTop).toBeGreaterThanOrEqual(24);
 });
+
+it("sets right to left on every piece of printed text, so a wrapped line ending in a Latin word keeps its period at the end", () => {
+  const draft = { ...minutes, approvals: [], content_final: "qarar:markdown:v1\n**الحيثيات:** تم استعراض المحضر السابق للاجتماع كملف pdf.\n\nفقرة فيها **عريض** وعادي" } as unknown as MeetingMinutes;
+  const pieces = printed(MeetingMinutesDocument({ meeting, minutes: draft, letterhead: "x", draft: true }))
+    .filter((entry) => /الحيثيات|كملف pdf|عريض|فقرة فيها/.test(entry.text));
+  expect(pieces.length).toBeGreaterThanOrEqual(3);
+  // The piece's own style, not a parent's: react-pdf does not pass direction down to nested text.
+  for (const piece of pieces) expect([piece.style.at(-1)].flat().some((style) => (style as { direction?: string } | undefined)?.direction === "rtl")).toBe(true);
+});

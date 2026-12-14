@@ -17,37 +17,40 @@ Font.registerHyphenationCallback((word) => [word]);
 // The university letterhead is the page: its header and footer bands frame the text area.
 const PAGE = { width: 595.28, height: 841.89 };
 const c = { navy: "#0b3a6b", blue: "#0b63b6", ink: "#1b2a3b", muted: "#5d6f82", line: "#b9c8d8", soft: "#eaf1f8" };
+// Every text style, inline pieces included, says it is right to left: react-pdf takes a paragraph's direction
+// from its first piece of text and otherwise lays it out left to right, so in «الحيثيات: … كملف pdf.» the
+// wrapped line ending in "pdf." opened with "pdf." instead.
 const s = StyleSheet.create({
   page: { fontFamily: "QararArabic", fontSize: 10, color: c.ink, paddingTop: 132, paddingBottom: 128, paddingHorizontal: 48, direction: "rtl" },
   background: { position: "absolute", top: 0, left: 0, width: PAGE.width, height: PAGE.height },
-  title: { marginTop: 4, marginBottom: 12, fontSize: 15, fontWeight: 700, color: c.navy, textAlign: "center", lineHeight: 1.6, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: c.blue },
+  title: { direction: "rtl", marginTop: 4, marginBottom: 12, fontSize: 15, fontWeight: 700, color: c.navy, textAlign: "center", lineHeight: 1.6, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: c.blue },
   noticesHeading: { marginTop: 22, marginBottom: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line },
-  noticesHeadingText: { fontSize: 10.5, fontWeight: 700, color: "#7a4e00", textAlign: "right", lineHeight: 1.6 },
+  noticesHeadingText: { direction: "rtl", fontSize: 10.5, fontWeight: 700, color: "#7a4e00", textAlign: "right", lineHeight: 1.6 },
   notice: { marginBottom: 8, borderWidth: 1, borderColor: "#e0b45a", backgroundColor: "#fff8e8", paddingVertical: 5, paddingHorizontal: 8 },
-  noticeText: { fontSize: 9, lineHeight: 1.7, color: "#5a3d06", textAlign: "right" },
-  paragraph: { marginTop: 6, fontSize: 10, lineHeight: 1.9, textAlign: "right" },
+  noticeText: { direction: "rtl", fontSize: 9, lineHeight: 1.7, color: "#5a3d06", textAlign: "right" },
+  paragraph: { direction: "rtl", marginTop: 6, fontSize: 10, lineHeight: 1.9, textAlign: "right" },
   listItem: { flexDirection: "row-reverse", marginTop: 3, gap: 6 },
-  bullet: { width: 8, fontSize: 10, lineHeight: 1.8, color: c.blue, textAlign: "center" },
-  listText: { flex: 1, fontSize: 10, lineHeight: 1.8, textAlign: "right" },
-  bold: { fontWeight: 700, color: c.navy },
-  quote: { marginTop: 8, paddingVertical: 5, paddingHorizontal: 10, fontSize: 10, lineHeight: 1.85, textAlign: "right", color: c.muted, backgroundColor: c.soft, borderRightWidth: 3, borderRightColor: c.blue },
+  bullet: { direction: "rtl", width: 8, fontSize: 10, lineHeight: 1.8, color: c.blue, textAlign: "center" },
+  listText: { direction: "rtl", flex: 1, fontSize: 10, lineHeight: 1.8, textAlign: "right" },
+  bold: { direction: "rtl", fontWeight: 700, color: c.navy },
+  quote: { direction: "rtl", marginTop: 8, paddingVertical: 5, paddingHorizontal: 10, fontSize: 10, lineHeight: 1.85, textAlign: "right", color: c.muted, backgroundColor: c.soft, borderRightWidth: 3, borderRightColor: c.blue },
   rule: { marginTop: 10, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: c.line },
-  number: { width: 16, fontSize: 10, lineHeight: 1.8, color: c.navy, fontWeight: 700, textAlign: "center" },
+  number: { direction: "rtl", width: 16, fontSize: 10, lineHeight: 1.8, color: c.navy, fontWeight: 700, textAlign: "center" },
   draftMark: { position: "absolute", top: 118, left: 48, fontSize: 8, color: "#7a4e00", borderWidth: 1, borderColor: "#e0b45a", backgroundColor: "#fff8e8", paddingVertical: 2, paddingHorizontal: 6 },
   tableHead: { flexDirection: "row-reverse", backgroundColor: c.navy, marginTop: 8 },
-  th: { paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, fontWeight: 700, color: "#ffffff", textAlign: "right" },
+  th: { direction: "rtl", paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, fontWeight: 700, color: "#ffffff", textAlign: "right" },
   tr: { flexDirection: "row-reverse", borderBottomWidth: 1, borderBottomColor: c.line, borderLeftWidth: 1, borderLeftColor: c.line, borderRightWidth: 1, borderRightColor: c.line },
-  td: { paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5, lineHeight: 1.6, textAlign: "right" },
-  h2: { marginTop: 2, marginBottom: 6, fontSize: 14, fontWeight: 700, color: c.navy, textAlign: "right", paddingBottom: 4, borderBottomWidth: 1.5, borderBottomColor: c.blue },
-  h3: { marginTop: 14, marginBottom: 2, paddingVertical: 4, paddingHorizontal: 9, fontSize: 11.5, fontWeight: 700, color: c.navy, textAlign: "right", backgroundColor: c.soft, borderRightWidth: 4, borderRightColor: c.blue },
-  topic: { marginTop: 28, paddingBottom: 3, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right", borderBottomWidth: 1, borderBottomColor: c.line, lineHeight: 1.7 },
-  labelled: { marginTop: 5, fontSize: 10, lineHeight: 1.85, textAlign: "right" },
-  signHeading: { marginTop: 22, fontSize: 11, fontWeight: 700, color: c.navy, textAlign: "right" },
+  td: { direction: "rtl", paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5, lineHeight: 1.6, textAlign: "right" },
+  h2: { direction: "rtl", marginTop: 2, marginBottom: 6, fontSize: 14, fontWeight: 700, color: c.navy, textAlign: "right", paddingBottom: 4, borderBottomWidth: 1.5, borderBottomColor: c.blue },
+  h3: { direction: "rtl", marginTop: 14, marginBottom: 2, paddingVertical: 4, paddingHorizontal: 9, fontSize: 11.5, fontWeight: 700, color: c.navy, textAlign: "right", backgroundColor: c.soft, borderRightWidth: 4, borderRightColor: c.blue },
+  topic: { direction: "rtl", marginTop: 28, paddingBottom: 3, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right", borderBottomWidth: 1, borderBottomColor: c.line, lineHeight: 1.7 },
+  labelled: { direction: "rtl", marginTop: 5, fontSize: 10, lineHeight: 1.85, textAlign: "right" },
+  signHeading: { direction: "rtl", marginTop: 22, fontSize: 11, fontWeight: 700, color: c.navy, textAlign: "right" },
   signRow: { flexDirection: "row-reverse", justifyContent: "space-around", marginTop: 8, gap: 10 },
   signCell: { flex: 1, alignItems: "center", paddingTop: 4 },
-  signName: { fontSize: 10, fontWeight: 700, textAlign: "center" },
-  signDate: { marginTop: 2, fontSize: 7.5, color: c.muted, textAlign: "center" },
-  code: { marginTop: 14, fontSize: 7, color: c.muted, textAlign: "left" },
+  signName: { direction: "rtl", fontSize: 10, fontWeight: 700, textAlign: "center" },
+  signDate: { direction: "rtl", marginTop: 2, fontSize: 7.5, color: c.muted, textAlign: "center" },
+  code: { direction: "rtl", marginTop: 14, fontSize: 7, color: c.muted, textAlign: "left" },
   pageNumber: { position: "absolute", bottom: 112, left: 0, right: 0, fontSize: 8, color: c.muted, textAlign: "center" },
 });
 
@@ -100,6 +103,7 @@ function columnWidths(block: Extract<MinutesBlock, { type: "table" }>) {
 const points = (pixels: number) => Math.round(pixels * 0.625 * 10) / 10;
 function runStyle(run: MinutesRun) {
   return {
+    direction: "rtl" as const,
     ...(run.bold ? s.bold : {}),
     ...(run.color ? { color: run.color } : {}),
     ...(run.background ? { backgroundColor: run.background } : {}),
@@ -148,20 +152,20 @@ function SignatureCell({ approval, approvedAt }: { approval: MinuteApproval; app
   // The chair approved before this attendee signed: the cell says so instead of showing a signature.
   if (approval.approval_status !== "approved") return <View style={s.signCell}>
     <Text style={s.signName}>{`\u200F${approval.name_ar ?? ""}\u200F`}</Text>
-    <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}><Text style={{ fontSize: 8, color: c.muted }}>{rtl("لم يوقّع حتى تاريخ الاعتماد")}</Text></View>
+    <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}><Text style={{ direction: "rtl", fontSize: 8, color: c.muted }}>{rtl("لم يوقّع حتى تاريخ الاعتماد")}</Text></View>
     <Text style={s.signDate}>{" "}</Text>
   </View>;
   const late = Boolean(approvedAt && approval.signed_at && new Date(approval.signed_at).getTime() > new Date(approvedAt).getTime());
   return <View style={s.signCell}>
     <Text style={s.signName}>{`\u200F${approval.name_ar ?? ""}\u200F`}</Text>
-    <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}>{approval.signature_strokes?.length ? <SignatureMark strokes={approval.signature_strokes} /> : <Text style={{ fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>}</View>
+    <View style={{ height: 50, justifyContent: "center", alignItems: "center" }}>{approval.signature_strokes?.length ? <SignatureMark strokes={approval.signature_strokes} /> : <Text style={{ direction: "rtl", fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>}</View>
     <Text style={s.signDate}>{late ? rtl(`وقّع بعد الاعتماد: ${formatDateTime(approval.signed_at)}`) : `\u200F${formatDateTime(approval.signed_at)}`}</Text>
   </View>;
 }
 
 function SignatureMark({ strokes }: { strokes: SignatureStrokes }) {
   const paths = fitSignature(strokes, 150, 45, 3);
-  if (!paths.length) return <Text style={{ fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>;
+  if (!paths.length) return <Text style={{ direction: "rtl", fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>;
   return <Svg width={150} height={45} viewBox="0 0 150 45">{paths.map((points, index) => <Path key={index} d={points.map(([x, y], pointIndex) => `${pointIndex === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ")} stroke={c.navy} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}</Svg>;
 }
 function fitSignature(strokes: SignatureStrokes, width: number, height: number, padding: number) {
