@@ -40,7 +40,7 @@ const s = StyleSheet.create({
   td: { paddingVertical: 4, paddingHorizontal: 7, fontSize: 9.5, lineHeight: 1.6, textAlign: "right" },
   h2: { marginTop: 2, marginBottom: 6, fontSize: 14, fontWeight: 700, color: c.navy, textAlign: "right", paddingBottom: 4, borderBottomWidth: 1.5, borderBottomColor: c.blue },
   h3: { marginTop: 14, marginBottom: 2, paddingVertical: 4, paddingHorizontal: 9, fontSize: 11.5, fontWeight: 700, color: c.navy, textAlign: "right", backgroundColor: c.soft, borderRightWidth: 4, borderRightColor: c.blue },
-  topic: { marginTop: 12, paddingBottom: 3, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right", borderBottomWidth: 1, borderBottomColor: c.line, lineHeight: 1.7 },
+  topic: { marginTop: 28, paddingBottom: 3, fontSize: 10.5, fontWeight: 700, color: c.navy, textAlign: "right", borderBottomWidth: 1, borderBottomColor: c.line, lineHeight: 1.7 },
   labelled: { marginTop: 5, fontSize: 10, lineHeight: 1.85, textAlign: "right" },
   signHeading: { marginTop: 22, fontSize: 11, fontWeight: 700, color: c.navy, textAlign: "right" },
   signRow: { flexDirection: "row-reverse", justifyContent: "space-around", marginTop: 8, gap: 10 },
@@ -80,8 +80,12 @@ export function MeetingMinutesDocument({ meeting, minutes, letterhead, draft = f
   </Document>;
 }
 
-/** A closing right-to-left mark keeps trailing punctuation at the end of an Arabic line instead of the start (react-pdf resolves it as left-to-right). */
-const rtl = (value: string) => `${value}\u200F`;
+/**
+ * Right-to-left marks on both sides: react-pdf takes a line's direction from its first strong character, so a line
+ * that opens with a number ("1- م. أسامه") was laid out left to right with the number thrown to the end, and
+ * trailing punctuation drifted to the start. The opening mark makes every line right to left.
+ */
+const rtl = (value: string) => `\u200F${value}\u200F`;
 
 function columnWidths(block: Extract<MinutesBlock, { type: "table" }>) {
   const weights = block.header.map((_, column) => {
@@ -106,7 +110,7 @@ function runStyle(run: MinutesRun) {
 /** Formatted text as nested runs, or the plain words when nothing was formatted. */
 function inline(text: string, runs?: MinutesRun[]) {
   if (!runs?.length) return rtl(text);
-  return runs.map((run, index) => <Text key={index} style={runStyle(run)}>{index === runs.length - 1 ? rtl(run.text) : run.text}</Text>);
+  return runs.map((run, index) => <Text key={index} style={runStyle(run)}>{`${index === 0 ? "\u200F" : ""}${run.text}${index === runs.length - 1 ? "\u200F" : ""}`}</Text>);
 }
 
 function Block({ block }: { block: MinutesBlock }) {
