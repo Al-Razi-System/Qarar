@@ -72,6 +72,19 @@ describe("AppShell header menus", () => {
     expect(screen.queryByRole("dialog", { name: "الإشعارات" })).not.toBeInTheDocument();
   });
 
+  it("hides the closed mobile drawer outright instead of only sliding it off-screen", () => {
+    const { container } = render(<AppShell access={baseAccess}><div>المحتوى</div></AppShell>);
+    const drawer = container.querySelector("aside") as HTMLElement;
+    expect(drawer.className).toMatch(/\binvisible\b/);
+    fireEvent.click(screen.getByRole("button", { name: "فتح القائمة" }));
+    expect(drawer.className).not.toMatch(/\binvisible\b/);
+    fireEvent.click(within(drawer).getByRole("button", { name: "إغلاق القائمة" }));
+    expect(drawer.className).toMatch(/\binvisible\b/);
+    fireEvent.click(screen.getByRole("button", { name: "فتح القائمة" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(drawer.className).toMatch(/\binvisible\b/);
+  });
+
   it("keeps the header above the live room's own sticky bars", () => {
     const { container } = render(<AppShell access={baseAccess}><div>المحتوى</div></AppShell>);
     expect(container.querySelector("header")?.className).toMatch(/\bz-40\b/);

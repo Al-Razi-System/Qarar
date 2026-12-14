@@ -19,7 +19,9 @@ import { readSavedSignature, writeSavedSignature, type SavedSignature } from "@/
 
 type ReturnDecision = "accept" | "reject";
 
-export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn, onAdoptDecisionWording }: {
+export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn, onAdoptDecisionWording, saveStatus }: {
+  /** Where the written text stands relative to the server, shown beside the save action. */
+  saveStatus?: React.ReactNode;
   meeting: MeetingDetail; minutes: MeetingMinutes | null; text: string; loading: boolean;
   onTextChange: (value: string) => void; onGenerate: () => void; onSave: () => void; onSubmit: () => void;
   onSign: (approval: MinuteApproval, signature: SignatureStrokes) => Promise<void>;
@@ -116,6 +118,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         <Card className="rounded-q-card border border-q-primary bg-q-surface-2/50 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-q-caption font-bold text-q-text">تجهيز المسودة من سجل الجلسة</h4><p className="mt-1 text-q-caption leading-5 text-q-text-2">يجمع الحضور المعتمد والبنود بالترتيب وملخص النتائج. هذه خطوة منظمة تمهّد لإرسال المحتوى إلى خدمة الذكاء الاصطناعي عند ربطها، ولا تدّعي توليدًا ذكيًا حاليًا.</p></div><Button variant="primary" type="submit" onClick={() => plainMinutesText(text).length > 0 ? setConfirmingGenerate(true) : onGenerate()} disabled={loading} className="flex items-center gap-2 rounded-q-control px-4 py-2.5 font-bold disabled:opacity-40"><Sparkles size={15} />تجهيز مسودة من بيانات الجلسة</Button></div></Card>
         <InstructionEditor label="نص المحضر الذي سيراجعه الحاضرون" optional={false} tall tables limit={200000} value={text} onChange={onTextChange} hint="حرّر المحضر بالتنسيق الذي تريده: العناوين والجداول والقوائم. يُثبَّت التنسيق كما تراه." placeholder="جهّز المسودة من بيانات الجلسة أو اكتب المحضر هنا..." />
         <div className="flex flex-wrap gap-2"><Button variant="secondary" type="submit" onClick={onSave} disabled={loading || plainMinutesText(text).length < 20} className="flex items-center gap-2 rounded-q-control border px-4 py-2.5 font-bold disabled:opacity-40"><PenLine size={14} />حفظ المسودة</Button><Button variant="ghost" type="submit" onClick={onSubmit} disabled={loading || !minutes?.id || plainMinutesText(text).length < 20 || staleDecisions.length > 0} className="flex items-center gap-2 rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40"><Send size={14} />تثبيت النسخة وإرسالها لجميع الحاضرين</Button></div>
+        {saveStatus}
         {staleDecisions.length > 0 && <StaleDecisionsPanel decisions={staleDecisions} text={text} canReword={Boolean(minutes?.viewer_can_edit_decisions && onAdoptDecisionWording)} busy={loading} onAdopt={onAdoptDecisionWording} />}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 

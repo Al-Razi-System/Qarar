@@ -9,3 +9,7 @@
 .content code { background:var(--q-surface-2); border-radius:var(--q-radius-control); padding:4px; }
 .content table { display:block; overflow:auto; border-collapse:collapse; max-width:100%; }.content th,.content td { border:1px solid var(--q-border); padding:8px 12px; }
 .content hr { margin:24px 0; border:0; border-top:1px solid var(--q-border); }
+.content s,.content del { text-decoration:line-through; }.content mark { background:var(--q-warning-soft); color:inherit; }
+.content span[style*="background-color"] { border-radius:3px; padding-block:1px; }
+.content th { background:var(--q-surface-2); font-weight:700; }
+.content ul:has(input[type=checkbox]),.content ul[data-type=taskList] { list-style:none; padding-inline-start:4px; }
