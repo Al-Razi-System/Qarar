@@ -3,6 +3,12 @@ begin;
 create extension if not exists pgtap;
 select plan(21);
 
+-- The claim takes the oldest available event in the whole outbox. Events already waiting in a shared database (a seeded or
+-- restored one) would be claimed before this test's own, so they are put out of reach for the length of this transaction.
+set local session_replication_role = replica;
+update qarar_governance.notification_outbox set available_at = now() + interval '1 day' where status in ('pending', 'failed');
+set local session_replication_role = origin;
+
 insert into qarar_core.organizations(id, code, name_ar)
 values ('f8000000-0000-0000-0000-000000000001', 'outbox-ops', 'Outbox operations tenant');
 
