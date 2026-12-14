@@ -9,7 +9,7 @@ import { MeetingMinutesDocument } from "@/features/meetings/pdf/meeting-minutes-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, context: { params: Promise<{ meetingId: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ meetingId: string }> }) {
   try {
     const { meetingId } = await context.params;
     const [meeting, minutes, letterheadBuffer] = await Promise.all([
@@ -17,6 +17,20 @@ export async function GET(_request: Request, context: { params: Promise<{ meetin
       qararRpc<MeetingMinutes>("get_meeting_minutes", { p_meeting_id: meetingId }),
       readFile(path.join(process.cwd(), "public/brand/razi-letterhead.png")),
     ]);
+    // The writer's preview: the saved draft on the same letterhead and through the same renderer as the
+    // official file, marked as a draft and without signatures. Only whoever may edit the minutes sees it.
+    if (new URL(request.url).searchParams.get("draft") === "1") {
+      if (meeting.status !== "waiting_for_minutes" || !minutes.viewer_can_edit) {
+        return Response.json({ error: { message: "معاينة المسودة متاحة لمن يحرر المحضر قبل إرساله للمصادقة." } }, { status: 403 });
+      }
+      if (!minutes.content_draft?.trim()) return Response.json({ error: { message: "لا توجد مسودة محفوظة لمعاينتها بعد." } }, { status: 409 });
+      const preview = { ...minutes, content_final: minutes.content_draft, approvals: [], approved_at: null, approval_basis: null, final_content_hash: null } as unknown as MeetingMinutes;
+      const draftPdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: preview, letterhead: `data:image/png;base64,${letterheadBuffer.toString("base64")}`, draft: true }) as Parameters<typeof renderToBuffer>[0]);
+      return new Response(new Uint8Array(draftPdf), { headers: {
+        "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="minutes-draft-preview.pdf"',
+        "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0",
+      } });
+    }
     if (!["closed", "archived"].includes(meeting.status) || minutes.status !== "approved" || !minutes.content_final) {
       return Response.json({ error: { message: "لا يمكن تصدير المحضر قبل اكتمال المصادقات وإغلاق الاجتماع." } }, { status: 409 });
     }

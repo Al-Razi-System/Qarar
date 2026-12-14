@@ -175,6 +175,13 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
   /** Before a manual action on the minutes, let a save in flight finish so versions do not collide. */
   async function settleAutosave() { cancelTimer(); if (savingRef.current) await savingRef.current.catch(() => undefined); }
 
+  /** Before the PDF preview: whatever is on screen is saved, and the answer says whether it was. */
+  async function prepareForPreview() {
+    await settleAutosave();
+    if (dirtyRef.current) await autosaveNow();
+    return !dirtyRef.current;
+  }
+
   async function perform(action: () => Promise<unknown>, success: string) {
     setBusy(true); setNotice(null);
     try {
@@ -265,7 +272,7 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       </div>
     </div>}
 
-    <MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text={text} loading={loading || busy} onTextChange={changeText} saveStatus={<AutosaveStatus autosave={autosave} onKeepMine={() => void keepMyText()} onLoadSaved={() => void load(true, true)} />}
+    <MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text={text} loading={loading || busy} onTextChange={changeText} onPreparePreview={prepareForPreview} saveStatus={<AutosaveStatus autosave={autosave} onKeepMine={() => void keepMyText()} onLoadSaved={() => void load(true, true)} />}
       onGenerate={() => void perform(() => meetingRpc("generate_meeting_minutes_draft", { p_meeting_id: meeting.id }), "جُهزت مسودة منظمة من بيانات الجلسة.")}
       onSave={() => void perform(() => meetingRpc("save_meeting_minutes_draft", { p_meeting_id: meeting.id, p_content: text, p_expected_updated_at: minutes?.updated_at ?? null }), "حُفظت مسودة المحضر بنجاح.")}
       onSubmit={() => void perform(() => meetingRpc("submit_meeting_minutes", { p_meeting_id: meeting.id, p_content_final: text, p_expected_updated_at: minutes?.updated_at ?? null }), "ثُبتت النسخة النهائية وأُرسلت إلى جميع الحاضرين للمصادقة.")}

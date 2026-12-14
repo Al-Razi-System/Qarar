@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
-import { parseMinutesContent, type MinutesBlock } from "./minutes-content";
+import { parseMinutesContent, type MinutesBlock, type MinutesRun } from "./minutes-content";
 
 // Alexandria, the interface font, as two static instances. Noto Kufi Arabic is not shaped correctly
 // by react-pdf: initial ghain and khah vanish, yeh loses its dots and marks drift (1 December 2026).
@@ -30,6 +30,10 @@ const s = StyleSheet.create({
   bullet: { width: 8, fontSize: 10, lineHeight: 1.8, color: c.blue, textAlign: "center" },
   listText: { flex: 1, fontSize: 10, lineHeight: 1.8, textAlign: "right" },
   bold: { fontWeight: 700, color: c.navy },
+  quote: { marginTop: 8, paddingVertical: 5, paddingHorizontal: 10, fontSize: 10, lineHeight: 1.85, textAlign: "right", color: c.muted, backgroundColor: c.soft, borderRightWidth: 3, borderRightColor: c.blue },
+  rule: { marginTop: 10, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: c.line },
+  number: { width: 16, fontSize: 10, lineHeight: 1.8, color: c.navy, fontWeight: 700, textAlign: "center" },
+  draftMark: { position: "absolute", top: 118, left: 48, fontSize: 8, color: "#7a4e00", borderWidth: 1, borderColor: "#e0b45a", backgroundColor: "#fff8e8", paddingVertical: 2, paddingHorizontal: 6 },
   tableHead: { flexDirection: "row-reverse", backgroundColor: c.navy, marginTop: 8 },
   th: { paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, fontWeight: 700, color: "#ffffff", textAlign: "right" },
   tr: { flexDirection: "row-reverse", borderBottomWidth: 1, borderBottomColor: c.line, borderLeftWidth: 1, borderLeftColor: c.line, borderRightWidth: 1, borderRightColor: c.line },
@@ -48,7 +52,8 @@ const s = StyleSheet.create({
 });
 
 /** An official, printable record of the meeting on the university letterhead: the approved minutes text, then the signatures. */
-export function MeetingMinutesDocument({ meeting, minutes, letterhead }: { meeting: MeetingDetail; minutes: MeetingMinutes; letterhead: string }) {
+export function MeetingMinutesDocument({ meeting, minutes, letterhead, draft = false }: { meeting: MeetingDetail; minutes: MeetingMinutes; letterhead: string;
+  /** A preview of text still being written: marked on every page, with no signatures or approval lines. */ draft?: boolean }) {
   const blocks = parseMinutesContent(minutes.content_final ?? "");
   const approvals = minutes.approvals ?? [];
   const code = (minutes.final_content_hash ?? "").slice(0, 16).toUpperCase();
@@ -57,6 +62,7 @@ export function MeetingMinutesDocument({ meeting, minutes, letterhead }: { meeti
     <Page size="A4" style={s.page}>
       {/* eslint-disable-next-line jsx-a11y/alt-text -- React PDF Image does not expose an alt prop. */}
       <Image src={letterhead} style={s.background} fixed />
+      {draft && <Text style={s.draftMark} fixed>{rtl("معاينة مسودة غير معتمدة")}</Text>}
       {blocks.map((block, index) => <View key={index} wrap={block.type === "notice" ? false : undefined}>
         {block.type === "notice" && blocks[index - 1]?.type !== "notice" && <View style={s.noticesHeading}><Text style={s.noticesHeadingText}>{rtl("تنبيهات على انعقاد الاجتماع")}</Text></View>}
         <Block block={block} />
@@ -86,22 +92,42 @@ function columnWidths(block: Extract<MinutesBlock, { type: "table" }>) {
   return weights.map((weight) => weight === 0 ? { width: 40 } : { flex: weight });
 }
 
+/** The points a size chosen in the editor (in screen pixels) takes on paper; 16px is the 10pt body. */
+const points = (pixels: number) => Math.round(pixels * 0.625 * 10) / 10;
+function runStyle(run: MinutesRun) {
+  return {
+    ...(run.bold ? s.bold : {}),
+    ...(run.color ? { color: run.color } : {}),
+    ...(run.background ? { backgroundColor: run.background } : {}),
+    ...(run.size ? { fontSize: points(run.size) } : {}),
+    ...(run.underline || run.strike ? { textDecoration: run.underline && run.strike ? "underline line-through" as const : run.underline ? "underline" as const : "line-through" as const } : {}),
+  };
+}
+/** Formatted text as nested runs, or the plain words when nothing was formatted. */
+function inline(text: string, runs?: MinutesRun[]) {
+  if (!runs?.length) return rtl(text);
+  return runs.map((run, index) => <Text key={index} style={runStyle(run)}>{index === runs.length - 1 ? rtl(run.text) : run.text}</Text>);
+}
+
 function Block({ block }: { block: MinutesBlock }) {
   switch (block.type) {
     case "title": return <Text style={s.title}>{rtl(block.text)}</Text>;
     case "notice": return <View style={s.notice} wrap={false}><Text style={s.noticeText}>{rtl(block.text)}</Text></View>;
-    case "paragraph": return <Text style={s.paragraph}>{rtl(block.text)}</Text>;
+    case "paragraph": return <Text style={[s.paragraph, block.align ? { textAlign: block.align } : {}]}>{inline(block.text, block.runs)}</Text>;
+    case "quote": return <Text style={s.quote}>{inline(block.text, block.runs)}</Text>;
+    case "rule": return <View style={s.rule} />;
     case "heading": return block.level === 2
-      ? <Text style={s.h2} break={block.pageBreak} minPresenceAhead={60}>{rtl(block.text)}</Text>
-      : <Text style={s.h3} minPresenceAhead={80}>{rtl(block.text)}</Text>;
+      ? <Text style={[s.h2, block.align ? { textAlign: block.align } : {}]} break={block.pageBreak} minPresenceAhead={60}>{rtl(block.text)}</Text>
+      : <Text style={[s.h3, block.align ? { textAlign: block.align } : {}]} minPresenceAhead={80}>{rtl(block.text)}</Text>;
     case "labelled": return /^الموضوع/.test(block.label)
       ? <Text style={s.topic} minPresenceAhead={90}>{rtl(`${block.label}: ${block.text}`)}</Text>
-      : <Text style={s.labelled}><Text style={s.bold}>{block.label}: </Text>{rtl(block.text)}</Text>;
+      : <Text style={s.labelled}><Text style={s.bold}>{block.label}: </Text>{inline(block.text, block.runs)}</Text>;
     case "list": return <View>{block.items.map((item, index) => {
-      const split = /^([^:：]{1,16})[:：]\s*([\s\S]+)$/.exec(item);
+      const runs = block.runs?.[index];
+      const split = runs ? null : /^([^:：]{1,16})[:：]\s*([\s\S]+)$/.exec(item);
       return <View key={index} style={s.listItem} wrap={false}>
-        <Text style={s.bullet}>•</Text>
-        <Text style={s.listText}>{split ? <><Text style={s.bold}>{split[1]}: </Text>{rtl(split[2])}</> : rtl(item)}</Text>
+        {block.ordered ? <Text style={s.number}>{`${index + 1}.`}</Text> : <Text style={s.bullet}>•</Text>}
+        <Text style={s.listText}>{split ? <><Text style={s.bold}>{split[1]}: </Text>{rtl(split[2])}</> : inline(item, runs)}</Text>
       </View>;
     })}</View>;
     case "table": {

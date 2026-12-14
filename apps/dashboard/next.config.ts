@@ -4,7 +4,7 @@ const isProduction = process.env.NODE_ENV === "production";
 const scriptSource = isProduction ? "script-src 'self' 'unsafe-inline'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
 /** The site's content security policy; only the frame-ancestors directive differs between routes. */
 function contentSecurityPolicy(frameAncestors: "'none'" | "'self'") {
-  return `default-src 'self'; base-uri 'self'; frame-ancestors ${frameAncestors}; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; ${scriptSource}; connect-src 'self';${isProduction ? " upgrade-insecure-requests" : ""}`;
+  return `default-src 'self'; base-uri 'self'; frame-ancestors ${frameAncestors}; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; ${scriptSource}; connect-src 'self'; frame-src 'self' blob:;${isProduction ? " upgrade-insecure-requests" : ""}`;
 }
 /**
  * The routes that serve agenda files. The live meeting room shows them inside

@@ -34,3 +34,23 @@ it("still refuses a signed approval whose drawing is missing, whatever the basis
 it("refuses minutes that are not approved", async () => {
   expect((await serve({ status: "ready_for_approval", approvals: [signed] })).status).toBe(409);
 });
+
+function serveDraft(meetingStatus: string, minutes: Record<string, unknown>) {
+  rpc.mockImplementation(async (name: string) => name === "get_meeting_detail" ? { id: "m1", meeting_no: "MTG-2026-000002", status: meetingStatus } : { status: "draft", ...minutes });
+  return GET(new Request("http://localhost/x?draft=1"), { params: Promise.resolve({ meetingId: "m1" }) });
+}
+it("previews the saved draft for its editor, through the official renderer, marked as a draft and without signatures", async () => {
+  const { MeetingMinutesDocument } = await import("@/features/meetings/pdf/meeting-minutes-document");
+  const response = await serveDraft("waiting_for_minutes", { viewer_can_edit: true, content_draft: "مسودة المحضر", approvals: [signed] });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Disposition")).toMatch(/^inline/);
+  expect(vi.mocked(MeetingMinutesDocument).mock.lastCall?.[0]).toMatchObject({ draft: true, minutes: { content_final: "مسودة المحضر", approvals: [] } });
+});
+it("refuses the draft preview to someone who cannot edit the minutes, and once they have left the draft stage", async () => {
+  expect((await serveDraft("waiting_for_minutes", { viewer_can_edit: false, content_draft: "مسودة" })).status).toBe(403);
+  expect((await serveDraft("waiting_for_approval", { viewer_can_edit: true, content_draft: "مسودة" })).status).toBe(403);
+  expect(render).not.toHaveBeenCalled();
+});
+it("says there is nothing to preview before a draft is saved", async () => {
+  expect((await serveDraft("waiting_for_minutes", { viewer_can_edit: true, content_draft: "  " })).status).toBe(409);
+});

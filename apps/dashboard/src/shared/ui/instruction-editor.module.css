@@ -62,3 +62,28 @@
   .toolbar button { height:40px; width:40px; }.tabs button { padding:8px; }
   .tall .body { padding:8px; }.tall .body>div:not([hidden]),.tall .body>textarea { padding:18px 14px; }
 }
+
+.section { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.section>small { display:none; font-size:11px; line-height:1.2; color:var(--q-text-3, var(--q-text-2)); white-space:nowrap; }
+
+/* A document: a ribbon of labelled groups, a grey desk and an A4 sheet with the printed margins. */
+.document .toolbar { gap:0; padding:6px 8px 4px; align-items:stretch; background:var(--q-surface); }
+.document .section { padding:0 10px; border-inline-start:1px solid var(--q-border); }
+.document .section:first-child { border-inline-start:0; }
+.document .section>small { display:block; margin-top:2px; }
+.document .group { border:0; background:transparent; padding:0; gap:1px; }
+.document .toolbar button { height:36px; width:36px; border-radius:var(--q-radius-control); }
+.document .toolbar select { height:36px; border:1px solid var(--q-border); background:var(--q-surface); }
+.document .body { background:var(--q-surface-2); padding:32px 16px 48px; }
+.document .body>div:not([hidden]) { max-width:794px; min-height:1123px; padding:72px 64px 96px; border-radius:2px; border:1px solid var(--q-border); }
+.document .body :global(.tiptap) { min-height:960px; font-size:var(--text-q-body); line-height:2; }
+.document .body :global(.tiptap h1) { text-align:center; color:var(--q-primary); padding-bottom:8px; border-bottom:2px solid var(--q-primary); }
+.document .body :global(.tiptap table) { border-collapse:collapse; }
+.document .body :global(.tiptap th) { background:var(--q-header, var(--q-primary)); color:var(--q-on-primary); }
+.document .body :global(.tiptap p.is-editor-empty:first-child::before) { content:attr(data-placeholder); color:var(--q-text-2); float:right; height:0; pointer-events:none; }
+@media(max-width:900px) { .document .section>small { display:none; } .document .section { padding:0 4px; } }
+@media(max-width:640px) {
+  .document .body { padding:8px; }
+  .document .body>div:not([hidden]) { min-height:0; padding:20px 14px; }
+  .document .body :global(.tiptap) { min-height:420px; }
+}

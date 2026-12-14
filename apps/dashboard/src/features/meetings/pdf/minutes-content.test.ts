@@ -55,3 +55,40 @@ describe("parseMinutesContent", () => {
     expect(moved.at(-1)).toMatchObject({ text: "تنبيه: ثان" });
   });
 });
+
+describe("formatting written in the editor reaches the PDF", () => {
+  const formatted = parseMinutesContent(`qarar:markdown:v1
+<h1 style="text-align: center">محضر الاجتماع</h1>
+
+<p style="text-align: center">عُقد <strong>الاجتماع</strong> في <span style="color: #b91c1c; font-size: 20px">القاعة</span></p>
+
+فقرة فيها **عريض** و<u>مسطر</u> و~~مشطوب~~ و<span style="background-color: #fef08a">مظلل</span> و[رابط](https://example.com).
+
+فقرة عادية بلا تنسيق.
+
+1.  البند الأول
+2.  البند **الثاني**
+
+> اقتباس من اللائحة
+
+---
+
+<h2 style="text-align: left">عنوان</h2>
+`);
+  it("keeps alignment of paragraphs and headings, and reads an aligned main heading as the title", () => {
+    expect(formatted[0]).toEqual({ type: "title", text: "محضر الاجتماع" });
+    expect(formatted[1]).toMatchObject({ type: "paragraph", align: "center", text: "عُقد الاجتماع في القاعة" });
+    expect(formatted.at(-1)).toMatchObject({ type: "heading", level: 2, align: "left", text: "عنوان" });
+  });
+  it("carries bold, underline, strike, colour, size and highlight as runs, and a link as its words", () => {
+    expect(formatted[1]).toMatchObject({ runs: [{ text: "عُقد " }, { text: "الاجتماع", bold: true }, { text: " في " }, { text: "القاعة", color: "#b91c1c", size: 20 }] });
+    const runs = (formatted[2] as { runs: { text: string }[] }).runs;
+    expect(runs).toEqual([{ text: "فقرة فيها " }, { text: "عريض", bold: true }, { text: " و" }, { text: "مسطر", underline: true }, { text: " و" }, { text: "مشطوب", strike: true }, { text: " و" }, { text: "مظلل", background: "#fef08a" }, { text: " ورابط." }]);
+  });
+  it("leaves plain text without runs, numbers an ordered list, and reads quotes and rules", () => {
+    expect(formatted[3]).toEqual({ type: "paragraph", text: "فقرة عادية بلا تنسيق." });
+    expect(formatted[4]).toMatchObject({ type: "list", ordered: true, items: ["البند الأول", "البند الثاني"] });
+    expect(formatted[5]).toMatchObject({ type: "quote", text: "اقتباس من اللائحة" });
+    expect(formatted[6]).toEqual({ type: "rule" });
+  });
+});
