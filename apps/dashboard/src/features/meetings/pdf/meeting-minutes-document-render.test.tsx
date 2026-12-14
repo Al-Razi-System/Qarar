@@ -91,9 +91,9 @@ function printed(node: unknown, style: unknown[] = [], found: { text: string; st
   if (typeof node === "string") found.push({ text: node, style });
   else if (Array.isArray(node)) node.forEach((child) => printed(child, style, found));
   else if (node && typeof node === "object" && "props" in node) {
-    const props = (node as { props: { children?: unknown; style?: unknown }; type: unknown }).props;
-    if (typeof (node as { type: unknown }).type === "function") printed((node as { type: (p: unknown) => unknown }).type(props), style, found);
-    else printed(props.children, [...style, props.style], found);
+    const element = node as unknown as { props: { children?: unknown; style?: unknown }; type: unknown };
+    if (typeof element.type === "function") printed((element.type as (p: unknown) => unknown)(element.props), style, found);
+    else printed(element.props.children, [...style, element.props.style], found);
   }
   return found;
 }
