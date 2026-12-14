@@ -1,0 +1,24 @@
+# devqarar in development mode: the dashboard runs `next dev` straight from this checkout, so a
+# change is on screen as soon as the file changes, with no image build.
+#
+#   docker compose -f docker-compose.remote-dev.yml -f docker-compose.remote-dev.hot.yml \
+#     --env-file supabase/docker/.env.remote-dev up -d dashboard-dev
+#
+# Leave this file out of the command to go back to the built production image.
+# Development mode only: session cookies lose the Secure flag and the first visit to each page is
+# slow while it compiles. Never use it for production.
+services:
+  dashboard-dev:
+    build: !reset null
+    image: node:24-bookworm-slim
+    user: "1001:1001"
+    working_dir: /workspace/apps/dashboard
+    command: ["node_modules/.bin/next", "dev", "-H", "0.0.0.0", "-p", "3000"]
+    environment:
+      NODE_ENV: development
+      HOME: /tmp
+      NEXT_TELEMETRY_DISABLED: "1"
+      QARAR_ALLOWED_DEV_ORIGINS: devqarar.prideidea.com
+      QARAR_NEXT_DIST_DIR: .next-remote-dev
+    volumes:
+      - ./apps/dashboard:/workspace/apps/dashboard
