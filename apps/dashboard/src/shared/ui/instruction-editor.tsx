@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ComponentType } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -38,13 +38,18 @@ type Panel = "color" | "highlight" | "link" | null;
 type ToolSpec = { label: string; icon: ComponentType<{ size?: number }>; run: () => void; active?: boolean; disabled?: boolean };
 type Mode = "editor" | "markdown" | "preview";
 
-export function InstructionEditor({ label, value, onChange, hint, optional = true, limit = INSTRUCTION_SOURCE_LIMIT, tall = false, tables = false, placeholder }: {
+export function InstructionEditor({ label, value, onChange, hint, optional = true, limit = INSTRUCTION_SOURCE_LIMIT, tall = false, tables = false, placeholder, document: asDocument = false, preview, previewLabel = "عرض" }: {
   label: string; value: string; onChange: (value: string) => void; hint: string;
   /** Show the "optional" mark beside the title (default). */ optional?: boolean;
   /** The longest source text the field accepts. */ limit?: number;
   /** A taller writing canvas, for long documents such as minutes. */ tall?: boolean;
   /** Show the table controls. */ tables?: boolean;
   placeholder?: string;
+  /** A long official document: a ribbon of labelled tool groups above a page, as in a word processor. */
+  document?: boolean;
+  /** Replaces the preview tab's content, such as the printed file. */
+  preview?: ReactNode;
+  previewLabel?: string;
 }) {
   const id = useId(); const fileInput = useRef<HTMLInputElement>(null);
   const lastValue = useRef(value); const importing = useRef(false);
@@ -95,7 +100,7 @@ export function InstructionEditor({ label, value, onChange, hint, optional = tru
     { name: "التراجع", tools: [
       { label: "تراجع (Ctrl+Z)", icon: Undo2, disabled: !editor?.can().undo(), run: () => chain()?.undo().run() },
       { label: "إعادة (Ctrl+Y)", icon: Redo2, disabled: !editor?.can().redo(), run: () => chain()?.redo().run() }] },
-    { name: "تنسيق الحروف", tools: [
+    { name: "الخط", tools: [
       { label: "عريض (Ctrl+B)", icon: Bold, active: editor?.isActive("bold"), run: () => chain()?.toggleBold().run() },
       { label: "مائل (Ctrl+I)", icon: Italic, active: editor?.isActive("italic"), run: () => chain()?.toggleItalic().run() },
       { label: "تسطير (Ctrl+U)", icon: Underline, active: editor?.isActive("underline"), run: () => chain()?.toggleUnderline().run() },
@@ -107,13 +112,13 @@ export function InstructionEditor({ label, value, onChange, hint, optional = tru
       { label: "توسيط", icon: AlignCenter, active: editor?.isActive({ textAlign: "center" }), run: () => align("center") },
       { label: "محاذاة لليسار", icon: AlignLeft, active: editor?.isActive({ textAlign: "left" }), run: () => align("left") },
       { label: "ضبط السطور", icon: AlignJustify, active: editor?.isActive({ textAlign: "justify" }), run: () => align("justify") }] },
-    { name: "القوائم والفقرات", tools: [
+    { name: "الفقرة", tools: [
       { label: "قائمة نقطية", icon: List, active: editor?.isActive("bulletList"), run: () => chain()?.toggleBulletList().run() },
       { label: "قائمة مرقمة", icon: ListOrdered, active: editor?.isActive("orderedList"), run: () => chain()?.toggleOrderedList().run() },
       { label: "قائمة مهام", icon: ListChecks, active: editor?.isActive("taskList"), run: () => chain()?.toggleTaskList().run() },
       { label: "اقتباس", icon: Quote, active: editor?.isActive("blockquote"), run: () => chain()?.toggleBlockquote().run() },
       { label: "خط فاصل", icon: Minus, run: () => chain()?.setHorizontalRule().run() }] },
-    { name: "الإدراج", tools: [
+    { name: "إدراج", tools: [
       { label: "رابط (Ctrl+K)", icon: Link2, active: editor?.isActive("link") || panel === "link", run: openLink },
       { label: "إزالة الرابط", icon: Unlink, disabled: !editor?.isActive("link"), run: () => chain()?.extendMarkRange("link").unsetLink().run() },
       { label: "نص برمجي", icon: Code, active: editor?.isActive("code"), run: () => chain()?.toggleCode().run() },
@@ -137,21 +142,24 @@ export function InstructionEditor({ label, value, onChange, hint, optional = tru
   const words = editor && mode === "editor" ? editor.getText().trim().split(/\s+/).filter(Boolean).length : null;
   return <section className={styles.field} aria-label={`محرر ${label}`}>
     <header className={styles.heading}><strong id={`${id}-title`}>{label}</strong>{optional && <small>اختياري</small>}</header>
-    <div className={`${styles.frame} ${tall ? styles.tall : ""} ${full ? styles.full : ""}`}>
+    <div className={`${styles.frame} ${tall ? styles.tall : ""} ${asDocument ? styles.document : ""} ${full ? styles.full : ""}`}>
       <div className={styles.topbar}>
         <div className={styles.tabs} role="tablist" aria-label={`وضع ${label}`}>
-          {([['editor', 'محرر', Pencil], ['markdown', 'Markdown', Code2], ['preview', 'عرض', Eye]] as const).map(([key, title, Icon]) => <button type="button" key={key} role="tab" aria-selected={mode === key} aria-controls={`${id}-panel`} id={`${id}-${key}`} onClick={() => setMode(key)}><Icon size={15}/>{title}</button>)}
+          {([['editor', 'محرر', Pencil], ['markdown', 'Markdown', Code2], ['preview', previewLabel, Eye]] as const).map(([key, title, Icon]) => <button type="button" key={key} role="tab" aria-selected={mode === key} aria-controls={`${id}-panel`} id={`${id}-${key}`} onClick={() => setMode(key)}><Icon size={15}/>{title}</button>)}
         </div>
         <button type="button" className={styles.import} disabled={importPending} onClick={() => fileInput.current?.click()}><Upload size={15}/>{importPending ? "جارٍ الاستيراد…" : "استيراد .md"}</button>
         <input ref={fileInput} type="file" accept=".md,text/markdown,text/plain" className={styles.file} aria-label={`استيراد ملف ${label}`} onChange={event => void importFile(event.target.files?.[0])}/>
       </div>
       {mode === "editor" && <div className={styles.toolbar} role="toolbar" aria-label={`تنسيق ${label}`}>
-        <span className={styles.group}>
+        <span className={styles.section}><span className={styles.group}>
           <select aria-label={`نمط النص في ${label}`} disabled={!editor} value={editor?.isActive("heading", { level: 1 }) ? "1" : editor?.isActive("heading", { level: 2 }) ? "2" : editor?.isActive("heading", { level: 3 }) ? "3" : "0"} onChange={event => event.target.value === "0" ? editor?.chain().focus().setParagraph().run() : editor?.chain().focus().setHeading({ level: Number(event.target.value) as 1 | 2 | 3 }).run()}><option value="0">نص عادي</option><option value="1">عنوان رئيسي</option><option value="2">عنوان فرعي</option><option value="3">عنوان صغير</option></select>
           <select aria-label={`حجم النص في ${label}`} disabled={!editor} value={editor?.getAttributes("textStyle").fontSize ?? ""} onChange={event => event.target.value ? editor?.chain().focus().setFontSize(event.target.value).run() : editor?.chain().focus().unsetFontSize().run()}><option value="">الحجم</option>{[12,14,16,18,20,24,28,32].map(size => <option key={size} value={`${size}px`}>{size}</option>)}</select>
-        </span>
-        {groups.map(group => <span key={group.name} className={styles.group} role="group" aria-label={`${group.name} في ${label}`}>
-          {group.tools.map(tool => <button type="button" key={tool.label} aria-label={tool.label} title={tool.label} aria-pressed={tool.active ?? undefined} disabled={!editor || tool.disabled} onMouseDown={event => event.preventDefault()} onClick={tool.run}><tool.icon size={17}/></button>)}
+        </span>{asDocument && <small aria-hidden="true">النمط</small>}</span>
+        {groups.map(group => <span key={group.name} className={styles.section}>
+          <span className={styles.group} role="group" aria-label={`${group.name} في ${label}`}>
+            {group.tools.map(tool => <button type="button" key={tool.label} aria-label={tool.label} title={tool.label} aria-pressed={tool.active ?? undefined} disabled={!editor || tool.disabled} onMouseDown={event => event.preventDefault()} onClick={tool.run}><tool.icon size={asDocument ? 18 : 17}/></button>)}
+          </span>
+          {asDocument && <small aria-hidden="true">{group.name}</small>}
         </span>)}
       </div>}
       {mode === "editor" && (panel === "color" || panel === "highlight") && <div className={styles.panel} role="group" aria-label={panel === "color" ? "ألوان النص" : "ألوان التظليل"}>
@@ -170,7 +178,7 @@ export function InstructionEditor({ label, value, onChange, hint, optional = tru
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${mode}`} className={styles.body}>
         <div hidden={mode !== "editor"}><EditorContent editor={editor}/>{!editor && <p role="status">جارٍ تجهيز المحرر…</p>}</div>
         {mode === "markdown" && <textarea aria-label={`مصدر Markdown — ${label}`} dir="auto" maxLength={limit} value={instructionSource(value)} onChange={event => { setError(""); changed(encodeInstruction(event.target.value)); }} placeholder={placeholder ?? "# عنوان التعليمات"} spellCheck={false}/>}
-        {mode === "preview" && (value.trim() ? <InstructionContent value={value}/> : <p className={styles.empty}>اكتب التعليمات لمعاينة طريقة عرضها هنا.</p>)}
+        {mode === "preview" && (preview ?? (value.trim() ? <InstructionContent value={value}/> : <p className={styles.empty}>اكتب التعليمات لمعاينة طريقة عرضها هنا.</p>))}
       </div>
       <footer><span>{hint}</span>{words !== null && <span>{words} كلمة</span>}<bdi className={instructionSource(value).length > limit ? styles.limit : ""}>{instructionSource(value).length} / {limit}</bdi></footer>
     </div>

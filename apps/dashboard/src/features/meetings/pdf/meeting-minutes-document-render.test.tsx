@@ -68,3 +68,20 @@ it("renders minutes the chair approved before all signatures: who has not signed
   expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
   if (process.env.QARAR_PDF_SAMPLE_EARLY) writeFileSync(process.env.QARAR_PDF_SAMPLE_EARLY, buffer);
 }, 60_000);
+
+it("renders a formatted draft preview: alignment, colours, highlight, numbered list, quote and rule", async () => {
+  const draft = { ...minutes, status: "draft", approvals: [], approved_at: null, final_content_hash: null,
+    content_final: `qarar:markdown:v1
+<h1 style="text-align: center">محضر الاجتماع</h1>
+
+<p style="text-align: justify">فقرة <strong>عريضة</strong> و<span style="color: #b91c1c; font-size: 20px">ملونة</span> و<span style="background-color: #fef08a">مظللة</span> و<u>مسطرة</u> و~~مشطوبة~~.</p>
+
+1.  البند الأول
+2.  البند الثاني
+
+> اقتباس
+
+---` } as unknown as MeetingMinutes;
+  const pdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: draft, letterhead: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", draft: true }) as Parameters<typeof renderToBuffer>[0]);
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+});
