@@ -22,14 +22,16 @@ describe("versionChanges", () => {
 });
 
 describe("ReturnForCorrectionAction", () => {
-  it("lets the chair return a topic once the kind, the places and the reason are given", async () => {
+  it("returns for a clerical correction only, once the places and the reason are given", async () => {
     const onReturn = vi.fn().mockResolvedValue(undefined);
     render(<ReturnForCorrectionAction view={base} onReturn={onReturn} />);
     await userEvent.click(screen.getByRole("button", { name: "إعادة الموضوع لمقدّمه للتصحيح" }));
     const submit = screen.getByRole("button", { name: "إعادة الموضوع" });
     expect(submit).toBeDisabled();
-    expect(screen.getByText("اختر نوع الإعادة.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: /تصحيح شكلي/ }));
+    expect(screen.getByText("حدد ما يُصحَّح.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /تصحيح شكلي/ })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: /تعديل جوهري/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/التعديل الجوهري لا يتم هنا/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "الوصف" }));
     await userEvent.type(screen.getByLabelText("المطلوب تصحيحه"), "تصحيح اسم الطالب حسب الكشف");
     await userEvent.click(submit);
@@ -39,7 +41,6 @@ describe("ReturnForCorrectionAction", () => {
   it("keeps the refusal beside the action", async () => {
     render(<ReturnForCorrectionAction view={base} onReturn={vi.fn().mockRejectedValue(new Error("تغيّرت حالة الموضوع؛ حدّث الصفحة ثم أعد المحاولة."))} />);
     await userEvent.click(screen.getByRole("button", { name: "إعادة الموضوع لمقدّمه للتصحيح" }));
-    await userEvent.click(screen.getByRole("radio", { name: /تعديل جوهري/ }));
     await userEvent.click(screen.getByRole("checkbox", { name: "العنوان" }));
     await userEvent.type(screen.getByLabelText("المطلوب تصحيحه"), "تغيير الطلب ليشمل دفعة أخرى");
     await userEvent.click(screen.getByRole("button", { name: "إعادة الموضوع" }));

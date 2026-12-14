@@ -18,7 +18,15 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { cache: "no-store", signal }); const value = await response.json();
   if (!response.ok || value?.data == null) throw new Error(value?.error?.message ?? "تعذر تحميل البيانات."); return value.data;
 }
-export function TypedTopicCreator() {
+type ReplacedTopic={can_resubmit:boolean;reason:string|null;returned_from_unit_name_ar:string|null;replaced_by_topic_no:string|null;prefill:{title:string;description:string|null;unit_id:string|null;topic_type_version_id:string|null}|null};
+async function topicRpc<T>(contract:string,params:Record<string,unknown>){
+  const response=await fetch("/api/admin/topics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contract,params})});
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(payload?.error?.message??"تعذر تنفيذ العملية.");
+  return payload?.data as T;
+}
+
+export function TypedTopicCreator({replacesTopicId}:{replacesTopicId?:string}={}) {
   const [units, setUnits] = useState<{ id: string; name_ar: string }[]>([]);
   const [unit, setUnit] = useState(""); const [types, setTypes] = useState<Choice[]>([]); const [version, setVersion] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null); const [title, setTitle] = useState(""); const [description, setDescription] = useState("");
@@ -28,6 +36,8 @@ export function TypedTopicCreator() {
   const [uncertain,setUncertain]=useState(false);
   const [files,setFiles]=useState<PickedFile[]>([]);const [savedFiles,setSavedFiles]=useState<SavedFile[]>([]);const [resume,setResume]=useState(false);const [evidence,setEvidence]=useState<Evidence[]>([]);const [progress,setProgress]=useState("");
   const [draftNotice,setDraftNotice]=useState("");
+  const [replaced,setReplaced]=useState<ReplacedTopic|null>(null);const [replacedError,setReplacedError]=useState("");
+  const [link,setLink]=useState<{state:"idle"|"linked"|"failed";message?:string}>({state:"idle"});
   const [confirmSubmission,setConfirmSubmission]=useState(false);
   const fileControls=useRef<Record<string,HTMLInputElement|null>>({});
   function pickFiles(list:FileList|null,index?:number){
@@ -53,6 +63,20 @@ export function TypedTopicCreator() {
       .catch(()=>window.localStorage.removeItem(DRAFT_STORAGE_KEY));
     return()=>controller.abort();
   },[]);
+  useEffect(()=>{
+    if(!replacesTopicId)return;let alive=true;
+    topicRpc<ReplacedTopic>("get_topic_origin_return_v2",{p_topic_id:replacesTopicId})
+      .then(view=>{if(!alive)return;setReplaced(view);const draft=window.localStorage.getItem(DRAFT_STORAGE_KEY);
+        if(view?.can_resubmit&&view.prefill&&!draft){setTitle(view.prefill.title??"");setDescription(view.prefill.description??"");if(view.prefill.unit_id){setUnit(view.prefill.unit_id);if(view.prefill.topic_type_version_id)setVersion(view.prefill.topic_type_version_id);}}})
+      .catch(reason=>{if(alive)setReplacedError(reason instanceof Error?reason.message:"تعذر تحميل الموضوع المُعاد.");});
+    return()=>{alive=false;};
+  },[replacesTopicId]);
+  async function finish(result:{topic_id:string;topic_no:string}){
+    setCreated(result);
+    if(!replacesTopicId||!replaced?.can_resubmit)return;
+    try{await topicRpc("link_replacement_topic_v2",{p_returned_topic_id:replacesTopicId,p_new_topic_id:result.topic_id});setLink({state:"linked"});}
+    catch(reason){setLink({state:"failed",message:reason instanceof Error?reason.message:"تعذر ربط الموضوع الجديد بالموضوع المُعاد."});}
+  }
   const inputJson=()=>JSON.stringify({title:title.trim(),description:description.trim(),unitId:unit,versionId:version,evidence:resume?evidence:[]});
   async function command(body:unknown){const response=await fetch("/api/admin/typed-topics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const value=await response.json().catch(()=>null);if(!response.ok||!value?.data){throw new SubmissionFailure(`${value?.error?.message??"تعذر إتمام العملية."}${value?.error?.traceId?` رقم التتبع: ${value.error.traceId}`:""}`,response.status>=400&&response.status<500&&Boolean(value?.error));}return value.data;}
   async function uploadPending(input:string,id:string){
@@ -87,14 +111,14 @@ export function TypedTopicCreator() {
       setProgress("جارٍ تجهيز الطلب دون تقديمه…");
       const prepared=await command({...JSON.parse(input),requestId:receipt.current.id,action:"save_draft"});
       if(!prepared.request_id)throw new Error("تعذر التحقق من تجهيز الطلب؛ أعد التحقق قبل المحاولة بطلب آخر.");
-      if(prepared.result?.topic_id&&prepared.result?.topic_no){setCreated(prepared.result);return;}
+      if(prepared.result?.topic_id&&prepared.result?.topic_no){await finish(prepared.result);return;}
       await uploadPending(input,receipt.current.id);
       setProgress("اكتملت المرفقات؛ جارٍ التحقق والتقديم…");
       const response = await fetch("/api/admin/typed-topics", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action:"submit",requestId: receipt.current.id }) });
       const payload = await response.json().catch(()=>null);
       if(response.status>=500 || !payload || (response.ok && (!payload.data?.topic_id || !payload.data?.topic_no)))setUncertain(true);
       if (!response.ok) throw new SubmissionFailure(`${payload?.error?.message ?? "تعذر تقديم الموضوع."}${payload?.error?.traceId ? ` رقم التتبع: ${payload.error.traceId}` : ""}`,response.status>=400&&response.status<500&&Boolean(payload?.error));
-      if (!payload?.data?.topic_id || !payload.data.topic_no) throw new Error("تعذر التحقق من نتيجة التقديم؛ راجع قائمة موضوعاتك."); window.localStorage.removeItem(DRAFT_STORAGE_KEY);setCreated(payload.data);
+      if (!payload?.data?.topic_id || !payload.data.topic_no) throw new Error("تعذر التحقق من نتيجة التقديم؛ راجع قائمة موضوعاتك."); window.localStorage.removeItem(DRAFT_STORAGE_KEY);await finish(payload.data);
     } catch (reason) { const confirmed=reason instanceof SubmissionFailure&&reason.confirmed;setUncertain(!confirmed);if(confirmed){receipt.current=null;setFiles(old=>old.map(f=>({...f,id:crypto.randomUUID()})));}setError(reason instanceof Error && !(reason instanceof TypeError) ? reason.message : "انقطع الاتصال. تحقق من التقديم قبل إنشاء طلب جديد."); }
     finally { busy.current = false; setPending(false);setProgress(""); }
   }
@@ -108,8 +132,13 @@ export function TypedTopicCreator() {
       <InlineMessage tone="success">تم تقديم الموضوع</InlineMessage>
       <h2 className="mt-6 text-q-h2 font-bold">تم تقديم الموضوع</h2><p className="mt-2 text-q-body font-bold">{title}</p><p className="mt-2 text-q-ui text-q-text-2">{created.topic_no}</p>
       <p className="mt-4 text-q-ui text-q-text-2">{resume?"أُرسلت محاضر المراحل السابقة للمراجعة المستقلة؛ لن يتجاوز المسار هذه المراحل قبل اعتماد الأدلة.":"رُبطت المرفقات بالموضوع وبدأ مساره من أول مرحلة."}</p>
+      {link.state==="linked"&&<InlineMessage tone="success" className="mt-4">رُبط بالموضوع المُعاد، ويظهر في كليهما أنه بديل عنه.</InlineMessage>}
+      {link.state==="failed"&&<InlineMessage tone="error" className="mt-4">قُدِّم الموضوع، لكن تعذر ربطه بالموضوع المُعاد: {link.message}</InlineMessage>}
       <Link className="mt-6 inline-flex min-h-11 items-center text-q-ui font-bold text-q-link" href={`/admin/topics/${created.topic_id}`}>عرض الموضوع ومرفقاته</Link>
     </Card> : <form onSubmit={event => { event.preventDefault(); if(requirementsReady)setConfirmSubmission(true); }} className="space-y-6">
+      {replacesTopicId&&replaced?.can_resubmit&&<InlineMessage tone="info">تقدّمه بديلاً عن موضوع أعاده {replaced.returned_from_unit_name_ar??"المجلس"}{replaced.reason?` للسبب: ${replaced.reason}`:""}. عُبّئت بياناته؛ عدّل ما يلزم قبل التقديم، وسيُربط به.</InlineMessage>}
+      {replacesTopicId&&replaced&&!replaced.can_resubmit&&<InlineMessage tone="warning">{replaced.replaced_by_topic_no?`قُدِّم بديل لهذا الموضوع من قبل (${replaced.replaced_by_topic_no})؛ ما تقدّمه هنا لن يُربط به.`:"لا يمكنك تقديم بديل لهذا الموضوع؛ ما تقدّمه هنا موضوع مستقل."}</InlineMessage>}
+      {replacedError&&<InlineMessage tone="error">{replacedError}</InlineMessage>}
       <Card className="p-6 sm:p-8">
         <h2 className="text-q-h3 font-bold">جهة التقديم</h2>
         <p className="mt-2 text-q-ui text-q-text-2">المجالس الظاهرة ضمن نطاق تقديمك. اختر المجلس لتظهر تصنيفاته المتاحة.</p>

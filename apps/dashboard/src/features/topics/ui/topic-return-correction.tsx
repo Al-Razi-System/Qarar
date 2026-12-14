@@ -69,13 +69,13 @@ export function ReturnForCorrectionAction({ view, onReturn }: { view: ReturnCorr
     finally { setPending(false); }
   }
   return <>
-    <Button variant="secondary" onClick={() => { setOpen(true); setKind(null); setLocations([]); setReason(""); setError(null); }}><Undo2 size={16} />إعادة الموضوع لمقدّمه للتصحيح</Button>
+    <Button variant="secondary" onClick={() => { setOpen(true); setKind("clerical"); setLocations([]); setReason(""); setError(null); }}><Undo2 size={16} />إعادة الموضوع لمقدّمه للتصحيح</Button>
     {open && <Dialog title="إعادة الموضوع لمقدّمه للتصحيح" description="يعدّل المقدّم ما تحدده هنا فقط، ويُحفظ الموضوع الحالي نسخةً لا تتغير. المحاضر والقرارات السابقة تبقى كما هي." onClose={() => { if (!pending) setOpen(false); }} closeDisabled={pending}
       footer={<><Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>إلغاء</Button><Button variant="primary" onClick={() => void submit()} disabled={Boolean(missing)} pending={pending} pendingLabel="جارٍ الإعادة…">إعادة الموضوع</Button></>}>
       <fieldset className="space-y-2">
         <legend className="text-q-ui font-bold text-q-text">نوع الإعادة</legend>
         <label className="flex cursor-pointer items-start gap-3 rounded-q-control border border-q-border p-3"><input type="radio" name="correction-kind" checked={kind === "clerical"} onChange={() => setKind("clerical")} className="mt-1" /><span><strong className="block text-q-ui">تصحيح شكلي</strong><span className="text-q-caption text-q-text-2">خطأ إملائي أو في اسم أو رقم أو تاريخ. يعود الموضوع بعد تصحيحه إلى هذا المجلس.</span></span></label>
-        <label className="flex cursor-pointer items-start gap-3 rounded-q-control border border-q-border p-3"><input type="radio" name="correction-kind" checked={kind === "substantive"} onChange={() => setKind("substantive")} className="mt-1" /><span><strong className="block text-q-ui">تعديل جوهري</strong><span className="text-q-caption text-q-text-2">تغيير الطلب أو نطاقه. يبدأ الموضوع بعد تعديله من أول مجلس في مساره، لأن موافقاته السابقة كانت على النسخة القديمة.</span></span></label>
+        <p className="text-q-caption text-q-text-2">التعديل الجوهري لا يتم هنا: يرفض المجلس الموضوع ويعيده للمجلس الأدنى، ثم يُقدَّم من جديد كموضوع جديد.</p>
       </fieldset>
       <fieldset className="mt-4 space-y-2">
         <legend className="text-q-ui font-bold text-q-text">ما يُصحَّح</legend>

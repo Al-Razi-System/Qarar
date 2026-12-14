@@ -1,9 +1,9 @@
--- The council chair returns a topic to its submitter for a clerical or a substantive correction; the submitter edits
+-- The council chair returns a topic to its submitter for a clerical correction (a substantive one is refused); the submitter edits
 -- only the places named; resubmission keeps a new version and goes back to the same council or to the first one.
 -- Impact map: docs/engineering/impact/TOPIC_RETURN_FOR_CORRECTION_20261213_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(25);
+select plan(19);
 
 insert into public.organizations(id,code,name_ar) values
 ('e2000000-0000-0000-0000-000000000001','s192','Cross council return');
@@ -102,22 +102,13 @@ reset role;
 select is((select current_unit_id from qarar_topics.topics where id='e2000000-0000-0000-0000-000000000051'),'e2000000-0000-0000-0000-000000000023'::uuid,'a clerical correction returns to the same council');
 select is((select string_agg(version_no||':'||coalesce(description,''),',' order by version_no) from qarar_governance.topic_versions where topic_id='e2000000-0000-0000-0000-000000000051'),'1:الطالب: احمد على,2:الطالب: أحمد علي','both versions are kept');
 
--- A substantive change goes back to the first council.
+-- A substantive change is no longer a return to the submitter: the council rejects the topic and returns it down to
+-- the first council, and it is submitted again as a new topic (owner decision 14 December 2026, test 194).
 insert into t192 values('v2', pg_temp.ver()::text);
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"e2000000-0000-0000-0000-000000000012","role":"authenticated"}',true);
-select lives_ok($$select api_v2.return_topic_for_correction_v2('e2000000-0000-0000-0000-000000000051','substantive','تغيير الطلب ليشمل الدفعة السابعة',array['title_ar','attachments'],gen_random_uuid(),(select v::int from t192 where k='v2'))$$,'the chair returns it for a substantive change');
+select throws_ok($$select api_v2.return_topic_for_correction_v2('e2000000-0000-0000-0000-000000000051','substantive','تغيير الطلب ليشمل الدفعة السابعة',array['title_ar','attachments'],gen_random_uuid(),(select v::int from t192 where k='v2'))$$,'22023',null,'a substantive return to the submitter is refused');
 reset role;
-select is((select string_agg(sequence_no||':'||status,',' order by sequence_no) from qarar_governance.workflow_instance_steps where workflow_instance_id='e2000000-0000-0000-0000-000000000066'),'1:returned,2:returned','a substantive return reopens the whole route');
-insert into t192 select 's1', action_version::text from qarar_governance.workflow_instance_steps where id='e2000000-0000-0000-0000-000000000067';
-select lives_ok($$insert into qarar_topics.topic_attachments(organization_id,topic_id,file_name,file_url,mime_type,file_size_bytes,uploaded_by_user_id) values('e2000000-0000-0000-0000-000000000001','e2000000-0000-0000-0000-000000000051','كشف الدفعة السابعة.pdf','https://x.test/b','application/pdf',1,'e2000000-0000-0000-0000-000000000014')$$,'the attachments may change when the council named them');
-set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"e2000000-0000-0000-0000-000000000014","role":"authenticated"}',true);
-select lives_ok($$select api_v2.save_topic_correction_v2((pg_temp.view()->'open_correction'->>'id')::uuid,'اعتماد درجات طلبة الماجستير للدفعتين السادسة والسابعة',null,(pg_temp.view()->>'topic_updated_at')::timestamptz)$$,'the submitter changes the title');
-select lives_ok($$select api_v1.resubmit_returned_topic('e2000000-0000-0000-0000-000000000051',gen_random_uuid(),(select v::int from t192 where k='s1'))$$,'and resubmits');
-reset role;
-select is((select current_unit_id from qarar_topics.topics where id='e2000000-0000-0000-0000-000000000051'),'e2000000-0000-0000-0000-000000000022'::uuid,'a substantive change starts again at the first council');
-select is((select count(*)::int from qarar_governance.topic_versions where topic_id='e2000000-0000-0000-0000-000000000051'),3,'three versions are kept');
-select is((select count(*)::int from qarar_governance.topic_return_corrections where topic_id='e2000000-0000-0000-0000-000000000051' and status='resubmitted'),2,'both corrections are closed');
+select is((select count(*)::int from qarar_governance.topic_return_corrections where topic_id='e2000000-0000-0000-0000-000000000051'),1,'the refused return leaves nothing behind');
 select * from finish();
 rollback;

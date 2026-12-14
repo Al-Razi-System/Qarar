@@ -160,15 +160,15 @@ select is((select status from qarar_voting.rejected_vote_resolutions where votin
 select set_config('request.jwt.claims','{"sub":"d4000000-0000-0000-0000-000000000013","role":"authenticated"}',true);
 set local role authenticated;
 select is(jsonb_array_length(api_v1.list_pending_rejected_vote_resolutions('d4000000-0000-0000-0000-000000000072')->'items'),0,'members never receive the chair resolution action');
-select throws_ok($$select api_v1.resolve_rejected_vote('d4000000-0000-0000-0000-000000000074','return_previous','يلزم استكمال البيانات النظامية',gen_random_uuid(),0)$$,'42501',null,'a non-chair cannot resolve the rejected vote');
+select throws_ok($$select api_v1.resolve_rejected_vote('d4000000-0000-0000-0000-000000000074','return_to_origin','يلزم استكمال البيانات النظامية',gen_random_uuid(),0)$$,'42501',null,'a non-chair cannot resolve the rejected vote');
 select set_config('request.jwt.claims','{"sub":"d4000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
 select is(jsonb_array_length(api_v1.list_pending_rejected_vote_resolutions('d4000000-0000-0000-0000-000000000072')->'items'),1,'the contextual chair receives the resolution action');
-select lives_ok($$select api_v1.resolve_rejected_vote('d4000000-0000-0000-0000-000000000074','return_previous','يلزم استكمال البيانات النظامية','d4000000-0000-0000-0000-000000000096',0)$$,'chair can return after the rejected vote');
+select lives_ok($$select api_v1.resolve_rejected_vote('d4000000-0000-0000-0000-000000000074','return_to_origin','يلزم استكمال البيانات النظامية','d4000000-0000-0000-0000-000000000096',0)$$,'chair can return after the rejected vote');
 reset role;
 select is((select status from qarar_voting.rejected_vote_resolutions where voting_round_id='d4000000-0000-0000-0000-000000000074'),'resolved','the pending choice is resolved exactly once');
 select is((select outcome_kind from qarar_decisions.decisions where agenda_item_id='d4000000-0000-0000-0000-000000000073'),'return','decision records the return outcome');
 select ok((select decision_text like '%يلزم استكمال البيانات النظامية%' from qarar_decisions.decisions where agenda_item_id='d4000000-0000-0000-0000-000000000073'),'decision text preserves the written reason');
-select is((select status from qarar_topics.topics where id='d4000000-0000-0000-0000-000000000051'),'returned','return from the first council sends the topic to its submitter');
+select is((select status from qarar_topics.topics where id='d4000000-0000-0000-0000-000000000051'),'rejected','a return from the first council closes the topic for its submitter to submit again (owner decision 14 December 2026)');
 select is((select count(*) from qarar_audit.audit_logs where entity_id='d4000000-0000-0000-0000-000000000074' and action='voting.rejection_resolved'),1::bigint,'resolution writes one audit event');
 
 select * from finish();

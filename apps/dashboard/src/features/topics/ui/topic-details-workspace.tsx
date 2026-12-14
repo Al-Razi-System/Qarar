@@ -16,6 +16,7 @@ import {InlineMessage} from "@/shared/ui/inline-message";
 import {TopicPdfDownloadButton} from "./topic-pdf-download-button";
 import {MeetingMinutesDownloadButton} from "@/features/meetings/ui/meeting-minutes-download-button";
 import { TopicCorrectionsPanel } from "./topic-corrections-panel";
+import { asTopicOriginReturn, TopicOriginReturnNotice, type TopicOriginReturnView } from "./topic-origin-return";
 import { TopicScheduleOccurrences } from "./topic-schedule-occurrences";
 import { voteTallyLabel } from "@/features/meetings/model/agenda-flow";
 import { asReturnCorrectionView, ReturnForCorrectionAction, SubmitterCorrectionPanel, TopicVersionsPanel, type CorrectionKind, type CorrectionLocation, type ReturnCorrectionView } from "./topic-return-correction";
@@ -262,6 +263,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
   const [readErrors,setReadErrors]=useState<string[]>([]);
   const [readAttempt,setReadAttempt]=useState(0);
   const [correctionView, setCorrectionView] = useState<ReturnCorrectionView | null>(null);
+  const [originReturn, setOriginReturn] = useState<TopicOriginReturnView | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -282,6 +284,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
           rpc<TopicActivity[]>("get_topic_activity_timeline", { p_topic_id: topicId }).then((data) => { if (alive) setActivityTimeline(data ?? []); }).catch(failed("سجل النشاط والتدقيق")),
           rpc<PriorRouteRequest | null>("get_topic_prior_route_request", { p_topic_id: topicId }).then((data) => { if (alive) setPriorRouteRequest(data); }).catch(failed("أدلة المسار السابق")),
           rpc<unknown>("get_topic_return_correction_v2", { p_topic_id: topicId }).then((data) => { if (alive) setCorrectionView(asReturnCorrectionView(data)); }).catch(() => undefined),
+          rpc<unknown>("get_topic_origin_return_v2", { p_topic_id: topicId }).then((data) => { if (alive) setOriginReturn(asTopicOriginReturn(data)); }).catch(failed("قرار الإعادة")),
         ];
         if (detail.status === "returned") {
           background.push(
@@ -478,7 +481,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
     </Card>
 
     <section className="rounded-q-control border border-q-border bg-q-surface p-5  sm:p-7">
-      {activeTab === "summary" && <div className="space-y-6">{correctionView?.open_correction && <SubmitterCorrectionPanel view={correctionView} attachments={attachments} attachmentBusy={attachmentBusy} onSave={saveCorrection} onUpload={async (file) => { await uploadAttachment(file); await refreshCorrectionView(); }} onRemove={async (id) => { await removeAttachment(id); await refreshCorrectionView(); }} />}{correctionView && (correctionView.can_return || correctionView.return_unavailable_reason) && <div className="flex flex-wrap items-center gap-3"><ReturnForCorrectionAction view={correctionView} onReturn={returnForCorrection} /></div>}{correctionView && <TopicVersionsPanel versions={correctionView.versions} view={correctionView} />}<Summary topic={topic} workflow={workflow} preview={preview} priorRouteRequest={priorRouteRequest} resubmissionOption={resubmissionOption} resubmitting={resubmitting} onResubmit={resubmitTopic} /><TopicScheduleOccurrences topicId={topic.id}/></div>}
+      {activeTab === "summary" && <div className="space-y-6"><TopicOriginReturnNotice topicId={topicId} view={originReturn} />{correctionView?.open_correction && <SubmitterCorrectionPanel view={correctionView} attachments={attachments} attachmentBusy={attachmentBusy} onSave={saveCorrection} onUpload={async (file) => { await uploadAttachment(file); await refreshCorrectionView(); }} onRemove={async (id) => { await removeAttachment(id); await refreshCorrectionView(); }} />}{correctionView && (correctionView.can_return || correctionView.return_unavailable_reason) && <div className="flex flex-wrap items-center gap-3"><ReturnForCorrectionAction view={correctionView} onReturn={returnForCorrection} /></div>}{correctionView && <TopicVersionsPanel versions={correctionView.versions} view={correctionView} />}<Summary topic={topic} workflow={workflow} preview={preview} priorRouteRequest={priorRouteRequest} resubmissionOption={resubmissionOption} resubmitting={resubmitting} onResubmit={resubmitTopic} /><TopicScheduleOccurrences topicId={topic.id}/></div>}
       {activeTab === "regulation" && (topic.topic_type_version_id ? <TypedTopicAuthorities snapshot={topic.typed_creation_request?.snapshot} /> : <Regulation topic={topic} preview={preview} references={regulationReferences} />)}
       {activeTab === "requirements" && <Requirements preview={preview} requirementsStatus={requirementsStatus} attachments={attachments} priorRouteRequest={priorRouteRequest} busy={attachmentBusy} onUpload={uploadAttachment} onUploadPriorEvidence={uploadPriorRouteEvidence} onSubmitPriorRoute={submitPriorRouteRequest} onRemove={removeAttachment} onFulfill={fulfillRequirement} />}
       {activeTab === "workflow" && <Workflow workflow={workflow} priorRouteRequest={priorRouteRequest} />}
