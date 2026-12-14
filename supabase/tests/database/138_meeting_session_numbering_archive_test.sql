@@ -25,26 +25,27 @@ select is(qarar_meetings.council_session_title_v2('اللجنة الدائمة',
 create temporary table scope_unit as select api_v2.admin_create_organizational_unit_v2('كلية الترقيم','63800000-0000-0000-0000-000000000020',null,'63800000-0000-0000-0000-000000000050') payload;
 
 -- The screen's path: council and monthly-week plan with its quorum.
+-- Dates moved from 2026/2027 to 2037/2038 (same calendars) on 2026-12-14: plans skip past cycles, so fixed dates must stay in the future.
 create temporary table monthly_council as select api_v2.admin_create_council_with_plan_v2(
   jsonb_build_object('name_ar','مجلس كلية العلوم','unit_type_id','63800000-0000-0000-0000-000000000021','scope_unit_id',(select payload->>'id' from scope_unit),'minimum_active_members',3,'allow_dual_leadership',false),
-  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','monthly_week',2,'first_meeting_date','2026-11-01','ends_on','2027-01-31','quorum_percentage',60),
+  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','monthly_week',2,'first_meeting_date','2037-11-01','ends_on','2038-01-31','quorum_percentage',60),
   '63800000-0000-0000-0000-000000000051') payload;
 create temporary table monthly_meetings as select m.* from qarar_meetings.meetings m where m.governance_unit_id=(select (payload->>'id')::uuid from monthly_council);
 select is((select count(*)::integer from monthly_meetings where quorum_percentage=60),3,'every plan meeting takes the plan quorum');
-select is((select title_ar from monthly_meetings where planned_window_start='2026-11-08'),'الاجتماع الأول لمجلس كلية العلوم — نوفمبر 2026','the first session is named from its number, council and month');
-select is((select title_ar from monthly_meetings where planned_window_start='2027-01-08'),'الاجتماع الثالث لمجلس كلية العلوم — يناير 2027','the third session in the same academic year');
-select is((select academic_year_start from monthly_meetings where planned_window_start='2027-01-08'),'2026-09-01'::date,'January belongs to the year that began in September');
+select is((select title_ar from monthly_meetings where planned_window_start='2037-11-08'),'الاجتماع الأول لمجلس كلية العلوم — نوفمبر 2037','the first session is named from its number, council and month');
+select is((select title_ar from monthly_meetings where planned_window_start='2038-01-08'),'الاجتماع الثالث لمجلس كلية العلوم — يناير 2038','the third session in the same academic year');
+select is((select academic_year_start from monthly_meetings where planned_window_start='2038-01-08'),'2037-09-01'::date,'January belongs to the year that began in September');
 
 select is((api_v2.admin_get_council_detail_v2((select (payload->>'id')::uuid from monthly_council))#>>'{meeting_plan,quorum_percentage}')::integer,60,'the council details show the plan quorum');
 
 -- The older one-call creation keeps the week of the month and the quorum.
 create temporary table legacy_council as select api_v2.admin_create_council_v2('مجلس قديم',null,null,'63800000-0000-0000-0000-000000000021',(select (payload->>'id')::uuid from scope_unit),null,null,3,false,
-  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','monthly_week',3,'first_meeting_date','2026-11-01','ends_on','2026-12-31','quorum_percentage',70),'63800000-0000-0000-0000-000000000052') payload;
-select is((select count(*)::integer from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from legacy_council) and planned_window_start in('2026-11-15','2026-12-15') and quorum_percentage=70),2,
+  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','monthly_week',3,'first_meeting_date','2037-11-01','ends_on','2037-12-31','quorum_percentage',70),'63800000-0000-0000-0000-000000000052') payload;
+select is((select count(*)::integer from qarar_meetings.meetings where governance_unit_id=(select (payload->>'id')::uuid from legacy_council) and planned_window_start in('2037-11-15','2037-12-15') and quorum_percentage=70),2,
   'creating a council with its plan in one call honours the week of the month and the quorum');
 select throws_ok($$select api_v2.admin_create_council_with_plan_v2(
   jsonb_build_object('name_ar','مجلس بنصاب خاطئ','unit_type_id','63800000-0000-0000-0000-000000000021','scope_unit_id',(select payload->>'id' from scope_unit),'minimum_active_members',3,'allow_dual_leadership',false),
-  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','first_meeting_date','2026-11-01','quorum_percentage',140),'63800000-0000-0000-0000-000000000053')$$,
+  jsonb_build_object('meeting_type_id','63800000-0000-0000-0000-000000000040','recurrence','monthly','first_meeting_date','2037-11-01','quorum_percentage',140),'63800000-0000-0000-0000-000000000053')$$,
   '22023','نسبة النصاب يجب أن تكون عددًا صحيحًا من 1 إلى 100.','a plan quorum outside 1–100 is refused in Arabic');
 
 -- A weekly council: numbering across the academic year boundary.
