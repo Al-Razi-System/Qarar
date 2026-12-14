@@ -10,10 +10,13 @@ export type PendingRejectedVoteResolution = {
   voting_round_id: string;
   topic_title: string;
   destination_unit_name_ar: string;
+  origin_unit_name_ar?: string | null;
+  has_lower_councils?: boolean;
+  suggested_resolution?: Resolution;
   expected_version: number;
 };
 
-type Resolution = "final_reject" | "return_previous";
+export type Resolution = "final_reject" | "return_to_origin";
 
 export function RejectedVoteResolutionDialog({
   item,
@@ -26,9 +29,11 @@ export function RejectedVoteResolutionDialog({
   error: string | null;
   onSubmit: (resolution: Resolution, reason: string) => void;
 }) {
-  const [resolution, setResolution] = useState<Resolution | null>(null);
+  const [resolution, setResolution] = useState<Resolution>(item.suggested_resolution ?? "final_reject");
   const [reason, setReason] = useState("");
-  const valid = resolution === "final_reject" || (resolution === "return_previous" && reason.trim().length >= 10);
+  const valid = resolution === "final_reject" || reason.trim().length >= 10;
+  const lower = item.has_lower_councils !== false;
+  const origin = item.origin_unit_name_ar || "المجلس الأول";
 
   return (
     <Dialog
@@ -43,7 +48,7 @@ export function RejectedVoteResolutionDialog({
             pending={pending}
             pendingLabel="جارٍ توثيق القرار…"
             disabled={!valid}
-            onClick={() => resolution && onSubmit(resolution, reason.trim())}
+            onClick={() => onSubmit(resolution, resolution === "final_reject" ? "" : reason.trim())}
           >
             تأكيد قرار الرئيس
           </Button>
@@ -51,7 +56,7 @@ export function RejectedVoteResolutionDialog({
       )}
     >
       <InlineMessage tone="warning">
-        لن يُغلق البند أو الجلسة قبل اختيار أحد القرارين. سيظهر القرار في المحضر ورحلة الموضوع.
+        لن يُغلق البند أو الجلسة قبل اختيار أحد الخيارين. سيظهر القرار في المحضر ورحلة الموضوع.
       </InlineMessage>
       <div className="grid gap-3 sm:grid-cols-2">
         <Button variant="ghost"
@@ -66,32 +71,35 @@ export function RejectedVoteResolutionDialog({
           )}
         >
           <ShieldX className="text-q-danger" />
-          <strong className="mt-3 block text-q-body text-q-text">إنهاء المسار بالرفض</strong>
+          <strong className="mt-3 block text-q-body text-q-text">إنهاء الموضوع بالرفض</strong>
           <span className="mt-1 block text-q-caption leading-6 text-q-text-2">
-            تثبيت عدم الموافقة كقرار نهائي لهذه الرحلة.
+            يُغلق الموضوع نهائياً ولا ينزل لأي مجلس.
           </span>
         </Button>
         <Button variant="ghost"
           type="button"
-          aria-pressed={resolution === "return_previous"}
-          onClick={() => setResolution("return_previous")}
+          aria-pressed={resolution === "return_to_origin"}
+          onClick={() => setResolution("return_to_origin")}
           className={cn(
             "rounded-q-card border p-4 text-start transition",
-            resolution === "return_previous"
+            resolution === "return_to_origin"
               ? "border-q-warning bg-q-warning-soft"
               : "border-q-border bg-q-surface hover:bg-q-surface-2",
           )}
         >
           <ArrowDownToLine className="text-q-warning" />
           <strong className="mt-3 block text-q-body text-q-text">
-            إعادة الموضوع إلى {item.destination_unit_name_ar}
+            {lower ? `إعادته للمجلس الأدنى حتى ${origin}` : "إعادته لمقدّم الموضوع"}
           </strong>
           <span className="mt-1 block text-q-caption leading-6 text-q-text-2">
-            فتح دورة جديدة لدى الجهة السابقة مع حفظ التصويت والسجل الحالي.
+            {lower
+              ? "ينزل فوراً عبر المجالس السابقة، وتُضاف ملحوظة الإعادة إلى محاضرها لتوقيع رئيس كل مجلس ومقرره."
+              : "يُغلق الموضوع ويعود لمقدّمه ليعدّله ويقدّمه من جديد."}
+            {" "}ثم يقدّمه صاحبه كموضوع جديد مرتبط بهذا.
           </span>
         </Button>
       </div>
-      {resolution === "return_previous" && (
+      {resolution === "return_to_origin" && (
         <label className="grid gap-2 text-q-ui font-bold text-q-text">
           سبب إعادة الموضوع
           <textarea

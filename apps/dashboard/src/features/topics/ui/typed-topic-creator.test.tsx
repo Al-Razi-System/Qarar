@@ -81,3 +81,28 @@ it("saves an editable draft without submitting it and reuses its identity", asyn
   expect(actions).toEqual(["save_draft"]);
   expect(screen.queryByRole("dialog",{name:"تأكيد تقديم الموضوع"})).not.toBeInTheDocument();
 });
+
+it("prefills a topic the council returned and links the new topic to it after submission", async () => {
+  const contracts: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+    if (url === "/api/admin/topics") {
+      const body = JSON.parse(String(options?.body)); contracts.push(body.contract);
+      if (body.contract === "get_topic_origin_return_v2") return Response.json({ data: { returned: true, can_resubmit: true, reason: "مخالف لشروط اعتماد البرامج", returned_from_unit_name_ar: "مجلس الجامعة", replaced_by_topic_no: null, prefill: { title: "طلب اعتماد برنامج دراسي", description: "تفاصيل الطلب كما قُدّم أول مرة", unit_id: "u1", topic_type_version_id: "v1" } } });
+      return Response.json({ data: { returned_topic_id: "old", new_topic_id: "t9" } });
+    }
+    if (options?.method === "POST") {
+      const body = JSON.parse(String(options.body));
+      return Response.json({ data: body.action === "save_draft" ? { request_id: body.requestId, files: [] } : { topic_id: "t9", topic_no: "TOP-2026-000009" } });
+    }
+    return Response.json({ data: url.includes("versionId") ? { steps: [{ name_ar: "مجلس القسم" }], authoring: { required_attachment_count: 0 } } : url.includes("unitId") ? [{ topic_type_version_id: "v1", topic_type_name_ar: "اعتماد برنامج" }] : { governance_units: [{ id: "u1", name_ar: "مجلس القسم" }] } });
+  }));
+  render(<TypedTopicCreator replacesTopicId="old" />);
+  expect(await screen.findByText(/تقدّمه بديلاً عن موضوع أعاده مجلس الجامعة للسبب: مخالف لشروط اعتماد البرامج/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("عنوان الموضوع")).toHaveValue("طلب اعتماد برنامج دراسي"));
+  expect(screen.getByLabelText("تفاصيل الموضوع")).toHaveValue("تفاصيل الطلب كما قُدّم أول مرة");
+  await screen.findByText("مسار الموضوع");
+  await userEvent.click(screen.getByRole("button", { name: "تقديم الموضوع" }));
+  await userEvent.click(screen.getByRole("button", { name: "تأكيد تقديم الموضوع" }));
+  expect(await screen.findByText("رُبط بالموضوع المُعاد، ويظهر في كليهما أنه بديل عنه.")).toBeInTheDocument();
+  expect(contracts).toEqual(["get_topic_origin_return_v2", "link_replacement_topic_v2"]);
+});

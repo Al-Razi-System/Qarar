@@ -11,11 +11,11 @@ import { SignaturePad, type SignatureStrokes } from "@/shared/ui/signature-pad";
 import { TextArea } from "@/shared/ui/text-area";
 import { readSavedSignature, type SavedSignature } from "@/shared/lib/saved-signature";
 import { meetingRpc } from "../api/meetings-client";
-import { AMENDMENT_KIND_LABELS, asMinutesAmendments, type MinutesAmendmentKind, type MinutesAmendments, type OpenMinutesAmendment } from "../model/minutes-amendments";
+import { AMENDMENT_KIND_LABELS, OPENABLE_AMENDMENT_KINDS, asMinutesAmendments, type MinutesAmendmentKind, type MinutesAmendments, type OpenMinutesAmendment } from "../model/minutes-amendments";
 import { plainMinutesText } from "../model/minutes-decisions";
 import { MinutesPdfPreview } from "./minutes-pdf-preview";
 
-const KIND_OPTIONS = (Object.keys(AMENDMENT_KIND_LABELS) as MinutesAmendmentKind[]).map((value) => ({ value, label: AMENDMENT_KIND_LABELS[value] }));
+const KIND_OPTIONS = ([...OPENABLE_AMENDMENT_KINDS] as MinutesAmendmentKind[]).map((value) => ({ value, label: AMENDMENT_KIND_LABELS[value] }));
 const SAVE_DELAY_MS = 2_000;
 const dateTime = (value: string | null) => value ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
 const errorText = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;

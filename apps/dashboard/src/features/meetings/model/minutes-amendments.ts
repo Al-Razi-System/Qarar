@@ -1,8 +1,10 @@
 import type { SignatureStrokes } from "@/shared/ui/signature-pad";
 
 /** Approved minutes rewritten for a spelling, wording or language error, signed by the council chair and rapporteur. */
-export type MinutesAmendmentKind = "spelling" | "wording" | "language";
-export const AMENDMENT_KIND_LABELS: Record<MinutesAmendmentKind, string> = { spelling: "إملائي", wording: "صياغي", language: "لغوي" };
+export type MinutesAmendmentKind = "spelling" | "wording" | "language" | "return_note";
+/** The kinds a chair or rapporteur opens; a return note is opened by the system when a higher council returns a topic. */
+export const OPENABLE_AMENDMENT_KINDS = ["spelling", "wording", "language"] as const;
+export const AMENDMENT_KIND_LABELS: Record<MinutesAmendmentKind, string> = { spelling: "إملائي", wording: "صياغي", language: "لغوي", return_note: "ملحوظة إعادة موضوع" };
 
 export type AppliedMinutesAmendment = {
   id: string; amendment_no: number; kind: MinutesAmendmentKind; reason: string; applied_at: string;

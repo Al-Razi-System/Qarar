@@ -3,7 +3,7 @@
 -- Impact map: docs/engineering/impact/MEETING_VOTE_EVERY_ITEM_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(30);
 
 insert into public.organizations(id,code,name_ar) values
 ('98000000-0000-0000-0000-000000000001','s98','Council Vote Route');
@@ -211,6 +211,7 @@ select pg_temp.s98_vote('98000000-0000-0000-0000-000000000012','reject');
 select pg_temp.s98_vote('98000000-0000-0000-0000-000000000013','approve');
 select pg_temp.s98_as('98000000-0000-0000-0000-000000000011');
 select lives_ok($$select api_v1.close_voting_round((select round_id from s98_state),null)$$,'the rejected round closes');
+select lives_ok($$select api_v1.resolve_rejected_vote((select round_id from s98_state),'final_reject',null,gen_random_uuid(),0)$$,'every rejection waits for the chair, who ends the topic (owner decision 14 December 2026)');
 select is((pg_temp.s98_step('98000000-0000-0000-0000-0000000001f3')).status,'rejected','the final step closes rejected');
 select is((pg_temp.s98_topic('98000000-0000-0000-0000-000000000072')).current_workflow_step_id,null,'the rejected route has no current step');
 

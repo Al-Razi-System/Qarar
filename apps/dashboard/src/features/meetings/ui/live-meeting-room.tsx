@@ -430,7 +430,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     return perform(() => roomRpc("record_agenda_item_decision_v2", { p_agenda_item_id: decisionDraft.item.id, p_decision_text: text }), "تم حفظ القرار وإحالته للاعتماد؛ يمكنك الآن إضافة التكليفات.");
   }
 
-  async function resolveRejectedVote(resolution: "final_reject" | "return_previous", reason: string) {
+  async function resolveRejectedVote(resolution: "final_reject" | "return_to_origin", reason: string) {
     const item = rejectedVoteResolutions[0];
     if (!item) return;
     setBusy(true);
@@ -446,8 +446,10 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       });
       setNotice({
         kind: "success",
-        text: resolution === "return_previous"
-          ? `تم توثيق قرار إعادة الموضوع إلى ${item.destination_unit_name_ar}.`
+        text: resolution === "return_to_origin"
+          ? (item.has_lower_councils === false
+            ? "أُعيد الموضوع لمقدّمه ليقدّمه من جديد."
+            : `أُعيد الموضوع للمجالس الأدنى حتى ${item.origin_unit_name_ar ?? "المجلس الأول"}، وأُرسلت ملحوظة الإعادة لمحاضرها.`)
           : "تم توثيق الرفض النهائي وإغلاق مسار الموضوع.",
       });
       await load(true, true);

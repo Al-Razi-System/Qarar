@@ -12,7 +12,7 @@ select is(
 
 select is(
   (select count(*)::integer from qarar_architecture.entity_registry),
-  147, -- reviewed 2026-12-14: + minute_amendments (was 146 on 2026-12-14: + topic_versions, topic_return_corrections (was 144 on 2026-12-14: + academic_titles (was 143 on 2026-12-09: + user_signatures_v2 (was 142 on 2026-12-08: + minute_return_requests, minute_versions, minute_version_approvals (was 139 on 2026-12-06: + meeting_opening_items, meeting_opening_documents; was 137 on 2026-11-12: + oversight_assignments, oversight_rules, oversight_violations, user_notifications)))))
+  148, -- reviewed 2026-12-14: + topic_origin_returns (was 147) + minute_amendments (was 146 on 2026-12-14: + topic_versions, topic_return_corrections (was 144 on 2026-12-14: + academic_titles (was 143 on 2026-12-09: + user_signatures_v2 (was 142 on 2026-12-08: + minute_return_requests, minute_versions, minute_version_approvals (was 139 on 2026-12-06: + meeting_opening_items, meeting_opening_documents; was 137 on 2026-11-12: + oversight_assignments, oversight_rules, oversight_violations, user_notifications)))))
   'all application entities are registered');
 
 select is(
@@ -21,7 +21,7 @@ select is(
    join qarar_architecture.module_registry m using (module_code)
    join pg_class c on c.relname = e.entity_name and c.relkind in ('r', 'p')
    join pg_namespace n on n.oid = c.relnamespace and n.nspname = m.schema_name),
-  147,
+  148,
   'all registered entities are physically owned by their module');
 
 select is(
