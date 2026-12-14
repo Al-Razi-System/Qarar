@@ -85,3 +85,29 @@ it("renders a formatted draft preview: alignment, colours, highlight, numbered l
   const pdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: draft, letterhead: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", draft: true }) as Parameters<typeof renderToBuffer>[0]);
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
 });
+
+/** Every string a document element would print, with its style. */
+function printed(node: unknown, style: unknown[] = [], found: { text: string; style: unknown[] }[] = []) {
+  if (typeof node === "string") found.push({ text: node, style });
+  else if (Array.isArray(node)) node.forEach((child) => printed(child, style, found));
+  else if (node && typeof node === "object" && "props" in node) {
+    const props = (node as { props: { children?: unknown; style?: unknown }; type: unknown }).props;
+    if (typeof (node as { type: unknown }).type === "function") printed((node as { type: (p: unknown) => unknown }).type(props), style, found);
+    else printed(props.children, [...style, props.style], found);
+  }
+  return found;
+}
+
+it("opens every line with a right-to-left mark, so a line that starts with a number keeps it at the start", () => {
+  const draft = { ...minutes, approvals: [], content_final: "qarar:markdown:v1\nبحضور كل من:\n\n1- م. أسامه المعاينه - مدير إدارة تقنية المعلومات\n\n2- م. عمر أبو سند" } as unknown as MeetingMinutes;
+  const texts = printed(MeetingMinutesDocument({ meeting, minutes: draft, letterhead: "x", draft: true })).map((entry) => entry.text);
+  expect(texts).toContain("‏1- م. أسامه المعاينه - مدير إدارة تقنية المعلومات‏");
+  expect(texts).toContain("‏2- م. عمر أبو سند‏");
+});
+
+it("leaves a blank line above every topic", () => {
+  const draft = { ...minutes, approvals: [], content_final: "qarar:markdown:v1\n**الموضوع الأول:** مناقشة جدول الأعمال." } as unknown as MeetingMinutes;
+  const topic = printed(MeetingMinutesDocument({ meeting, minutes: draft, letterhead: "x" })).find((entry) => entry.text.includes("الموضوع الأول"));
+  const marginTop = (topic?.style.flat().find((style) => style && typeof style === "object" && "marginTop" in style) as { marginTop: number }).marginTop;
+  expect(marginTop).toBeGreaterThanOrEqual(24);
+});
