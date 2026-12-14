@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(19);
 -- Fixture: one council with a chair, a rapporteur, a member and a system admin; a finished previous meeting with a decision
 -- and tasks; and the meeting in progress. Ids use the 79... prefix.
 insert into qarar_core.organizations(id,code,name_ar) values('86000000-0000-0000-0000-000000000001','title186','افتتاح');
@@ -68,13 +68,14 @@ select is((select jsonb_array_length(api_v2.get_member_display_order_v2('8600000
 select is((api_v2.get_member_display_order_v2('86000000-0000-0000-0000-000000000004')->0->>'user_id'),'86000000-0000-0000-0000-000000000005','the chair leads the list');
 reset role;
 select is(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000005','86000000-0000-0000-0000-000000000010'),1,'the chair is always first');
-select is(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000007','86000000-0000-0000-0000-000000000010'),2,'the rapporteur is second');
+select ok(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000007','86000000-0000-0000-0000-000000000010')>qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000006','86000000-0000-0000-0000-000000000010'),'the rapporteur is ordered like a member, not fixed: unordered, it follows the ordered member');
 select is(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000006','86000000-0000-0000-0000-000000000010'),1001,'a member follows the council order');
 set local "request.jwt.claims"='{"sub":"86000000-0000-0000-0000-000000000007","role":"authenticated"}';
 set local role authenticated;
 select lives_ok($$select api_v2.set_meeting_attendee_order_v2('86000000-0000-0000-0000-000000000010',array['86000000-0000-0000-0000-000000000007','86000000-0000-0000-0000-000000000006']::uuid[])$$,'the rapporteur sets this meeting''s own order');
 reset role;
 select is(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000006','86000000-0000-0000-0000-000000000010'),1002,'the meeting order wins over the council order');
+select is(qarar_minutes.attendee_sort_key('86000000-0000-0000-0000-000000000007','86000000-0000-0000-0000-000000000010'),1001,'the meeting order can put the rapporteur first among the members');
 set local "request.jwt.claims"='{"sub":"86000000-0000-0000-0000-000000000005","role":"authenticated"}';
 set local role authenticated;
 select lives_ok($$select api_v2.set_meeting_attendee_order_v2('86000000-0000-0000-0000-000000000010',array[]::uuid[])$$,'an empty list returns to the council order');

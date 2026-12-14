@@ -15,7 +15,7 @@ async function call<T>(contract: string, params: Record<string, unknown>): Promi
   return (body?.data ?? body) as T;
 }
 
-/** The order the minutes print the council in. The chair and the rapporteur stay first; the rest follow this list. */
+/** The order the minutes print the council in. The chair stays first; the rapporteur and the members follow this list. */
 export function MemberOrderDialog({ councilId, onClose }: { councilId: string; onClose: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export function MemberOrderDialog({ councilId, onClose }: { councilId: string; o
     catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ الترتيب."); }
     finally { setSaving(false); }
   }
-  return <Dialog title="ترتيب الأعضاء في المحضر" description="يطبع المحضر الأعضاء بهذا الترتيب. الرئيس والمقرر أولاً دائماً، ويمكن تعديل الترتيب لاجتماع بعينه قبل اعتماد محضره." size="lg" scrollContent closeDisabled={saving} onClose={onClose}
+  return <Dialog title="ترتيب الأعضاء في المحضر" description="يطبع المحضر الأعضاء بهذا الترتيب. رئيس المجلس أولاً دائماً، ويُرتَّب المقرر كبقية الأعضاء. ويمكن تعديل الترتيب لاجتماع بعينه قبل اعتماد محضره." size="lg" scrollContent closeDisabled={saving} onClose={onClose}
     footer={<><Button variant="secondary" disabled={saving} onClick={onClose}>إغلاق</Button><Button pending={saving} pendingLabel="جارٍ الحفظ…" disabled={!rows} onClick={() => void save()}>حفظ الترتيب</Button></>}>
     {error && <InlineMessage tone="error">{error}</InlineMessage>}
     {saved && <InlineMessage tone="success">حُفظ ترتيب الأعضاء، ويسري على المحاضر الجديدة.</InlineMessage>}
