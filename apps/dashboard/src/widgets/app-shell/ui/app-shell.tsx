@@ -109,6 +109,16 @@ export function AppShell({ children, access }: { children: ReactNode; access: Ap
     if (!canAccessCurrentPath) router.replace("/admin");
   }, [canAccessCurrentPath, router]);
 
+  // Escape closes the drawer; a navigation link closes it itself. It is hidden outright when
+  // closed: moving it off-screen alone leaves it on screen in browsers without the individual
+  // `translate` property (Samsung Internet before version 20).
+  useEffect(() => {
+    if (!mobileNavigationOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileNavigationOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileNavigationOpen]);
+
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = search.trim();
@@ -131,7 +141,7 @@ export function AppShell({ children, access }: { children: ReactNode; access: Ap
 
   return <div dir="rtl" className="min-h-screen bg-q-bg text-q-text">
     {mobileNavigationOpen && <button type="button" aria-label="إغلاق القائمة" onClick={() => setMobileNavigationOpen(false)} className="fixed inset-0 z-40 bg-q-scrim lg:hidden" />}
-    <aside className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,320px)] flex-col bg-q-rail text-q-text shadow-xl transition-transform duration-200 lg:hidden ${mobileNavigationOpen ? "translate-x-0" : "translate-x-full"}`}>
+    <aside className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,320px)] flex-col bg-q-rail text-q-text shadow-xl transition-transform duration-200 lg:hidden ${mobileNavigationOpen ? "visible translate-x-0" : "invisible pointer-events-none translate-x-full"}`}>
       <div className="flex h-16 items-center justify-between px-4"><Logo /><button type="button" onClick={() => setMobileNavigationOpen(false)} aria-label="إغلاق القائمة" className={`${iconButton} text-q-text-2 hover:bg-q-surface`}><X size={20} aria-hidden="true" /></button></div>
       <Navigation pathname={pathname} access={access} onNavigate={() => setMobileNavigationOpen(false)} />
       <div className="border-t border-q-rail-border p-3"><button type="button" onClick={() => void logout()} disabled={loggingOut} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-q-control border border-q-rail-border bg-q-surface text-q-ui font-semibold text-q-text-2 hover:text-q-text disabled:opacity-60"><LogOut size={18} aria-hidden="true" />{loggingOut ? "جارٍ تسجيل الخروج…" : "تسجيل الخروج"}</button></div>

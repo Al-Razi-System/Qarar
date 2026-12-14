@@ -13,7 +13,7 @@ export const INSTRUCTION_SOURCE_LIMIT = 10000 - INSTRUCTION_MARKDOWN_PREFIX.leng
 export const instructionSchema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []).filter(name => !["img", "input"].includes(name)), "u"],
-  attributes: { ...defaultSchema.attributes, span: ["style"] },
+  attributes: { ...defaultSchema.attributes, span: ["style"], p: ["style"], h1: ["style"], h2: ["style"], h3: ["style"] },
   protocols: { ...defaultSchema.protocols, href: ["https", "http", "mailto"] },
 };
 export function instructionSource(value: string) { return value.startsWith(INSTRUCTION_MARKDOWN_PREFIX) ? value.slice(INSTRUCTION_MARKDOWN_PREFIX.length) : value; }
@@ -52,23 +52,33 @@ export function instructionDisplaySource(value: string) {
 }
 export function encodeInstruction(source: string) { return source.trim() ? INSTRUCTION_MARKDOWN_PREFIX + source : ""; }
 
-/** Do not trust CSS from imported Markdown. Only color and bounded text size survive. */
+export type InstructionStyle = { color?: string; fontSize?: string; backgroundColor?: string; textAlign?: "right" | "left" | "center" | "justify" };
+/** Do not trust CSS from imported Markdown. Only colours, bounded text size and alignment survive. */
 export function safeInstructionStyle(value: unknown) {
-  const style: { color?: string; fontSize?: string } = {};
+  const style: InstructionStyle = {};
   if (typeof value !== "string") return style;
   for (const declaration of value.split(";")) {
-    const [key, raw] = declaration.split(":"); const text = raw?.trim();
-    if (key.trim() === "color" && text && /^#[0-9a-f]{6}$/i.test(text)) style.color = text;
-    if (key.trim() === "font-size" && text && /^(12|14|16|18|20|24|28|32)px$/.test(text)) style.fontSize = text;
+    const [key, raw] = declaration.split(":"); const text = raw?.trim(); const name = key.trim();
+    if (name === "color" && text && /^#[0-9a-f]{6}$/i.test(text)) style.color = text;
+    if (name === "background-color" && text && /^#[0-9a-f]{6}$/i.test(text)) style.backgroundColor = text;
+    if (name === "font-size" && text && /^(12|14|16|18|20|24|28|32)px$/.test(text)) style.fontSize = text;
+    if (name === "text-align" && text && /^(right|left|center|justify)$/.test(text)) style.textAlign = text as InstructionStyle["textAlign"];
   }
   return style;
+}
+/** The one way a safe style is written back, so the editor, the reader and stored text agree. */
+export function instructionStyleText(style: InstructionStyle) {
+  return [style.color ? `color: ${style.color}` : "", style.backgroundColor ? `background-color: ${style.backgroundColor}` : "",
+    style.fontSize ? `font-size: ${style.fontSize}` : "", style.textAlign ? `text-align: ${style.textAlign}` : ""].filter(Boolean).join("; ");
 }
 export function restrictInstructionStyles() {
   return (tree: Root) => {
     function visit(node: Root | Element) {
       if (node.type === "element" && "style" in node.properties) {
         const style = safeInstructionStyle(node.properties.style);
-        node.properties.style = [style.color ? `color: ${style.color}` : "", style.fontSize ? `font-size: ${style.fontSize}` : ""].filter(Boolean).join("; ");
+        // Alignment belongs to blocks and marks to inline text; neither may borrow the other's.
+        const safe: InstructionStyle = node.tagName === "span" ? { ...style, textAlign: undefined } : { textAlign: style.textAlign };
+        node.properties.style = instructionStyleText(safe);
       }
       for (const child of node.children) if (child.type === "element") visit(child);
     }

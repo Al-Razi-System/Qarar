@@ -353,3 +353,27 @@ button:disabled {
 .q-reading {
   font-family: var(--font-text);
 }
+
+/*
+ * Older mobile browsers (Samsung Internet before v20, Chrome before 104/108) know neither the
+ * individual transform properties nor dynamic viewport units. Without these fallbacks centred
+ * icons drift, chevrons do not turn and tall dialogs lose their height limit and cannot scroll.
+ */
+@supports not (translate: 0) {
+  .-translate-y-1\/2 { transform: translateY(-50%); }
+  .-translate-x-1\/2 { transform: translateX(-50%); }
+  [dir="rtl"] .rtl\:translate-x-1\/2 { transform: translateX(50%); }
+  .translate-x-full { transform: translateX(100%); }
+  .translate-x-0 { transform: none; }
+  .-translate-x-4 { transform: translateX(-1rem); }
+  .rotate-180, .group[open] .group-open\:rotate-180 { transform: rotate(180deg); }
+  .rotate-90 { transform: rotate(90deg); }
+  .-rotate-90, .group[open] .group-open\:-rotate-90 { transform: rotate(-90deg); }
+}
+@supports not (height: 100dvh) {
+  .max-h-\[calc\(100dvh-2rem\)\] { max-height: calc(100vh - 2rem); }
+  .max-h-\[75dvh\] { max-height: 75vh; }
+  .h-\[min\(75dvh\,48rem\)\] { height: min(75vh, 48rem); }
+  .h-\[calc\(100dvh-16rem\)\] { height: calc(100vh - 16rem); }
+  @media (min-width: 64rem) { .lg\:h-\[calc\(100dvh-9\.5rem\)\] { height: calc(100vh - 9.5rem); } }
+}
