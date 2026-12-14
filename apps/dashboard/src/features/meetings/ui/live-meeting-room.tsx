@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { liveMeetingRpc } from "../api/live-meeting-client";
 import { topicsRpc } from "@/features/topics/api/topics-client";
@@ -18,7 +18,7 @@ import { DecisionComposerDialog } from "./decision-composer-dialog";
 import { MemberCheckInCard } from "./member-check-in-card";
 import { AgendaWorkspace } from "./stage/agenda-workspace";
 import { OpeningStage } from "./stage/opening-stage";
-import { LiveTopicDialog, type LiveTopicInput } from "./stage/live-topic-dialog";
+import { LiveTopicDialog, type EligibleTopic, type LiveTopicInput } from "./stage/live-topic-dialog";
 import { isOpeningPhase, type AgendaStructure } from "../model/agenda-structure";
 import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
@@ -314,7 +314,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   async function addLiveTopic(input: LiveTopicInput) {
     setTopicDialog({ pending: true, error: null });
     try {
-      await roomRpc("add_live_agenda_topic_v2", { p_meeting_id: meetingId, p_title_ar: input.title, p_description: input.description || null, p_requires_voting: input.requiresVoting, p_client_request_id: input.requestId });
+      if (input.kind === "governed") await roomRpc("add_live_governed_topic_v2", { p_meeting_id: meetingId, p_topic_id: input.topicId });
+      else await roomRpc("add_live_agenda_topic_v2", { p_meeting_id: meetingId, p_title_ar: input.title, p_description: input.description || null, p_requires_voting: input.requiresVoting, p_client_request_id: input.requestId });
       setTopicDialog(null);
       setTopicsVersion((n) => n + 1);
       setNotice({ kind: "success", text: "أُضيف الموضوع إلى «ما يستجد من أعمال»." });
@@ -323,6 +324,11 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       setTopicDialog({ pending: false, error: messageOf(error, "تعذرت إضافة الموضوع. أعد المحاولة.") });
     }
   }
+  const searchLiveTopics = useCallback(async (query: string) =>
+    (await roomRpc<{ items: EligibleTopic[] }>("search_live_governed_topics_v2", { p_meeting_id: meetingId, p_query: query || null, p_limit: 25, p_offset: 0 })).items ?? [],
+  // roomRpc is stable for the meeting; the search only changes with it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [meetingId]);
   const openOpeningItem = (key: string) => void runOpening("open_meeting_opening_item_v2", { p_item_key: key }, "تعذر فتح مناقشة البند. أعد المحاولة.");
   const confirmOpeningItem = (key: string, text: string) => void runOpening("confirm_meeting_opening_item_v2", { p_item_key: key, p_resolution_text: text }, "تعذر تسجيل الإقرار. أعد المحاولة.");
   async function perform(action: () => Promise<unknown>, success: string) {
@@ -691,7 +697,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         />
       )}
 
-      {topicDialog && <LiveTopicDialog beforeApproval={Boolean(agendaStructure?.opening_items.some((item) => item.key === "agenda_approval" && item.status !== "done"))} pending={topicDialog.pending} error={topicDialog.error} onClose={() => setTopicDialog(null)} onSubmit={(input) => void addLiveTopic(input)} />}
+      {topicDialog && <LiveTopicDialog beforeApproval={Boolean(agendaStructure?.opening_items.some((item) => item.key === "agenda_approval" && item.status !== "done"))} pending={topicDialog.pending} error={topicDialog.error} onClose={() => setTopicDialog(null)} onSubmit={(input) => void addLiveTopic(input)} onSearch={searchLiveTopics} />}
       {unanimousItem && (
         <UnanimousDecisionDialog
           topicTitle={unanimousItem.topic?.title_ar ?? "البند"}

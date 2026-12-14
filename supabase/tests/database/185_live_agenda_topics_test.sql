@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(22);
 -- Fixture: one council with a chair, a rapporteur, a member and a system admin; a finished previous meeting with a decision
 -- and tasks; and the meeting in progress. Ids use the 79... prefix.
 insert into qarar_core.organizations(id,code,name_ar) values('85000000-0000-0000-0000-000000000001','live185','افتتاح');
@@ -66,5 +66,24 @@ select is((api_v2.add_live_agenda_topic_v2('85000000-0000-0000-0000-000000000010
 select is((select count(*)::int from jsonb_array_elements(api_v2.get_meeting_agenda_structure_v2('85000000-0000-0000-0000-000000000010')->'items') i where i->>'added_stage'='during_meeting'),1,'the structure tells which items were added during the meeting');
 reset role;
 select is((select count(*)::int from qarar_audit.audit_logs where action='meetings.live_topic.add' and entity_id in (select id from qarar_meetings.agenda_items where meeting_id='85000000-0000-0000-0000-000000000010')),2,'each addition is audited once');
+-- Governed topics: the topic already exists in the system and is picked, not typed.
+set local session_replication_role = replica;
+insert into qarar_topics.topics(id,organization_id,topic_no,title_ar,submitted_by_user_id,status,current_unit_id) values
+('85000000-0000-0000-0000-000000000033','85000000-0000-0000-0000-000000000001','T-3','موضوع محوكم متاح','85000000-0000-0000-0000-000000000002','approved','85000000-0000-0000-0000-000000000004'),
+('85000000-0000-0000-0000-000000000034','85000000-0000-0000-0000-000000000001','T-4','موضوع قيد الإعداد','85000000-0000-0000-0000-000000000002','new','85000000-0000-0000-0000-000000000004');
+set local session_replication_role = origin;
+set local "request.jwt.claims"='{"sub":"85000000-0000-0000-0000-000000000006","role":"authenticated"}';
+set local role authenticated;
+select throws_ok($$select api_v2.add_live_governed_topic_v2('85000000-0000-0000-0000-000000000010','85000000-0000-0000-0000-000000000033')$$,'42501',null,'a plain member cannot add a governed topic');
+select throws_ok($$select api_v2.search_live_governed_topics_v2('85000000-0000-0000-0000-000000000010',null,25,0)$$,'42501',null,'a plain member cannot search the eligible topics');
+set local "request.jwt.claims"='{"sub":"85000000-0000-0000-0000-000000000005","role":"authenticated"}';
+select is((api_v2.search_live_governed_topics_v2('85000000-0000-0000-0000-000000000010',null,25,0)->>'total')::int,1,'the search lists only the eligible topic not already on the agenda');
+select throws_ok($$select api_v2.add_live_governed_topic_v2('85000000-0000-0000-0000-000000000010','85000000-0000-0000-0000-000000000034')$$,'23514',null,'a topic that is not eligible is refused');
+select is((api_v2.add_live_governed_topic_v2('85000000-0000-0000-0000-000000000010','85000000-0000-0000-0000-000000000033'))->>'added_stage','during_meeting','the chair adds the eligible topic after the agenda is approved');
+select throws_ok($$select api_v2.add_live_governed_topic_v2('85000000-0000-0000-0000-000000000010','85000000-0000-0000-0000-000000000033')$$,'PT409',null,'the same topic is not added twice');
+select throws_ok($$select api_v2.add_live_governed_topic_v2('85000000-0000-0000-0000-000000000011','85000000-0000-0000-0000-000000000033')$$,'23514',null,'no governed topic after the meeting is closed');
+reset role;
+select is((select count(*)::int from qarar_audit.audit_logs where action='meetings.live_topic.add' and metadata->>'kind'='governed'),1,'the governed addition is audited with its kind');
+select is((select count(*)::int from qarar_meetings.agenda_items where meeting_id='85000000-0000-0000-0000-000000000010' and topic_id='85000000-0000-0000-0000-000000000033' and added_stage='during_meeting'),1,'the topic is on the agenda once');
 select * from finish();
 rollback;
