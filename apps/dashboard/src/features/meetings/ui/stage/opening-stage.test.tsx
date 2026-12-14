@@ -43,6 +43,18 @@ describe("OpeningStage", () => {
     expect(button.disabled).toBe(true);
     expect(screen.getByText(/يُقرّ البند رئيس المجلس/)).toBeTruthy();
   });
+  it("lets the chair add a topic before the agenda is approved, and gives a member no such button", async () => {
+    liveMeetingRpc.mockResolvedValue(agendaView);
+    const onAddTopic = vi.fn();
+    const items = base.map((i, n) => (n === 0 ? { ...i, status: "in_discussion" as const } : i));
+    const { unmount } = render(<OpeningStage meetingId="m" items={items} canRun activity={idle} onOpen={vi.fn()} onConfirm={vi.fn()} onAddTopic={onAddTopic} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "إضافة موضوع قبل الإقرار" }));
+    expect(onAddTopic).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<OpeningStage meetingId="m" items={items} canRun={false} activity={idle} onOpen={vi.fn()} onConfirm={vi.fn()} onAddTopic={onAddTopic} />);
+    await screen.findByRole("button", { name: "إقرار جدول الأعمال" });
+    expect(screen.queryByRole("button", { name: "إضافة موضوع قبل الإقرار" })).toBeNull();
+  });
   it("shows the agenda and confirms the default wording as it is", async () => {
     liveMeetingRpc.mockResolvedValue(agendaView);
     const onConfirm = vi.fn();

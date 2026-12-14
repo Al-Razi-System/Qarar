@@ -120,6 +120,8 @@ export function UsersTable({
     action: UserAction;
   } | null>(null);
   const [editing, setEditing] = useState<UserDetails | null>(null);
+  const [titles, setTitles] = useState<Array<{ id: string; label_ar: string; is_active: boolean }>>([]);
+  const [titleId, setTitleId] = useState("");
   const [loadingEdit, setLoadingEdit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [offboardingSuccessor, setOffboardingSuccessor] = useState("");
@@ -196,7 +198,13 @@ export function UsersTable({
     setLoadingEdit(true);
     setMessage(null);
     try {
-      setEditing(await requestJson(`/api/admin/users/${user.id}`));
+      const detail = await requestJson<UserDetails>(`/api/admin/users/${user.id}`);
+      // The title list belongs to the system administrator; for anyone else the field simply stays hidden.
+      const call = (contract: string) => requestJson<{ data?: unknown } | unknown>("/api/admin/academic-titles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contract, params: {} }) }).then((r) => ((r as { data?: unknown })?.data ?? r)).catch(() => null);
+      const [list, owners] = await Promise.all([call("list_academic_titles_v2"), call("list_user_academic_titles_v2")]);
+      setTitles(Array.isArray(list) ? list as typeof titles : []);
+      setTitleId(String((owners as Record<string, string> | null)?.[user.id] ?? ""));
+      setEditing(detail);
     } catch (error) {
       setMessage({
         type: "error",
@@ -264,6 +272,9 @@ export function UsersTable({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(formData)),
       });
+      if (titles.length > 0) {
+        await requestJson("/api/admin/academic-titles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contract: "set_user_academic_title_v2", params: { p_user_id: editing.id, p_title_id: titleId || null } }) });
+      }
       setEditing(null);
       setMessage({ type: "success", text: "تم حفظ بيانات المستخدم بنجاح." });
       router.refresh();
@@ -611,6 +622,16 @@ export function UsersTable({
                   className="h-11 w-full rounded-q-control border border-q-border px-3 text-q-ui outline-none focus:border-q-primary"
                 />
               </label>
+              {titles.length > 0 && (
+                <label>
+                  <span className="mb-1.5 block text-q-caption font-bold text-q-text-2">اللقب العلمي</span>
+                  <select value={titleId} onChange={(event) => setTitleId(event.target.value)} className="h-11 w-full rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui outline-none focus:border-q-primary">
+                    <option value="">بلا لقب</option>
+                    {titles.filter((t) => t.is_active || t.id === titleId).map((t) => <option key={t.id} value={t.id}>{t.label_ar}</option>)}
+                  </select>
+                  <span className="mt-1 block text-q-caption text-q-text-2">يظهر قبل الاسم في المحاضر.</span>
+                </label>
+              )}
               <label className="sm:col-span-2">
                 <span className="mb-1.5 block text-q-caption font-bold text-q-text-2">
                   البريد الإلكتروني

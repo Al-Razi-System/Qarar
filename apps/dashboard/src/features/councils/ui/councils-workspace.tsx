@@ -1,11 +1,12 @@
 "use client";
 
 import { startTransition, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
-import { CircleAlert, AlertCircle, Archive, Building2, CalendarDays, CheckCircle2, CircleCheckBig, Crown, GitBranch, LoaderCircle, Pencil, Plus, Power, PowerOff, RefreshCw, Search, ShieldCheck, UserPlus, UsersRound, X } from "lucide-react";
+import { CircleAlert, AlertCircle, Archive, Building2, CalendarDays, CheckCircle2, CircleCheckBig, Crown, GitBranch, ListOrdered, LoaderCircle, Pencil, Plus, Power, PowerOff, RefreshCw, Search, ShieldCheck, UserPlus, UsersRound, X } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { InlineMessage } from "@/shared/ui/inline-message";
 import { councilRpc } from "../api/councils-client";
+import { MemberOrderDialog } from "./member-order-dialog";
 import { buildOrganizationalCouncilTree } from "../model/organizational-council-tree";
 import type { CouncilDetail, CouncilFormOptions, CouncilFormValues, CouncilMembership, CouncilMembershipResult, CouncilReadiness, CouncilSearchResult, CouncilSummary, CouncilHierarchyData, CouncilOverviewMap, RoleOption, UserOption } from "../model/types";
 import { CouncilFormDialog } from "./council-form-dialog";
@@ -244,6 +245,7 @@ function Overview({ detail, council }: { detail: CouncilDetail | null; council: 
 
 function MembersPanel({ councilId, members, archived, onAdd, onLeadership, onEdit, onEnd }: { councilId: string; members: CouncilMembership[]; archived: boolean; onAdd: () => void; onLeadership: () => void; onEdit: (membership: CouncilMembership) => void; onEnd: (membership: CouncilMembership) => void }) {
   const [profileOf, setProfileOf] = useState<CouncilMembership[] | null>(null);
+  const [ordering, setOrdering] = useState(false);
   const people = Array.from(members.reduce((groups, membership) => {
     const current = groups.get(membership.user_id) ?? [];
     current.push(membership);
@@ -253,7 +255,7 @@ function MembersPanel({ councilId, members, archived, onAdd, onLeadership, onEdi
     const effectiveDifference = Number(right.some((membership) => membership.is_effective)) - Number(left.some((membership) => membership.is_effective));
     return effectiveDifference || left[0].full_name_ar.localeCompare(right[0].full_name_ar, "ar");
   });
-  return <div className="bg-q-bg p-5"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-q-ui font-black text-q-text-2">أعضاء المجلس وأدوارهم</h3><p className="mt-1 text-q-caption text-q-text-2">بطاقة واحدة لكل شخص، وتبقى صلاحيات كل دور وفترته مستقلة.</p></div>{!archived && <div className="flex gap-2"><Button variant="secondary" onClick={onLeadership}><Crown size={14} /> تعيين القيادة</Button><Button onClick={onAdd}><UserPlus size={14} /> إضافة عضو</Button></div>}</div>{people.length ? <div className="grid items-start gap-3 md:grid-cols-2">{people.map((personMemberships) => <MemberCard key={personMemberships[0].user_id} memberships={personMemberships} archived={archived} onOpen={() => setProfileOf(personMemberships)} onEdit={onEdit} onEnd={onEnd} />)}</div> : <EmptyState icon={UsersRound} title="لا توجد عضويات بعد" description="أضف أعضاء المجلس، ثم عيّن الرئيس والمقرر حتى يصبح المجلس جاهزاً." />}{profileOf && <CouncilMemberProfileDialog councilId={councilId} memberships={profileOf} onClose={() => setProfileOf(null)} />}</div>;
+  return <div className="bg-q-bg p-5"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-q-ui font-black text-q-text-2">أعضاء المجلس وأدوارهم</h3><p className="mt-1 text-q-caption text-q-text-2">بطاقة واحدة لكل شخص، وتبقى صلاحيات كل دور وفترته مستقلة.</p></div>{!archived && <div className="flex gap-2"><Button variant="secondary" onClick={() => setOrdering(true)}><ListOrdered size={14} /> ترتيب الأعضاء</Button><Button variant="secondary" onClick={onLeadership}><Crown size={14} /> تعيين القيادة</Button><Button onClick={onAdd}><UserPlus size={14} /> إضافة عضو</Button></div>}</div>{people.length ? <div className="grid items-start gap-3 md:grid-cols-2">{people.map((personMemberships) => <MemberCard key={personMemberships[0].user_id} memberships={personMemberships} archived={archived} onOpen={() => setProfileOf(personMemberships)} onEdit={onEdit} onEnd={onEnd} />)}</div> : <EmptyState icon={UsersRound} title="لا توجد عضويات بعد" description="أضف أعضاء المجلس، ثم عيّن الرئيس والمقرر حتى يصبح المجلس جاهزاً." />}{ordering && <MemberOrderDialog councilId={councilId} onClose={() => setOrdering(false)} />}{profileOf && <CouncilMemberProfileDialog councilId={councilId} memberships={profileOf} onClose={() => setProfileOf(null)} />}</div>;
 }
 
 function MemberCard({ memberships, archived, onOpen, onEdit, onEnd }: { memberships: CouncilMembership[]; archived: boolean; onOpen: () => void; onEdit: (membership: CouncilMembership) => void; onEnd: (membership: CouncilMembership) => void }) {

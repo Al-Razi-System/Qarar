@@ -73,6 +73,8 @@ type Props = {
   onOpenRound: (item: AgendaDiscussionItem) => void;
   /** The chair asks to settle the item by a consensus instead of a vote; a dialog collects the reason. */
   onRequestUnanimous?: (item: AgendaDiscussionItem) => void;
+  /** Given to the chair and rapporteur: adds a topic raised during the meeting. */
+  onAddTopic?: () => void;
   onCloseRound: (round: VotingRound) => void;
   /** `round` is the closed round of a voted item, or null for a discussion-only item. */
   onCreateDecision: (round: VotingRound | null, item: AgendaDiscussionItem) => void;
@@ -86,7 +88,7 @@ type Props = {
  * the dock under the table. A member follows the item the council is on: its
  * topic and ballot first, the table beside it, and no navigation of their own.
  */
-export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
+export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onAddTopic, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
   const ordered = sortAgenda(agenda);
   const referred = referrals?.referrals ?? [];
   const currentId = activeAgendaItemId(session, ordered, rounds, decisions, referred);
@@ -229,6 +231,7 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
     <AgendaTimeline
       items={ordered}
       headings={domainHeadings}
+      onAddTopic={onAddTopic}
       states={states}
       currentId={currentId}
       selectedId={selected.id}

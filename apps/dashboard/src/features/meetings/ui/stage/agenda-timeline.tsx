@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import type { AgendaItemState } from "../../model/agenda-flow";
 import type { AgendaDiscussionItem } from "../../model/live-meeting";
@@ -14,6 +14,8 @@ type Props = {
   onSelect?: (itemId: string) => void;
   /** The domain heading to show above an item, by item id: set on the first item of each domain. */
   headings?: Record<string, string>;
+  /** Given to who runs the meeting: opens the dialog that adds a topic under «ما يستجد من أعمال». */
+  onAddTopic?: () => void;
 };
 
 const toneText: Record<AgendaItemState["tone"], string> = {
@@ -33,7 +35,7 @@ const railOnly = "@3xl/room:@max-6xl/room:sr-only";
  * The agenda as numbered stations: settled ones are ticked, the one the council
  * is on carries the live colour, the ones ahead are outlined.
  */
-export function AgendaTimeline({ items, states, currentId, selectedId, onSelect, headings }: Props) {
+export function AgendaTimeline({ items, states, currentId, selectedId, onSelect, headings, onAddTopic }: Props) {
   const currentIndex = items.findIndex((item) => item.id === currentId);
   return (
     <nav aria-label="جدول الأعمال" className="rounded-q-card border border-q-border bg-q-surface p-3 font-sans @3xl/room:@max-6xl/room:px-1.5">
@@ -93,6 +95,7 @@ export function AgendaTimeline({ items, states, currentId, selectedId, onSelect,
           );
         })}
       </ol>
+      {onAddTopic && <button type="button" onClick={onAddTopic} aria-label="إضافة موضوع إلى ما يستجد من أعمال" className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-q-control border border-dashed border-q-border bg-q-surface-2 px-3 font-sans text-q-ui font-bold text-q-link hover:border-q-primary"><Plus size={16} aria-hidden="true" /><span className={railOnly}>إضافة موضوع</span></button>}
     </nav>
   );
 }

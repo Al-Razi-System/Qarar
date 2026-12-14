@@ -18,6 +18,7 @@ import { DecisionComposerDialog } from "./decision-composer-dialog";
 import { MemberCheckInCard } from "./member-check-in-card";
 import { AgendaWorkspace } from "./stage/agenda-workspace";
 import { OpeningStage } from "./stage/opening-stage";
+import { LiveTopicDialog, type LiveTopicInput } from "./stage/live-topic-dialog";
 import { isOpeningPhase, type AgendaStructure } from "../model/agenda-structure";
 import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
@@ -73,6 +74,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const [openingActivity, setOpeningActivity] = useState<{ pendingKey: string | null; error: string | null }>({ pendingKey: null, error: null });
   const [referralItem, setReferralItem] = useState<AgendaDiscussionItem | null>(null);
   const [unanimousItem, setUnanimousItem] = useState<AgendaDiscussionItem | null>(null);
+  const [topicDialog, setTopicDialog] = useState<{ pending: boolean; error: string | null } | null>(null);
+  const [topicsVersion, setTopicsVersion] = useState(0);
   const [itemTimers, setItemTimers] = useState<{ data: MeetingItemTimers | null; clockOffsetMs: number }>({ data: null, clockOffsetMs: 0 });
   const [plannedState, setPlannedState] = useState<{ pendingItemId: string | null; errorItemId: string | null; error: string | null }>({ pendingItemId: null, errorItemId: null, error: null });
   const [downloadState, setDownloadState] = useState<{ pendingItemId: string | null; errorItemId: string | null; error: string | null }>({ pendingItemId: null, errorItemId: null, error: null });
@@ -306,6 +309,18 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       setOpeningActivity({ pendingKey: null, error: null });
     } catch (error) {
       setOpeningActivity({ pendingKey: null, error: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : failure });
+    }
+  }
+  async function addLiveTopic(input: LiveTopicInput) {
+    setTopicDialog({ pending: true, error: null });
+    try {
+      await roomRpc("add_live_agenda_topic_v2", { p_meeting_id: meetingId, p_title_ar: input.title, p_description: input.description || null, p_requires_voting: input.requiresVoting, p_client_request_id: input.requestId });
+      setTopicDialog(null);
+      setTopicsVersion((n) => n + 1);
+      setNotice({ kind: "success", text: "أُضيف الموضوع إلى «ما يستجد من أعمال»." });
+      await load(true, true);
+    } catch (error) {
+      setTopicDialog({ pending: false, error: messageOf(error, "تعذرت إضافة الموضوع. أعد المحاولة.") });
     }
   }
   const openOpeningItem = (key: string) => void runOpening("open_meeting_opening_item_v2", { p_item_key: key }, "تعذر فتح مناقشة البند. أعد المحاولة.");
@@ -626,7 +641,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onLock={() => void perform(() => roomRpc("lock_attendance_roster", { p_meeting_id: meetingId, p_expected_updated_at: session.meeting.updated_at }), "تم تثبيت سجل الحضور واعتماد النصاب.")}
         />
       ) : (
-        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{inOpening && agendaStructure ? <OpeningStage meetingId={meetingId} items={agendaStructure.opening_items} canRun={agendaStructure.can_complete_opening} activity={openingActivity} onOpen={openOpeningItem} onConfirm={confirmOpeningItem} aside={<RoomStage {...stageProps} compact />} /> : <AgendaWorkspace
+        <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{inOpening && agendaStructure ? <OpeningStage meetingId={meetingId} items={agendaStructure.opening_items} canRun={agendaStructure.can_complete_opening} activity={openingActivity} onOpen={openOpeningItem} onConfirm={confirmOpeningItem} onAddTopic={agendaStructure.can_complete_opening ? () => setTopicDialog({ pending: false, error: null }) : undefined} topicsVersion={topicsVersion} aside={<RoomStage {...stageProps} compact />} /> : <AgendaWorkspace
           structure={agendaStructure}
           stage={(focusItemId) => <RoomStage {...stageProps} focusItemId={focusItemId} />}
           compactStage={(focusItemId) => <RoomStage {...stageProps} compact focusItemId={focusItemId} />}
@@ -655,6 +670,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onRequestReferral={(item) => { setNotice(null); setReferralItem(item); }}
           onOpenRound={(item) => void perform(() => roomRpc("open_voting_round", { p_agenda_item_id: item.id, p_expected_meeting_updated_at: session.meeting.updated_at }), "فُتحت جولة التصويت لهذا البند.")}
           onRequestUnanimous={(item) => { setNotice(null); setUnanimousItem(item); }}
+          onAddTopic={agendaStructure?.can_complete_opening ? () => setTopicDialog({ pending: false, error: null }) : undefined}
           onCloseRound={(round) => void perform(() => roomRpc("close_voting_round", { p_voting_round_id: round.id, p_reason: "إغلاق الجولة بعد اكتمال التصويت." }), "أُغلقت الجولة وحُسبت النتيجة.")}
           onCreateDecision={(round, item) => { setNotice(null); setDecisionDraft({ round, item }); }}
           onEditDecision={(decision, item, round) => { setNotice(null); setDecisionDraft({ round, item, decision }); }}
@@ -675,6 +691,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         />
       )}
 
+      {topicDialog && <LiveTopicDialog beforeApproval={Boolean(agendaStructure?.opening_items.some((item) => item.key === "agenda_approval" && item.status !== "done"))} pending={topicDialog.pending} error={topicDialog.error} onClose={() => setTopicDialog(null)} onSubmit={(input) => void addLiveTopic(input)} />}
       {unanimousItem && (
         <UnanimousDecisionDialog
           topicTitle={unanimousItem.topic?.title_ar ?? "البند"}

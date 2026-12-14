@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { BadgeCheck, Check, ClipboardCheck, FileText, ListChecks, Play, Stamp } from "lucide-react";
+import { BadgeCheck, Check, ClipboardCheck, FileText, ListChecks, Play, Plus, Stamp } from "lucide-react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { InlineMessage } from "@/shared/ui/inline-message";
@@ -21,6 +21,10 @@ type Props = {
   activity: OpeningActivity;
   onOpen: (key: string) => void;
   onConfirm: (key: string, text: string) => void;
+  /** Adds a topic to the agenda while it is being approved. */
+  onAddTopic?: () => void;
+  /** Changes when a topic was added, so the agenda shown is read again. */
+  topicsVersion?: number;
   /** The council table, kept in view beside the item. */
   aside?: ReactNode;
 };
@@ -125,13 +129,13 @@ function ReadyPanel({ item, canRun, current, activity, onOpen }: { item: Opening
   </div>;
 }
 
-export function OpeningStage({ meetingId, items, canRun, activity, onOpen, onConfirm, aside }: Props) {
+export function OpeningStage({ meetingId, items, canRun, activity, onOpen, onConfirm, onAddTopic, topicsVersion = 0, aside }: Props) {
   const list = [...items].sort((a, b) => a.order - b.order);
   const current = currentOpeningItem(list);
   const [picked, setPicked] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const shown = list.find((item) => item.key === picked) ?? current ?? list[list.length - 1];
-  const version = list.map((item) => `${item.key}:${item.status}`).join("|");
+  const version = list.map((item) => `${item.key}:${item.status}`).join("|") + `|t${topicsVersion}`;
   // A pending item shows nothing yet: its content is read once the chair opens it.
   const { view, error, loading } = useOpeningItem(meetingId, shown.status === "pending" ? null : shown.key, version, retry);
   const doneCount = list.filter((item) => item.status === "done").length;
@@ -162,6 +166,7 @@ export function OpeningStage({ meetingId, items, canRun, activity, onOpen, onCon
           {shown.status !== "pending" && error && <div className="grid gap-2"><InlineMessage tone="error">{error}</InlineMessage><div><Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>إعادة المحاولة</Button></div></div>}
           {shown.status !== "pending" && view && <>
             {shown.key === "agenda_approval" && <AgendaApprovalView agenda={view.agenda ?? []} />}
+            {shown.key === "agenda_approval" && shown.status === "in_discussion" && canRun && onAddTopic && <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" onClick={onAddTopic}><Plus size={18} aria-hidden="true" />إضافة موضوع قبل الإقرار</Button><span className="text-q-caption text-q-text-2">يدخل «ما يستجد من أعمال» ويُقرّه المجلس مع الجدول.</span></div>}
             {shown.key === "previous_minutes_approval" && <PreviousMinutesView meetingId={meetingId} view={view} onChanged={() => setRetry((n) => n + 1)} />}
             {shown.key === "previous_decisions_follow_up" && <PreviousDecisionsView meetingId={meetingId} view={view} onChanged={() => setRetry((n) => n + 1)} />}
             {shown.status === "in_discussion" && <ResolutionPanel key={shown.key} item={shown} defaultText={view.default_resolution_text} canRun={canRun} activity={activity} onConfirm={onConfirm} />}
