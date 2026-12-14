@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { qararRpc } from "@/shared/api/qarar-server";
+import { qararRpc, qararRpcV2 } from "@/shared/api/qarar-server";
 import { safeAdminError } from "@/shared/security/admin-error";
 import type { MeetingDetail, MeetingMinutes } from "@/features/meetings/model/meeting";
-import { MeetingMinutesDocument } from "@/features/meetings/pdf/meeting-minutes-document";
+import { MeetingMinutesDocument, type AmendmentStatement } from "@/features/meetings/pdf/meeting-minutes-document";
+import { asMinutesAmendments } from "@/features/meetings/model/minutes-amendments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,26 @@ export async function GET(request: Request, context: { params: Promise<{ meeting
       return Response.json({ error: { message: "بيانات التواقيع المعتمدة غير مكتملة." } }, { status: 409 });
     }
     const letterhead = `data:image/png;base64,${letterheadBuffer.toString("base64")}`;
-    const document = MeetingMinutesDocument({ meeting, minutes, letterhead });
+    const amendments = asMinutesAmendments(await qararRpcV2("get_minutes_amendments_v2", { p_meeting_id: meetingId }));
+    const applied: AmendmentStatement[] = amendments.applied;
+    // The chair's or rapporteur's preview of an amendment before both sign: the amended text, stated as not yet signed.
+    const amendmentId = new URL(request.url).searchParams.get("amendment");
+    if (amendmentId) {
+      const open = amendments.open;
+      if (!open || open.id !== amendmentId) {
+        return Response.json({ error: { message: "معاينة التعديل متاحة لرئيس المجلس ومقرره أثناء تحريره." } }, { status: 403 });
+      }
+      const pending: AmendmentStatement = { amendment_no: open.amendment_no, kind: open.kind, reason: open.reason, applied_at: null,
+        chair_name_ar: open.chair_signed_at ? open.chair_name_ar : null, chair_signature_strokes: null,
+        rapporteur_name_ar: open.rapporteur_signed_at ? open.rapporteur_name_ar : null, rapporteur_signature_strokes: null };
+      const previewPdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: { ...minutes, content_final: open.content }, letterhead,
+        draft: true, draftLabel: "معاينة تعديل لم يُوقَّع بعد", amendments: [...applied, pending] }) as Parameters<typeof renderToBuffer>[0]);
+      return new Response(new Uint8Array(previewPdf), { headers: {
+        "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="minutes-amendment-preview.pdf"',
+        "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0",
+      } });
+    }
+    const document = MeetingMinutesDocument({ meeting, minutes, letterhead, amendments: applied });
     const pdf = await renderToBuffer(document as Parameters<typeof renderToBuffer>[0]);
     const safeNumber = (meeting.meeting_no ?? meeting.id).replace(/[^A-Za-z0-9_-]/g, "-");
     return new Response(new Uint8Array(pdf), {

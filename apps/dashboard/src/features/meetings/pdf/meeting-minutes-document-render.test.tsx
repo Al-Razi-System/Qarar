@@ -120,3 +120,39 @@ it("sets right to left on every piece of printed text, so a wrapped line ending 
   // The piece's own style, not a parent's: react-pdf does not pass direction down to nested text.
   for (const piece of pieces) expect([piece.style.at(-1)].flat().some((style) => (style as { direction?: string } | undefined)?.direction === "rtl")).toBe(true);
 });
+
+it("states each amendment on the first page with the chair's and rapporteur's signatures", async () => {
+  const amendments = [{ amendment_no: 1, kind: "spelling" as const, reason: "تصحيح اسم الطالب في البند الثاني", applied_at: "2026-12-14T10:00:00Z",
+    chair_name_ar: "خليل الوجيه", chair_signature_strokes: [[[0, 0], [10, 10]]] as [number, number][][], rapporteur_name_ar: "عمار الذيباني", rapporteur_signature_strokes: [[[0, 0], [5, 5]]] as [number, number][][] }];
+  const texts = printed(MeetingMinutesDocument({ meeting, minutes, letterhead: "x", amendments })).map((entry) => entry.text).join("|");
+  expect(texts).toContain("بيان تعديل المحضر");
+  expect(texts).toMatch(/التعديل 1 \(إملائي\).*تصحيح اسم الطالب في البند الثاني/);
+  expect(texts).toContain("خليل الوجيه");
+  expect(texts).toContain("عمار الذيباني");
+  const pdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes, letterhead: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", amendments }) as Parameters<typeof renderToBuffer>[0]);
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+});
+
+it("breaks a long table across pages instead of running it over the footer", async () => {
+  const rows = Array.from({ length: 40 }, (_, i) => `<tr><td><p>${i + 1}</p></td><td><p>اسم العضو رقم ${i + 1}</p></td><td><p>الصفة</p></td></tr>`).join("");
+  const long = { ...minutes, approvals: [], content_final: `qarar:markdown:v1\n# عنوان\n\nفقرة قبل الجدول.\n\n<table><tbody><tr><th><p>م</p></th><th><p>الاسم</p></th><th><p>الصفة</p></th></tr>${rows}<tr><td><p></p></td><td><p></p></td><td><p></p></td></tr></tbody></table>` } as unknown as MeetingMinutes;
+  const pdf = await renderToBuffer(MeetingMinutesDocument({ meeting, minutes: long, letterhead: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" }) as Parameters<typeof renderToBuffer>[0]);
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+  // react-pdf breaks pages only between the page's own children: each row must be one of them, not inside a table box.
+  const page = (MeetingMinutesDocument({ meeting, minutes: long, letterhead: "x" }) as unknown as { props: { children: { props: { children: unknown } } } }).props.children;
+  const pieces: unknown[] = [];
+  const expand = (node: unknown) => {
+    if (Array.isArray(node)) node.forEach(expand);
+    else if (node && typeof node === "object" && "type" in node) {
+      const element = node as { type: unknown; props: { children?: unknown } };
+      if (typeof element.type === "function") expand((element.type as (p: unknown) => unknown)(element.props));
+      else if (element.type === Symbol.for("react.fragment")) expand(element.props.children);
+      else pieces.push(element);
+    }
+  };
+  expand(page.props.children);
+  const rowsOnPage = pieces.filter((piece) => printed(piece).some((entry) => /اسم العضو رقم/.test(entry.text)));
+  expect(rowsOnPage).toHaveLength(40);
+  const empty = printed(MeetingMinutesDocument({ meeting, minutes: long, letterhead: "x" })).filter((entry) => entry.text === "‏‏");
+  expect(empty).toHaveLength(0);
+});
