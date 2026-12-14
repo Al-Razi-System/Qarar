@@ -7,10 +7,10 @@ import { Button } from "@/shared/ui/button";
 type State = { phase: "loading" } | { phase: "ready"; url: string; saved: boolean } | { phase: "error"; text: string };
 
 /** Saves, then asks the server for the draft printed through the official renderer. */
-async function loadPreview(meetingId: string, prepare: () => Promise<boolean>): Promise<State> {
+async function loadPreview(meetingId: string, query: string, prepare: () => Promise<boolean>): Promise<State> {
   try {
     const saved = await prepare();
-    const response = await fetch(`/api/admin/meetings/${encodeURIComponent(meetingId)}/minutes/pdf?draft=1`, { cache: "no-store" });
+    const response = await fetch(`/api/admin/meetings/${encodeURIComponent(meetingId)}/minutes/pdf?${query}`, { cache: "no-store" });
     if (!response.ok) {
       const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
       throw new Error(payload?.error?.message ?? "تعذر إعداد معاينة المحضر. أعد المحاولة.");
@@ -25,8 +25,10 @@ async function loadPreview(meetingId: string, prepare: () => Promise<boolean>): 
  * The minutes exactly as the official file will print them: the saved draft goes through the same
  * PDF renderer and letterhead as the approved minutes, so nothing here is an imitation of the layout.
  */
-export function MinutesPdfPreview({ meetingId, prepare }: {
+export function MinutesPdfPreview({ meetingId, prepare, query = "draft=1" }: {
   meetingId: string;
+  /** Which unsigned text to print: the draft (default) or an amendment, as `amendment=<id>`. */
+  query?: string;
   /** Saves what is on screen first; answers whether the server now holds that text. */
   prepare: () => Promise<boolean>;
 }) {
@@ -35,12 +37,12 @@ export function MinutesPdfPreview({ meetingId, prepare }: {
   const prepareLatest = useEffectEvent(() => prepare());
   useEffect(() => {
     let alive = true; let created: string | null = null;
-    loadPreview(meetingId, prepareLatest).then((next) => {
+    loadPreview(meetingId, query, prepareLatest).then((next) => {
       if (next.phase === "ready") { if (alive) created = next.url; else { URL.revokeObjectURL(next.url); return; } }
       if (alive) setState(next);
     });
     return () => { alive = false; if (created) URL.revokeObjectURL(created); };
-  }, [meetingId, attempt]);
+  }, [meetingId, query, attempt]);
   const reload = () => { setState({ phase: "loading" }); setAttempt((value) => value + 1); };
 
   if (state.phase === "loading") return <p role="status" className="flex min-h-64 items-center justify-center gap-2 text-q-caption font-bold text-q-text-2"><LoaderCircle size={18} className="animate-spin text-q-primary" aria-hidden="true" />جارٍ إعداد المحضر بقالبه الرسمي…</p>;

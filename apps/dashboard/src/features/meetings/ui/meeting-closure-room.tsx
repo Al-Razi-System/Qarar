@@ -272,7 +272,7 @@ export function MeetingClosureRoom({ meetingId }: { meetingId: string }) {
       </div>
     </div>}
 
-    <MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text={text} loading={loading || busy} onTextChange={changeText} onPreparePreview={prepareForPreview} saveStatus={<AutosaveStatus autosave={autosave} onKeepMine={() => void keepMyText()} onLoadSaved={() => void load(true, true)} />}
+    <MeetingMinutesWorkspace meeting={meeting} minutes={minutes} text={text} loading={loading || busy} onTextChange={changeText} onPreparePreview={prepareForPreview} onAmendmentApplied={() => void load(true, true)} saveStatus={<AutosaveStatus autosave={autosave} onKeepMine={() => void keepMyText()} onLoadSaved={() => void load(true, true)} />}
       onGenerate={() => void perform(() => meetingRpc("generate_meeting_minutes_draft", { p_meeting_id: meeting.id }), "جُهزت مسودة منظمة من بيانات الجلسة.")}
       onSave={() => void perform(() => meetingRpc("save_meeting_minutes_draft", { p_meeting_id: meeting.id, p_content: text, p_expected_updated_at: minutes?.updated_at ?? null }), "حُفظت مسودة المحضر بنجاح.")}
       onSubmit={() => void perform(() => meetingRpc("submit_meeting_minutes", { p_meeting_id: meeting.id, p_content_final: text, p_expected_updated_at: minutes?.updated_at ?? null }), "ثُبتت النسخة النهائية وأُرسلت إلى جميع الحاضرين للمصادقة.")}

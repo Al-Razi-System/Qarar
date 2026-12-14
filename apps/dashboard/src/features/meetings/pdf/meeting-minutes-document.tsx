@@ -2,6 +2,7 @@ import path from "node:path";
 import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, SignatureStrokes } from "../model/meeting";
 import { parseMinutesContent, type MinutesBlock, type MinutesRun } from "./minutes-content";
+import { AMENDMENT_KIND_LABELS, type AppliedMinutesAmendment } from "../model/minutes-amendments";
 
 // Alexandria, the interface font, as two static instances. Noto Kufi Arabic is not shaped correctly
 // by react-pdf: initial ghain and khah vanish, yeh loses its dots and marks drift (1 December 2026).
@@ -36,6 +37,10 @@ const s = StyleSheet.create({
   quote: { direction: "rtl", marginTop: 8, paddingVertical: 5, paddingHorizontal: 10, fontSize: 10, lineHeight: 1.85, textAlign: "right", color: c.muted, backgroundColor: c.soft, borderRightWidth: 3, borderRightColor: c.blue },
   rule: { marginTop: 10, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: c.line },
   number: { direction: "rtl", width: 16, fontSize: 10, lineHeight: 1.8, color: c.navy, fontWeight: 700, textAlign: "center" },
+  amendmentBox: { marginBottom: 12, borderWidth: 1, borderColor: c.blue, backgroundColor: c.soft, paddingVertical: 6, paddingHorizontal: 9 },
+  amendmentTitle: { direction: "rtl", fontSize: 10, fontWeight: 700, color: c.navy, textAlign: "right", lineHeight: 1.6 },
+  amendmentText: { direction: "rtl", marginTop: 2, fontSize: 8.5, lineHeight: 1.7, color: c.ink, textAlign: "right" },
+  amendmentSigners: { flexDirection: "row-reverse", justifyContent: "space-around", marginTop: 4 },
   draftMark: { position: "absolute", top: 118, left: 48, fontSize: 8, color: "#7a4e00", borderWidth: 1, borderColor: "#e0b45a", backgroundColor: "#fff8e8", paddingVertical: 2, paddingHorizontal: 6 },
   tableHead: { flexDirection: "row-reverse", backgroundColor: c.navy, marginTop: 8 },
   th: { direction: "rtl", paddingVertical: 5, paddingHorizontal: 7, fontSize: 9, fontWeight: 700, color: "#ffffff", textAlign: "right" },
@@ -55,8 +60,11 @@ const s = StyleSheet.create({
 });
 
 /** An official, printable record of the meeting on the university letterhead: the approved minutes text, then the signatures. */
-export function MeetingMinutesDocument({ meeting, minutes, letterhead, draft = false }: { meeting: MeetingDetail; minutes: MeetingMinutes; letterhead: string;
-  /** A preview of text still being written: marked on every page, with no signatures or approval lines. */ draft?: boolean }) {
+export function MeetingMinutesDocument({ meeting, minutes, letterhead, draft = false, draftLabel = "معاينة مسودة غير معتمدة", amendments = [] }: { meeting: MeetingDetail; minutes: MeetingMinutes; letterhead: string;
+  /** A preview of text still being written: marked on every page, with no signatures or approval lines. */ draft?: boolean;
+  draftLabel?: string;
+  /** Amendments applied after approval, stated on the first page with the chair's and rapporteur's signatures. */
+  amendments?: AmendmentStatement[] }) {
   const blocks = parseMinutesContent(minutes.content_final ?? "");
   const approvals = minutes.approvals ?? [];
   const code = (minutes.final_content_hash ?? "").slice(0, 16).toUpperCase();
@@ -65,8 +73,18 @@ export function MeetingMinutesDocument({ meeting, minutes, letterhead, draft = f
     <Page size="A4" style={s.page}>
       {/* eslint-disable-next-line jsx-a11y/alt-text -- React PDF Image does not expose an alt prop. */}
       <Image src={letterhead} style={s.background} fixed />
-      {draft && <Text style={s.draftMark} fixed>{rtl("معاينة مسودة غير معتمدة")}</Text>}
-      {blocks.map((block, index) => <View key={index} wrap={block.type === "notice" ? false : undefined}>
+      {draft && <Text style={s.draftMark} fixed>{rtl(draftLabel)}</Text>}
+      {amendments.length > 0 && <View style={s.amendmentBox} wrap={false}>
+        <Text style={s.amendmentTitle}>{rtl(amendments.length === 1 ? "بيان تعديل المحضر" : "بيان تعديلات المحضر")}</Text>
+        {amendments.map((amendment) => <View key={amendment.amendment_no}>
+          <Text style={s.amendmentText}>{rtl(`التعديل ${amendment.amendment_no} (${AMENDMENT_KIND_LABELS[amendment.kind]})${amendment.applied_at ? ` بتاريخ ${formatDateTime(amendment.applied_at)}` : " — لم يُوقَّع بعد"}: ${amendment.reason}. عُدّل بتوجيه رئيس المجلس ومقرره، ولا يغيّر ما أقرّه المجلس.`)}</Text>
+          <View style={s.amendmentSigners}>
+            <AmendmentSigner role="رئيس المجلس" name={amendment.chair_name_ar} strokes={amendment.chair_signature_strokes} />
+            <AmendmentSigner role="مقرر المجلس" name={amendment.rapporteur_name_ar} strokes={amendment.rapporteur_signature_strokes} />
+          </View>
+        </View>)}
+      </View>}
+      {blocks.map((block, index) => block.type === "table" ? <TableBlock key={index} block={block} /> : <View key={index} wrap={block.type === "notice" ? false : undefined}>
         {block.type === "notice" && blocks[index - 1]?.type !== "notice" && <View style={s.noticesHeading}><Text style={s.noticesHeadingText}>{rtl("تنبيهات على انعقاد الاجتماع")}</Text></View>}
         <Block block={block} />
       </View>)}
@@ -117,6 +135,21 @@ function inline(text: string, runs?: MinutesRun[]) {
   return runs.map((run, index) => <Text key={index} style={runStyle(run)}>{`${index === 0 ? "\u200F" : ""}${run.text}${index === runs.length - 1 ? "\u200F" : ""}`}</Text>);
 }
 
+/**
+ * A table laid out row by row on the page, not inside one box: react-pdf does not break a box of rows across pages,
+ * so a long table ran over the footer band and one that did not fit left the page above it empty. A row never splits,
+ * the header row is never left alone at the foot of a page, and rows with no text (an empty row left in the editor)
+ * are not printed.
+ */
+function TableBlock({ block }: { block: Extract<MinutesBlock, { type: "table" }> }) {
+  const widths = columnWidths(block);
+  const head = <View style={s.tableHead} wrap={false} minPresenceAhead={24}>{block.header.map((cell, column) => <Text key={column} style={[s.th, widths[column]]}>{rtl(cell)}</Text>)}</View>;
+  return <>
+    {head}
+    {block.rows.filter((row) => row.some((cell) => cell.trim())).map((row, index) => <View key={index} style={s.tr} wrap={false}>{block.header.map((_, column) => <Text key={column} style={[s.td, widths[column]]}>{rtl(row[column] ?? "")}</Text>)}</View>)}
+  </>;
+}
+
 function Block({ block }: { block: MinutesBlock }) {
   switch (block.type) {
     case "title": return <Text style={s.title}>{rtl(block.text)}</Text>;
@@ -138,14 +171,19 @@ function Block({ block }: { block: MinutesBlock }) {
         <Text style={s.listText}>{split ? <><Text style={s.bold}>{split[1]}: </Text>{rtl(split[2])}</> : inline(item, runs)}</Text>
       </View>;
     })}</View>;
-    case "table": {
-      const widths = columnWidths(block);
-      return <View>
-        <View style={s.tableHead} wrap={false}>{block.header.map((cell, column) => <Text key={column} style={[s.th, widths[column]]}>{rtl(cell)}</Text>)}</View>
-        {block.rows.map((row, index) => <View key={index} style={s.tr} wrap={false}>{block.header.map((_, column) => <Text key={column} style={[s.td, widths[column]]}>{rtl(row[column] ?? "")}</Text>)}</View>)}
-      </View>;
-    }
+    case "table": return <TableBlock block={block} />;
   }
+}
+
+/** An amendment as the first page states it; an unsigned one appears only in a preview. */
+export type AmendmentStatement = Pick<AppliedMinutesAmendment, "amendment_no" | "kind" | "reason" | "chair_name_ar" | "chair_signature_strokes" | "rapporteur_name_ar" | "rapporteur_signature_strokes"> & { applied_at: string | null };
+
+function AmendmentSigner({ role, name, strokes }: { role: string; name: string | null; strokes: SignatureStrokes | null }) {
+  return <View style={{ alignItems: "center", flex: 1 }}>
+    <Text style={[s.signDate, { direction: "rtl" }]}>{rtl(role)}</Text>
+    <Text style={[s.signName, { fontSize: 8.5 }]}>{`\u200F${name ?? "—"}\u200F`}</Text>
+    <View style={{ height: 30, justifyContent: "center", alignItems: "center" }}>{strokes?.length ? <SignatureMark strokes={strokes} width={100} height={28} /> : <Text style={{ direction: "rtl", fontSize: 7, color: c.muted }}>{rtl("لم يوقّع بعد")}</Text>}</View>
+  </View>;
 }
 
 function SignatureCell({ approval, approvedAt }: { approval: MinuteApproval; approvedAt?: string | null }) {
@@ -163,10 +201,10 @@ function SignatureCell({ approval, approvedAt }: { approval: MinuteApproval; app
   </View>;
 }
 
-function SignatureMark({ strokes }: { strokes: SignatureStrokes }) {
-  const paths = fitSignature(strokes, 150, 45, 3);
+function SignatureMark({ strokes, width = 150, height = 45 }: { strokes: SignatureStrokes; width?: number; height?: number }) {
+  const paths = fitSignature(strokes, width, height, 3);
   if (!paths.length) return <Text style={{ direction: "rtl", fontSize: 7, color: c.muted }}>توقيع إلكتروني موثق</Text>;
-  return <Svg width={150} height={45} viewBox="0 0 150 45">{paths.map((points, index) => <Path key={index} d={points.map(([x, y], pointIndex) => `${pointIndex === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ")} stroke={c.navy} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}</Svg>;
+  return <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>{paths.map((points, index) => <Path key={index} d={points.map(([x, y], pointIndex) => `${pointIndex === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ")} stroke={c.navy} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}</Svg>;
 }
 function fitSignature(strokes: SignatureStrokes, width: number, height: number, padding: number) {
   const drawable = strokes.filter((stroke) => stroke.length > 1);

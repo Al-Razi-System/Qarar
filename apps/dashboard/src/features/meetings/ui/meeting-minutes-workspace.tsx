@@ -12,6 +12,7 @@ import { Badge } from "@/shared/ui/badge";
 import { TextArea } from "@/shared/ui/text-area";
 import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { MinutesPdfPreview } from "./minutes-pdf-preview";
+import { MinutesAmendmentsPanel } from "./minutes-amendments-panel";
 import { InstructionContent } from "@/shared/content/instruction-content";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, MinutesEarlyApproval, SignatureStrokes } from "../model/meeting";
 import { decisionsMissingFromMinutes, minutesWordingFor, plainMinutesText, type MinutesDecision } from "../model/minutes-decisions";
@@ -20,11 +21,13 @@ import { readSavedSignature, writeSavedSignature, type SavedSignature } from "@/
 
 type ReturnDecision = "accept" | "reject";
 
-export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn, onAdoptDecisionWording, saveStatus, onPreparePreview }: {
+export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTextChange, onGenerate, onSave, onSubmit, onSign, onReturn, onDecideReturn, onWithdraw, onApproveEarly, onCancelReturn, onAdoptDecisionWording, saveStatus, onPreparePreview, onAmendmentApplied }: {
   /** Where the written text stands relative to the server, shown beside the save action. */
   saveStatus?: React.ReactNode;
   /** Saves the text on screen before the PDF preview is drawn; answers whether it was saved. */
   onPreparePreview?: () => Promise<boolean>;
+  /** Reloads the minutes after an amendment becomes the official text. */
+  onAmendmentApplied?: () => void;
   meeting: MeetingDetail; minutes: MeetingMinutes | null; text: string; loading: boolean;
   onTextChange: (value: string) => void; onGenerate: () => void; onSave: () => void; onSubmit: () => void;
   onSign: (approval: MinuteApproval, signature: SignatureStrokes) => Promise<void>;
@@ -135,6 +138,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         </>}
       </div>}
       {minutes?.status === "approved" && <CompletionPanel meeting={meeting} minutes={minutes} />}
+      {minutes?.status === "approved" && ["closed", "archived"].includes(meeting.status) && <MinutesAmendmentsPanel meetingId={meeting.id} onApplied={() => onAmendmentApplied?.()} />}
     </div>}
 
     {signing && <Dialog title="التوقيع على المحضر النهائي" onClose={() => setSigning(null)} closeDisabled={loading}>
