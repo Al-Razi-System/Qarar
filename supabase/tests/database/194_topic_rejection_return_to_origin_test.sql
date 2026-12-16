@@ -4,7 +4,7 @@
 -- Owner decisions: 14 December 2026. Impact map: docs/engineering/impact/TOPIC_REJECTION_RETURN_TO_ORIGIN_20261214_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(34);
+select plan(37);
 insert into public.organizations(id,code,name_ar) values('94100000-0000-0000-0000-000000000001','s194','الإعادة حتى المجلس الأول');
 insert into auth.users(id,email) values
 ('94100000-0000-0000-0000-000000000011','dept-chair@s194.test'),('94100000-0000-0000-0000-000000000012','dept-rapporteur@s194.test'),
@@ -114,13 +114,14 @@ select throws_ok($$select pg_temp.resolve('مخالف لشروط اعتماد ا
 select pg_temp.as_user('94100000-0000-0000-0000-000000000015');
 select throws_ok($$select pg_temp.resolve('قصير')$$,'22023',null,'the reason is required');
 select throws_ok($$select api_v1.resolve_rejected_vote('94100000-0000-0000-0000-000000000087','return_previous','مخالف لشروط اعتماد البرامج',gen_random_uuid(),0)$$,'22023',null,'the one-step return is no longer offered');
-select lives_ok($$select pg_temp.resolve('مخالف لشروط اعتماد البرامج الدراسية','94100000-0000-0000-0000-0000000000a1')$$,'the university chair returns the topic to the lower council');
-select lives_ok($$select pg_temp.resolve('مخالف لشروط اعتماد البرامج الدراسية','94100000-0000-0000-0000-0000000000a1')$$,'the same request again is harmless');
+select lives_ok($$select pg_temp.resolve('مخالف لشروط اعتماد البرامج الدراسية.','94100000-0000-0000-0000-0000000000a1')$$,'the university chair returns the topic to the lower council');
+select lives_ok($$select pg_temp.resolve('مخالف لشروط اعتماد البرامج الدراسية.','94100000-0000-0000-0000-0000000000a1')$$,'the same request again is harmless');
 reset role;
 
 select is((select resolution from qarar_voting.rejected_vote_resolutions where voting_round_id='94100000-0000-0000-0000-000000000087'),'return_to_origin','the choice is recorded');
 select is((select outcome_kind from qarar_decisions.decisions where agenda_item_id='94100000-0000-0000-0000-000000000086'),'return','the meeting records a return decision');
 select ok((select decision_text like '%مخالف لشروط اعتماد البرامج الدراسية%' and decision_text like '%مجلس القسم%' from qarar_decisions.decisions where agenda_item_id='94100000-0000-0000-0000-000000000086'),'the decision states the reason and where the topic goes');
+select ok((select position('..' in decision_text)=0 from qarar_decisions.decisions where agenda_item_id='94100000-0000-0000-0000-000000000086'),'the decision does not end the reason with a second full stop');
 select is((select string_agg(sequence_no||':'||status,',' order by sequence_no) from qarar_governance.workflow_instance_steps where workflow_instance_id='94100000-0000-0000-0000-000000000067'),'1:returned,2:returned,3:rejected','every earlier council is passed back down');
 select is((select status||':'||coalesce(current_step_id::text,'none') from qarar_governance.workflow_instances where id='94100000-0000-0000-0000-000000000067'),'rejected:none','the route ends');
 select is((select status from qarar_topics.topics where id='94100000-0000-0000-0000-000000000051'),'rejected','the old topic is closed');
@@ -136,6 +137,13 @@ select is((select count(*)::int from qarar_minutes.minute_amendments a join qara
 select ok(exists(select 1 from qarar_governance.user_notifications where user_id='94100000-0000-0000-0000-000000000017' and source_id='94100000-0000-0000-0000-000000000051'),'the submitter is told');
 select ok(exists(select 1 from qarar_governance.user_notifications where user_id='94100000-0000-0000-0000-000000000011' and source_type='minute_amendment'),'the department chair is asked to sign the note');
 select ok(exists(select 1 from qarar_audit.audit_logs where entity_id='94100000-0000-0000-0000-000000000051' and action='topic.returned_to_origin'),'the return is audited');
+
+select ok((select position('..' in a.content_after)=0 and position('(TOP-S194)' in a.content_after)=0 from qarar_minutes.minute_amendments a join qarar_minutes.meeting_minutes mm on mm.id=a.minute_id where mm.meeting_id='94100000-0000-0000-0000-000000000081'),'the note has no second full stop and no bracketed topic number');
+-- The returned topic (no category, as live topics have) still opens for its submitter.
+set local role authenticated;
+select pg_temp.as_user('94100000-0000-0000-0000-000000000017');
+select is(api_v1.get_topic_detail('94100000-0000-0000-0000-000000000051')->>'status','rejected','the submitter opens the returned topic, which has no category');
+reset role;
 
 -- The department chair and rapporteur sign the note.
 set local role authenticated;
