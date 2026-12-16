@@ -271,6 +271,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
       setLoading(true); setNotice(null);setReadErrors([]);setPreview(null);setWorkflow(null);setReferrals([]);setAttachments([]);setRegulationReferences([]);setMeetingHistory([]);setActivityTimeline([]);setPriorRouteRequest(null);setResubmissionOption(null);
       try {
         const detail = await rpc<TopicDetail>("get_topic_detail", { p_topic_id: topicId });
+        if (!detail) throw new Error("تعذر فتح الموضوع: غير موجود أو لا تملك صلاحية عرضه.");
         if (!alive) return;
         setTopic(detail);
         const failed=(section:string)=>()=>{if(alive)setReadErrors(errors=>[...errors,`تعذر تحميل ${section}. أعد تحميل التفاصيل للتحقق.`]);};

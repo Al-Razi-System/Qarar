@@ -64,7 +64,7 @@ export function RejectedVoteResolutionDialog({
           aria-pressed={resolution === "final_reject"}
           onClick={() => setResolution("final_reject")}
           className={cn(
-            "rounded-q-card border p-4 text-start transition",
+            "h-auto w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-q-card border p-4 text-start font-normal transition",
             resolution === "final_reject"
               ? "border-q-danger bg-q-danger-soft"
               : "border-q-border bg-q-surface hover:bg-q-surface-2",
@@ -81,7 +81,7 @@ export function RejectedVoteResolutionDialog({
           aria-pressed={resolution === "return_to_origin"}
           onClick={() => setResolution("return_to_origin")}
           className={cn(
-            "rounded-q-card border p-4 text-start transition",
+            "h-auto w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-q-card border p-4 text-start font-normal transition",
             resolution === "return_to_origin"
               ? "border-q-warning bg-q-warning-soft"
               : "border-q-border bg-q-surface hover:bg-q-surface-2",
