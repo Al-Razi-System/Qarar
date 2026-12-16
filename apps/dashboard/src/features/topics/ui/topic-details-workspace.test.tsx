@@ -77,3 +77,19 @@ it("lets only the returned topic submitter resubmit from the action location",as
  expect(await screen.findByText("أُعيد إرسال الموضوع إلى مجلس القسم بنجاح.")).toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"إعادة إرسال الموضوع"})).not.toBeInTheDocument();
 });
+it("opens a topic whose route has not started and that has no category (live topics), with an Arabic message if the topic is missing",async()=>{
+ vi.stubGlobal("fetch",vi.fn(async(_url,options)=>{
+  const {contract}=JSON.parse(options.body);
+  const data=contract==="get_topic_detail"?{id:"topic",title_ar:"موضوع أُضيف أثناء الاجتماع",status:"listed",priority:"medium",category:{id:null,name_ar:null},governance_unit:{name_ar:"مجلس الجامعة"},history:[]}:
+   contract==="get_topic_workflow"?{topic_id:"topic",status:"not_started",steps:"[]"}:contract==="get_topic_prior_route_request"?null:[];
+  return new Response(JSON.stringify({data}),{status:200});
+ }));
+ const view=render(<TopicDetailsWorkspace topicId="topic"/>);
+ expect(await screen.findByRole("heading",{name:"موضوع أُضيف أثناء الاجتماع"})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:/مسار/}));
+ expect(await screen.findByText("المسار لم يبدأ بعد")).toBeInTheDocument();
+ view.unmount();
+ vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({data:null}),{status:200})));
+ render(<TopicDetailsWorkspace topicId="gone"/>);
+ expect(await screen.findByText(/تعذر فتح الموضوع: غير موجود أو لا تملك صلاحية عرضه/)).toBeInTheDocument();
+});
