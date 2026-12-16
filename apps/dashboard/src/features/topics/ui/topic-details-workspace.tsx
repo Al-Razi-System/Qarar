@@ -276,7 +276,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
         setTopic(detail);
         const failed=(section:string)=>()=>{if(alive)setReadErrors(errors=>[...errors,`تعذر تحميل ${section}. أعد تحميل التفاصيل للتحقق.`]);};
         const background: Promise<void>[] = [
-          rpc<Workflow>("get_topic_workflow", { p_topic_id: topicId }).then((data) => { if (alive) setWorkflow(data); }).catch(failed("مسار الموضوع")),
+          rpc<Workflow>("get_topic_workflow", { p_topic_id: topicId }).then((data) => { if (alive) setWorkflow(data && !Array.isArray(data.steps) ? { ...data, steps: [] } : data); }).catch(failed("مسار الموضوع")),
           rpc<Referral[]>("get_topic_route_history", { p_topic_id: topicId }).then((data) => { if (alive) setReferrals(data ?? []); }).catch(failed("إحالات الموضوع")),
           rpc<TopicAttachment[]>("list_topic_attachments", { p_topic_id: topicId }).then((data) => { if (alive) setAttachments(data ?? []); }).catch(failed("مرفقات الموضوع")),
           rpc<RequirementsStatus>("get_topic_requirements_status", { p_topic_id: topicId }).then((data) => { if (alive) setRequirementsStatus(data); }).catch(() => undefined),

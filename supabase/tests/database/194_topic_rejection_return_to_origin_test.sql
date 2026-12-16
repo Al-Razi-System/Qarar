@@ -4,7 +4,7 @@
 -- Owner decisions: 14 December 2026. Impact map: docs/engineering/impact/TOPIC_REJECTION_RETURN_TO_ORIGIN_20261214_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(37);
+select plan(38);
 insert into public.organizations(id,code,name_ar) values('94100000-0000-0000-0000-000000000001','s194','الإعادة حتى المجلس الأول');
 insert into auth.users(id,email) values
 ('94100000-0000-0000-0000-000000000011','dept-chair@s194.test'),('94100000-0000-0000-0000-000000000012','dept-rapporteur@s194.test'),
@@ -163,6 +163,7 @@ select pg_temp.as_user('94100000-0000-0000-0000-000000000016');
 select throws_ok($$select api_v2.link_replacement_topic_v2('94100000-0000-0000-0000-000000000051','94100000-0000-0000-0000-000000000053')$$,'42501',null,'only the submitter links the new topic');
 select pg_temp.as_user('94100000-0000-0000-0000-000000000017');
 select lives_ok($$select api_v2.link_replacement_topic_v2('94100000-0000-0000-0000-000000000051','94100000-0000-0000-0000-000000000053')$$,'the submitter links the new topic');
+select is(jsonb_typeof(api_v1.get_topic_workflow('94100000-0000-0000-0000-000000000053')->'steps'),'array','a topic whose route has not started reads an empty list of steps, not the text []');
 select throws_ok($$select api_v2.link_replacement_topic_v2('94100000-0000-0000-0000-000000000051','94100000-0000-0000-0000-000000000053')$$,'55000',null,'a returned topic is replaced once');
 select is(api_v2.get_topic_origin_return_v2('94100000-0000-0000-0000-000000000051')->>'replaced_by_topic_id','94100000-0000-0000-0000-000000000053','the old topic points to its replacement');
 select is(api_v2.get_topic_origin_return_v2('94100000-0000-0000-0000-000000000053')->>'replaces_topic_id','94100000-0000-0000-0000-000000000051','the new topic points to the one it replaces');
