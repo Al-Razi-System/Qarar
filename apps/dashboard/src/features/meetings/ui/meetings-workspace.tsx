@@ -1,4 +1,5 @@
 "use client";
+import { addAgendaItemsInOrder } from "../model/agenda-bulk-add";
 import { useDeferredValue, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -152,6 +153,10 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
   const [meetingOptions, setMeetingOptions] = useState<MeetingFormOptions | null>(null);
   const [meetingOptionsLoading, setMeetingOptionsLoading] = useState(false);
   const [agendaCandidates, setAgendaCandidates] = useState<AgendaCandidate[]>([]);
+  // Topics ticked in «الموضوعات المقترحة», in the order ticked: that order becomes their agenda order.
+  const [agendaSelection, setAgendaSelection] = useState<string[]>([]);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
+  const [bulkFailures, setBulkFailures] = useState<Array<{ topicId: string; label: string; message: string }>>([]);
   const [agendaSearchNotice,setAgendaSearchNotice]=useState<string|null>(null);
   const [eligibleAgendaCount, setEligibleAgendaCount] = useState<number | null>(null);
   const [agendaLoading, setAgendaLoading] = useState(false);
@@ -493,7 +498,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     setAgendaLoading(true);setAgendaSearchNotice(null);
     try {
       const result = await rpc<{ items: AgendaCandidate[]; total?: number; locked?: boolean }>("search_eligible_agenda_topics", {
-        p_meeting_id: selected.id, p_query: (queryOverride ?? agendaQuery).trim() || null, p_limit: 30, p_offset: 0,
+        p_meeting_id: selected.id, p_query: (queryOverride ?? agendaQuery).trim() || null, p_limit: 100, p_offset: 0,
       });
       setAgendaCandidates(result.items ?? []);
       setEligibleAgendaCount(result.total ?? 0);
@@ -513,6 +518,8 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     }
     setAgendaModal(true);
     setAgendaCandidates([]);
+    setAgendaSelection([]);
+    setBulkFailures([]);
     setAgendaQuery("");
     await loadAgendaCandidates("");
   }
@@ -531,6 +538,32 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
     } catch (err) {
       setNotice({ kind: "error", text: meetingErrorMessage(err, "تعذر إضافة الموضوع.") });
     } finally { setDetailLoading(false); }
+  }
+
+  function toggleAgendaSelection(topicId: string) {
+    setAgendaSelection((current) => current.includes(topicId) ? current.filter((id) => id !== topicId) : [...current, topicId]);
+  }
+
+  async function addSelectedAgendaItems() {
+    if (!selected || !agendaSelection.length || bulkProgress) return;
+    if (!isAgendaEditable(selected.status)) {
+      setNotice({ kind: "error", text: "لا يمكن إضافة موضوعات بعد بدء الاجتماع. اختر اجتماعًا في حالة مسودة أو مجدولًا." });
+      return;
+    }
+    const meetingId = selected.id;
+    const labels = new Map(agendaCandidates.map((topic) => [topic.id, topic.topic_no ?? topic.title_ar]));
+    setBulkFailures([]); setNotice(null);
+    setBulkProgress({ done: 0, total: agendaSelection.length });
+    try {
+      const result = await addAgendaItemsInOrder(agendaSelection,
+        async (topicId) => { await rpc("add_agenda_item", { p_meeting_id: meetingId, p_topic_id: topicId, p_is_exception: false, p_exception_reason: null }); },
+        (error) => meetingErrorMessage(error, "تعذر إدراج الموضوع."),
+        (done, total) => setBulkProgress({ done, total }));
+      setAgendaSelection(result.failed.map((failure) => failure.topicId));
+      setBulkFailures(result.failed.map((failure) => ({ ...failure, label: labels.get(failure.topicId) ?? "موضوع" })));
+      if (result.added.length) setNotice({ kind: "success", text: `أُدرج ${result.added.length} من ${result.added.length + result.failed.length} في جدول الأعمال.` });
+      await openDetail(meetingId); await loadAgendaCandidates();
+    } finally { setBulkProgress(null); }
   }
 
   async function removeAgendaItem(agendaItemId: string) {
@@ -931,7 +964,10 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       </div>
       </> : <MeetingsCalendar items={visibleCalendarItems} cursor={calendarCursor} mode={viewMode} loading={calendarLoading} onCursorChange={setCalendarCursor} onOpen={(meetingId) => router.push(`/admin/meetings/${meetingId}`)} onShowDay={(day) => { setCalendarCursor(day); setViewMode("week"); }} />}
 
-      {agendaModal && selected && <Dialog title="الموضوعات المقترحة" description={`${(eligibleAgendaCount ?? agendaCandidates.length) + (selected.scheduled_suggestions?.length ?? 0)} موضوعات وصلت إلى ${selected.unit_name_ar ?? selected.governance_unit_name_ar ?? "هذا المجلس"} وأصبحت مؤهلة للإدراج`} size="lg" scrollContent onClose={()=>setAgendaModal(false)} closeDisabled={agendaLoading} footer={<Button variant="secondary" disabled={agendaLoading} onClick={()=>setAgendaModal(false)}>إغلاق</Button>}>
+      {agendaModal && selected && <Dialog title="الموضوعات المقترحة" description={`${(eligibleAgendaCount ?? agendaCandidates.length) + (selected.scheduled_suggestions?.length ?? 0)} موضوعات وصلت إلى ${selected.unit_name_ar ?? selected.governance_unit_name_ar ?? "هذا المجلس"} وأصبحت مؤهلة للإدراج`} size="lg" scrollContent onClose={()=>setAgendaModal(false)} closeDisabled={agendaLoading || Boolean(bulkProgress)} footer={<div className="flex flex-wrap items-center gap-3">
+        <Button disabled={!agendaSelection.length || agendaLoading} pending={Boolean(bulkProgress)} pendingLabel={bulkProgress ? `جارٍ الإدراج ${bulkProgress.done} من ${bulkProgress.total}…` : undefined} onClick={()=>void addSelectedAgendaItems()}>{agendaSelection.length ? `إدراج المحدد (${agendaSelection.length})` : "حدّد موضوعات لإدراجها"}</Button>
+        <Button variant="secondary" disabled={agendaLoading || Boolean(bulkProgress)} onClick={()=>setAgendaModal(false)}>إغلاق</Button>
+      </div>}>
         <div className="flex flex-col gap-4">
           <ScheduledAgendaSuggestions items={selected.scheduled_suggestions ?? []} onPrepare={(item) => { setAgendaModal(false); setScheduledProposal(item); }}/>
           <div className="flex flex-col gap-3 rounded-q-card bg-q-surface-2 p-3 sm:flex-row">
@@ -939,7 +975,14 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
             <Button pending={agendaLoading} onClick={()=>void loadAgendaCandidates()}>بحث</Button>
           </div>
           {agendaSearchNotice&&<InlineMessage tone="error">{agendaSearchNotice}</InlineMessage>}
-          {agendaLoading?<div className="grid min-h-48 place-items-center"><div className="text-center"><LoaderCircle className="mx-auto animate-spin text-q-link" size={28}/><p className="mt-3 text-q-ui font-bold">جاري تحديث المقترحات…</p></div></div>:agendaCandidates.length?<ul className="grid gap-4">{agendaCandidates.map(topic=><li key={topic.id}><AgendaCandidateCard item={topic} busy={detailLoading} onReview={(item)=>{setAgendaModal(false);setCandidateTarget(item);}}/></li>)}</ul>:(selected.scheduled_suggestions?.length ?? 0)===0?<div className="rounded-q-card border border-dashed border-q-border p-6 text-center"><Search className="mx-auto text-q-text-3" size={28}/><h3 className="mt-3 text-q-h3 font-bold">لا توجد موضوعات مؤهلة حاليًا</h3><p className="mx-auto mt-2 max-w-lg text-q-ui leading-7 text-q-text-2">يظهر الموضوع عندما تصل مرحلته إلى هذا المجلس، يعتمد محضر المجلس السابق إن وجد، ولا يكون مرتبطًا باجتماع آخر مفتوح.</p><Link href="/admin/topics" className="mt-4 inline-flex min-h-11 items-center rounded-q-control border border-q-primary px-4 text-q-ui font-bold text-q-link">فتح الموضوعات والتحقق من المسار</Link></div>:null}
+          {agendaLoading?<div className="grid min-h-48 place-items-center"><div className="text-center"><LoaderCircle className="mx-auto animate-spin text-q-link" size={28}/><p className="mt-3 text-q-ui font-bold">جاري تحديث المقترحات…</p></div></div>:agendaCandidates.length?<div className="flex flex-col gap-3">
+            {bulkFailures.length>0&&<InlineMessage tone="error">{`لم يُدرج ${bulkFailures.length}: `}{bulkFailures.map((failure)=>`${failure.label} — ${failure.message}`).join("؛ ")}</InlineMessage>}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-q-control border border-q-border bg-q-surface px-4 py-3">
+              <label className="flex cursor-pointer items-center gap-3 text-q-ui font-bold text-q-text"><input type="checkbox" className="h-5 w-5 accent-q-primary" disabled={Boolean(bulkProgress)} checked={agendaCandidates.every((topic)=>agendaSelection.includes(topic.id))} onChange={(event)=>setAgendaSelection(event.target.checked?[...agendaSelection,...agendaCandidates.map((topic)=>topic.id).filter((id)=>!agendaSelection.includes(id))]:[])}/>{`تحديد الكل (${agendaCandidates.length})`}</label>
+              <span className="text-q-caption text-q-text-2">{agendaSelection.length?`حُدّد ${agendaSelection.length}؛ تُدرج بترتيب التحديد`:"حدّد الموضوعات ثم اضغط «إدراج المحدد»، أو افتح التفاصيل لموضوع واحد"}</span>
+            </div>
+            <ul className="grid gap-4">{agendaCandidates.map(topic=><li key={topic.id}><AgendaCandidateCard item={topic} busy={detailLoading||Boolean(bulkProgress)} selected={agendaSelection.includes(topic.id)} onToggle={toggleAgendaSelection} onReview={(item)=>{setAgendaModal(false);setCandidateTarget(item);}}/></li>)}</ul>
+          </div>:(selected.scheduled_suggestions?.length ?? 0)===0?<div className="rounded-q-card border border-dashed border-q-border p-6 text-center"><Search className="mx-auto text-q-text-3" size={28}/><h3 className="mt-3 text-q-h3 font-bold">لا توجد موضوعات مؤهلة حاليًا</h3><p className="mx-auto mt-2 max-w-lg text-q-ui leading-7 text-q-text-2">يظهر الموضوع عندما تصل مرحلته إلى هذا المجلس، يعتمد محضر المجلس السابق إن وجد، ولا يكون مرتبطًا باجتماع آخر مفتوح.</p><Link href="/admin/topics" className="mt-4 inline-flex min-h-11 items-center rounded-q-control border border-q-primary px-4 text-q-ui font-bold text-q-link">فتح الموضوعات والتحقق من المسار</Link></div>:null}
         </div>
       </Dialog>}
       {scheduledProposal && selected?.governance_unit_id && <ScheduledAgendaProposalDialog

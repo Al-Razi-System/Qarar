@@ -92,31 +92,125 @@ function lines(value: string, length = 48, max = 2) {
   return result;
 }
 
+const NAVY = "#082d59"; const BLUE = "#0877d6"; const ORANGE = "#f58220"; const INK = "#172a42"; const MUTED = "#5f7389"; const LINE = "#d9e5ef"; const TINT = "#f3f8fc";
+const W = 1080; const RIGHT = 992; const LEFT = 88; const AGENDA_LIMIT = 12;
+
+/** A right-aligned Arabic text line; `attrs` carries extra marker attributes used by tests. */
+function text(x: number, y: number, value: string, size: number, fill: string, options: { weight?: number; anchor?: "start" | "middle" | "end"; attrs?: string; ltr?: boolean } = {}) {
+  const content = options.ltr ? escapeXml(value) : rtl(value);
+  return `<text x="${x}" y="${y}" text-anchor="${options.anchor ?? "end"}" direction="${options.ltr ? "ltr" : "rtl"}" font-family="QararArabic" font-size="${size}"${options.weight ? ` font-weight="${options.weight}"` : ""} fill="${fill}"${options.attrs ? ` ${options.attrs}` : ""}>${content}</text>`;
+}
+
+function agendaCountLabel(count: number) {
+  if (count === 1) return "بند واحد";
+  if (count === 2) return "بندان";
+  if (count <= 10) return `${count} بنود`;
+  return `${count} بنداً`;
+}
+
+/**
+ * The official invitation sent to members (WhatsApp image, PDF): a formal letter on the university's letterhead.
+ * Its height follows the agenda — every item up to twelve is listed in full, the rest are counted — so nothing is
+ * cut off and the footer never overlaps the list.
+ */
 export function renderMeetingInvitationSvg(snapshot: MeetingInvitationSnapshot, logoDataUri: string, qrDataUri?: string | null) {
-  const agenda = invitationAgenda(snapshot).slice(0, 6);
+  const allAgenda = invitationAgenda(snapshot);
+  const agenda = allAgenda.slice(0, AGENDA_LIMIT);
+  const hidden = allAgenda.length - agenda.length;
   const qr = qrDataUri === undefined ? invitationQrDataUri(snapshot.meeting_url) : qrDataUri;
-  const titleLines = lines(snapshot.title_ar, 38, 2);
-  // The place has half the dark box; a long one takes a second line instead of running past its edge.
-  const locationLines = lines(invitationLocation(snapshot), 28, 2);
-  const agendaRows = agenda.map((title, index) => `<g transform="translate(0 ${index * 72})" font-family="QararArabic"><rect x="94" y="0" width="892" height="56" rx="16" fill="#f4f9fd"/><circle cx="948" cy="28" r="19" fill="#0877d6"/><text x="948" y="36" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">${index + 1}</text><text x="912" y="36" text-anchor="end" direction="rtl" font-size="23" font-weight="600" fill="#172a42">${rtl(lines(title, 60, 1)[0])}</text></g>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
-  <rect width="1080" height="1350" fill="#fff"/><rect width="1080" height="18" fill="#0877d6"/><rect x="780" y="18" width="300" height="7" fill="#f58220"/>
-  <image href="${logoDataUri}" x="855" y="66" width="120" height="140" preserveAspectRatio="xMidYMid meet"/>
-  <text x="820" y="112" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="32" font-weight="700" fill="#082d59">جامعة الرازي</text>
-  <text x="820" y="148" text-anchor="end" font-family="QararArabic" font-size="18" letter-spacing="3" fill="#63788e">AL-RAZI UNIVERSITY</text>
-  <rect x="92" y="78" width="256" height="58" rx="29" fill="#e8f3fc"/><text x="220" y="116" text-anchor="middle" direction="rtl" font-family="QararArabic" font-size="23" font-weight="700" fill="#0877d6">دعوة اجتماع رسمية</text>
-  <line x1="92" y1="228" x2="988" y2="228" stroke="#d9e5ef" stroke-width="2"/>
-  <text x="540" y="296" text-anchor="middle" direction="rtl" font-family="QararArabic" font-size="23" font-weight="700" fill="#f58220">${rtl(snapshot.governance_unit_name_ar ?? "مجلس الجامعة")}</text>
-  ${titleLines.map((line, index) => `<text x="540" y="${350 + index * 52}" text-anchor="middle" direction="rtl" font-family="QararArabic" font-size="38" font-weight="700" fill="#082d59">${rtl(line)}</text>`).join("")}
-  <rect x="92" y="475" width="896" height="154" rx="24" fill="#082d59"/>
-  <text x="942" y="520" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="18" fill="#9fc9ec">التاريخ والوقت</text><text x="942" y="560" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="25" font-weight="700" fill="#fff">${rtl(invitationDate(snapshot.scheduled_date))}</text><text x="942" y="596" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="23" fill="#fff">${escapeXml(invitationTime(snapshot))}</text>
-  <line x1="540" y1="500" x2="540" y2="605" stroke="#31557c"/><text x="496" y="520" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="18" fill="#9fc9ec">المكان</text>${locationLines.map((line, index) => `<text x="496" y="${(locationLines.length > 1 ? 556 : 565) + index * 36}" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="${locationLines.length > 1 ? 23 : 25}" font-weight="700" fill="#fff">${rtl(line)}</text>`).join("")}
-  <text x="986" y="692" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="27" font-weight="700" fill="#082d59">جدول الأعمال</text>
-  <g transform="translate(0 724)">${agendaRows || '<text x="986" y="40" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="22" fill="#63788e">يعرض جدول الأعمال في نظام قرار</text>'}</g>
-  ${qr ? `<rect x="92" y="1110" width="212" height="212" rx="20" fill="#fff" stroke="#d9e5ef"/><image href="${qr}" x="104" y="1122" width="188" height="188"/>` : ""}
-  <text x="988" y="1165" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="22" font-weight="700" fill="#082d59">${rtl(snapshot.recipient_name_ar ? `السيد/ة ${snapshot.recipient_name_ar}` : "أعضاء المجلس المحترمون")}</text>
-  <text x="988" y="1206" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="20" fill="#63788e">${rtl("يرجى الاطلاع على التفاصيل وتأكيد الحضور عبر نظام قرار.")}</text>
-  <text x="988" y="1266" text-anchor="end" direction="rtl" font-family="QararArabic" font-size="18" fill="#63788e">${rtl(`المرجع: ${snapshot.meeting_no ?? snapshot.meeting_id ?? "—"}`)}</text>
-  <line x1="92" y1="1304" x2="988" y2="1304" stroke="#d9e5ef"/><text x="540" y="1332" text-anchor="middle" direction="rtl" font-family="QararArabic" font-size="16" fill="#8aa0b4">نظام قرار - جامعة الرازي</text>
-  </svg>`;
+  const council = snapshot.governance_unit_name_ar?.trim() || "مجلس الجامعة";
+  const parts: string[] = [];
+  let y = 0;
+
+  // Letterhead.
+  parts.push(`<rect width="${W}" height="14" fill="${NAVY}"/><rect x="${W - 320}" y="14" width="320" height="6" fill="${ORANGE}"/>`);
+  parts.push(`<image href="${logoDataUri}" x="${RIGHT - 112}" y="54" width="112" height="128" preserveAspectRatio="xMidYMid meet"/>`);
+  parts.push(text(RIGHT - 132, 104, "جامعة الرازي", 34, NAVY, { weight: 700 }));
+  parts.push(`<text x="${RIGHT - 132}" y="136" text-anchor="end" font-family="QararArabic" font-size="15" letter-spacing="3" fill="${MUTED}">AL-RAZI UNIVERSITY</text>`);
+  parts.push(text(RIGHT - 132, 168, council, 21, ORANGE, { weight: 700 }));
+  parts.push(`<rect x="${LEFT}" y="70" width="250" height="96" rx="18" fill="${TINT}" stroke="${LINE}"/>`);
+  parts.push(text(LEFT + 125, 108, "دعوة رسمية", 24, BLUE, { weight: 700, anchor: "middle" }));
+  parts.push(text(LEFT + 125, 145, `المرجع: ${snapshot.meeting_no ?? snapshot.meeting_id ?? "—"}`, 16, MUTED, { anchor: "middle" }));
+  parts.push(`<line x1="${LEFT}" y1="210" x2="${RIGHT}" y2="210" stroke="${NAVY}" stroke-width="2"/><line x1="${LEFT}" y1="216" x2="${RIGHT}" y2="216" stroke="${LINE}"/>`);
+  y = 272;
+
+  // Subject.
+  parts.push(text(W / 2, y, "دعوة لحضور اجتماع", 22, BLUE, { weight: 700, anchor: "middle" }));
+  y += 54;
+  for (const line of lines(snapshot.title_ar, 40, 3)) { parts.push(text(W / 2, y, line, 36, NAVY, { weight: 700, anchor: "middle" })); y += 52; }
+  y += 22;
+
+  // Salutation and body.
+  const addressee = snapshot.recipient_name_ar?.trim() ? `سعادة/ ${snapshot.recipient_name_ar.trim()}   المحترم/ة` : `السادة أعضاء ${council} المحترمون`;
+  parts.push(text(RIGHT, y, addressee, 25, INK, { weight: 700 })); y += 44;
+  parts.push(text(RIGHT, y, "تحية طيبة وبعد،", 22, INK)); y += 42;
+  for (const line of lines(`يسرّنا دعوتكم لحضور اجتماع ${council} وفق البيانات المبيّنة أدناه، راجين التكرم بالحضور في الموعد المحدد وتأكيد حضوركم عبر نظام قرار.`, 66, 3)) {
+    parts.push(text(RIGHT, y, line, 22, MUTED)); y += 38;
+  }
+  y += 22;
+
+  // Day, time, place.
+  // The place usually needs the most room, the time the least.
+  const widths = [300, 212, RIGHT - LEFT - 32 - 300 - 212];
+  const place = lines(invitationLocation(snapshot), 24, 3);
+  const cardH = place.length > 2 ? 168 : 138;
+  // The time is digits only: written left to right, so "10:00 – 12:00" reads from the start to the end.
+  const cards: Array<{ label: string; values: string[]; marker?: string; ltr?: boolean }> = [
+    { label: "اليوم والتاريخ", values: [invitationDate(snapshot.scheduled_date)] },
+    { label: "الوقت", values: [invitationTime(snapshot)], ltr: invitationTime(snapshot) !== "غير محدد" },
+    { label: "المكان", values: place, marker: "data-place-line" },
+  ];
+  let right = RIGHT;
+  cards.forEach((card, index) => {
+    const cardW = widths[index]; const centre = right - cardW / 2;
+    parts.push(`<rect x="${right - cardW}" y="${y}" width="${cardW}" height="${cardH}" rx="20" fill="${index === 0 ? NAVY : TINT}" stroke="${index === 0 ? NAVY : LINE}"/>`);
+    parts.push(text(centre, y + 40, card.label, 17, index === 0 ? "#9fc9ec" : MUTED, { anchor: "middle" }));
+    const size = card.values.length > 1 || card.values[0].length > 20 ? 21 : 24;
+    const first = card.values.length > 1 ? y + 78 : y + 92;
+    card.values.forEach((value, line) => parts.push(text(centre, first + line * 31, value, size, index === 0 ? "#ffffff" : NAVY,
+      { weight: 700, anchor: "middle", ltr: card.ltr, attrs: card.marker ? `${card.marker}="${line}"` : undefined })));
+    right -= cardW + 16;
+  });
+  y += cardH + 56;
+
+  // Agenda.
+  parts.push(text(RIGHT, y, allAgenda.length ? `جدول الأعمال (${agendaCountLabel(allAgenda.length)})` : "جدول الأعمال", 27, NAVY, { weight: 700 }));
+  parts.push(`<rect x="${RIGHT - 64}" y="${y + 14}" width="64" height="4" rx="2" fill="${ORANGE}"/>`);
+  y += 40;
+  if (!agenda.length) {
+    parts.push(text(RIGHT, y + 30, "يُعرض جدول الأعمال في نظام قرار", 21, MUTED)); y += 56;
+  }
+  agenda.forEach((title, index) => {
+    const rowLines = lines(title, 62, 2);
+    const h = rowLines.length > 1 ? 92 : 60;
+    parts.push(`<g data-part="agenda-row" transform="translate(0 ${y})"><rect x="${LEFT}" y="0" width="${RIGHT - LEFT}" height="${h}" rx="14" fill="${index % 2 ? "#ffffff" : TINT}" stroke="${LINE}"/>`
+      + `<circle cx="${RIGHT - 34}" cy="${h / 2}" r="18" fill="${BLUE}"/><text x="${RIGHT - 34}" y="${h / 2 + 7}" text-anchor="middle" font-family="QararArabic" font-size="18" font-weight="700" fill="#fff">${index + 1}</text>`
+      + rowLines.map((line, lineIndex) => text(RIGHT - 68, (rowLines.length > 1 ? 37 : 38) + lineIndex * 32, line, 21, INK, { weight: 600, attrs: `data-agenda-line="${lineIndex}"` })).join("")
+      + `</g>`);
+    y += h + 10;
+  });
+  if (hidden > 0) { parts.push(text(RIGHT, y + 28, `و${hidden} ${hidden <= 10 ? "بنود" : "بنداً"} أخرى تُعرض كاملة في نظام قرار`, 20, BLUE, { weight: 700 })); y += 48; }
+  parts.push(`<g data-part="agenda-end" transform="translate(0 ${y})"></g>`);
+  y += 36;
+
+  // Closing and QR.
+  const footerTop = y;
+  parts.push(`<g data-part="footer" transform="translate(0 ${footerTop})"><line x1="${LEFT}" y1="0" x2="${RIGHT}" y2="0" stroke="${LINE}"/></g>`);
+  parts.push(text(RIGHT, footerTop + 64, "وتفضلوا بقبول خالص التحية والتقدير،", 22, INK));
+  parts.push(text(RIGHT, footerTop + 124, `أمانة ${council}`, 24, NAVY, { weight: 700 }));
+  if (qr) {
+    parts.push(`<rect x="${LEFT}" y="${footerTop + 28}" width="176" height="176" rx="16" fill="#fff" stroke="${LINE}"/><image href="${qr}" x="${LEFT + 10}" y="${footerTop + 38}" width="156" height="156"/>`);
+    parts.push(text(LEFT + 88, footerTop + 230, "امسح الرمز لعرض الاجتماع", 15, MUTED, { anchor: "middle" }));
+  }
+  y = footerTop + (qr ? 262 : 186);
+
+  // Bottom band.
+  parts.push(`<rect x="0" y="${y}" width="${W}" height="58" fill="${NAVY}"/>`);
+  parts.push(text(W / 2, y + 37, "نظام قرار لإدارة المجالس – جامعة الرازي", 17, "#ffffff", { anchor: "middle" }));
+  const height = Math.max(1350, y + 58);
+  if (height > y + 58) parts.splice(parts.length - 2, 2,
+    `<rect x="0" y="${height - 58}" width="${W}" height="58" fill="${NAVY}"/>`,
+    text(W / 2, height - 21, "نظام قرار لإدارة المجالس – جامعة الرازي", 17, "#ffffff", { anchor: "middle" }));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}"><rect width="${W}" height="${height}" fill="#fff"/>${parts.join("")}</svg>`;
 }

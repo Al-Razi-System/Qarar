@@ -5,9 +5,10 @@ import {Badge} from "@/shared/ui/badge";
 import {InlineMessage} from "@/shared/ui/inline-message";
 import type {AgendaCandidate} from "../model/meeting";
 
-export function AgendaCandidateCard({item,busy,onAdd,onReview}:{item:AgendaCandidate;busy:boolean;onAdd?:(id:string)=>void;onReview?:(item:AgendaCandidate)=>void}){
- return <article className="rounded-q-card border border-q-border bg-q-surface p-4 transition-colors hover:border-q-border-strong">
+export function AgendaCandidateCard({item,busy,onAdd,onReview,selected,onToggle}:{item:AgendaCandidate;busy:boolean;onAdd?:(id:string)=>void;onReview?:(item:AgendaCandidate)=>void;selected?:boolean;onToggle?:(id:string)=>void}){
+ return <article className={`rounded-q-card border bg-q-surface p-4 transition-colors hover:border-q-border-strong ${selected?"border-q-primary bg-q-surface-2":"border-q-border"}`}>
    <div className="flex flex-wrap items-start justify-between gap-4">
+    {onToggle&&<input type="checkbox" checked={Boolean(selected)} disabled={busy} onChange={()=>onToggle(item.id)} aria-label={`تحديد ${[item.topic_no,item.title_ar].filter(Boolean).join(" ")}`} className="mt-1.5 h-5 w-5 shrink-0 cursor-pointer accent-q-primary"/>}
     <div className="min-w-0 flex-1">
      <div className="mb-2 flex flex-wrap gap-2">{item.topic_no&&<Badge tone="info">{item.topic_no}</Badge>}{item.current_step&&<Badge tone="warning"><GitBranch size={14}/>{item.current_step}</Badge>}{item.source_decision_no&&<Badge tone="success">قرار سابق · {item.source_decision_no}</Badge>}</div>
      <h4 className="text-q-h3 font-bold leading-8 text-q-text">{item.title_ar}</h4>
