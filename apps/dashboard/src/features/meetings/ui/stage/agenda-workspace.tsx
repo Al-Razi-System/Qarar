@@ -251,7 +251,7 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
     return (
       <div className="flex h-full min-h-0 flex-col gap-3">
         {bar && <div className="overflow-hidden rounded-q-control">{bar}</div>}
-        <div className="grid min-h-0 items-start gap-4 lg:flex-1 lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+        <div className="relative grid min-h-0 items-start gap-4 lg:flex-1 lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
           <div className="min-w-0">{topic}</div>
           <aside aria-label="طاولة المجلس وجدول الأعمال" className="flex min-w-0 flex-col gap-4">
             {compactStage && (
@@ -278,18 +278,19 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
         "grid gap-3 @3xl/room:h-full @3xl/room:min-h-0 @3xl/room:grid-cols-[4.5rem_minmax(0,1fr)_minmax(20rem,23rem)] @6xl/room:grid-cols-[minmax(13rem,15rem)_minmax(0,1fr)_minmax(22rem,25rem)]",
         presenting && manager && "pb-64 @3xl/room:pb-0",
       )}>
-        <div className="order-3 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto">{timeline}</div>
+        {/* relative: hidden labels inside the list are placed within it; without it each pushed the page longer than the screen. */}
+        <div className="relative order-3 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto">{timeline}</div>
         <div className="@container order-1 flex min-w-0 flex-col gap-3 @3xl/room:order-none @3xl/room:min-h-0">
           {/* The table keeps to its own box: on a short screen it scrolls inside it instead of running under the dock. */}
           {(bar || stage) && (
             <section aria-label="طاولة المجلس" className="flex min-w-0 flex-col overflow-hidden rounded-q-card border border-q-border bg-q-surface @3xl/room:min-h-0 @3xl/room:flex-1">
               {bar && <div className="shrink-0 border-b border-q-border">{bar}</div>}
-              {stage && <div className="min-h-0 flex-1 overflow-y-auto">{typeof stage === "function" ? stage(selected.id) : stage}</div>}
+              {stage && <div className="relative min-h-0 flex-1 overflow-y-auto">{typeof stage === "function" ? stage(selected.id) : stage}</div>}
             </section>
           )}
           {manager && <ControlDock pinned={presenting} item={selected} actions={actions} note={note} busy={busy} blockers={blockers} onAction={run} onComplete={onComplete} decisionTools={decisionTools} progress={{ done: settled, total: ordered.length }} />}
         </div>
-        <div className="order-2 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto @3xl/room:overflow-x-hidden">{topic}</div>
+        <div className="relative order-2 min-w-0 @3xl/room:order-none @3xl/room:min-h-0 @3xl/room:overflow-y-auto @3xl/room:overflow-x-hidden">{topic}</div>
       </div>
     </div>
   );

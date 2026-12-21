@@ -158,7 +158,7 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
             <span>تفاصيل الموضوع</span>
             <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
           </summary>
-          <section aria-label="تفاصيل الموضوع" className="q-instructions max-h-80 overflow-y-auto border-t border-q-border px-4 pb-4">
+          <section aria-label="تفاصيل الموضوع" className="q-instructions relative max-h-80 overflow-y-auto border-t border-q-border px-4 pb-4">
             <InstructionContent value={item.topic.context.description} />
           </section>
         </details>
