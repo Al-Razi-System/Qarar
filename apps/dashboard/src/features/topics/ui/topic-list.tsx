@@ -1,6 +1,6 @@
 
 import { Button } from "@/shared/ui/button";
-import { Eye, Inbox, LoaderCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Inbox, LoaderCircle } from "lucide-react";
 import { topicCategoryName, topicUnitName, type Topic } from "../model/topic-view";
 import { TopicPriorityBadge, TopicStatusBadge } from "./topic-status-badge";
 
@@ -11,9 +11,17 @@ type Props = {
   selectedId?: string;
   title: string;
   onSelect: (topicId: string) => void;
+  /** Zero-based page shown; the list fetches one page at a time from the server. */
+  page?: number;
+  pageSize?: number;
+  onPageChange?: (page: number) => void;
 };
 
-export function TopicList({ topics, total, loading, selectedId, title, onSelect }: Props) {
+export function TopicList({ topics, total, loading, selectedId, title, onSelect, page = 0, pageSize = topics.length || 1, onPageChange }: Props) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const first = total === 0 ? 0 : page * pageSize + 1;
+  const last = Math.min(total, page * pageSize + topics.length);
+  const showPager = Boolean(onPageChange) && total > pageSize;
   return <section className="overflow-hidden rounded-q-control border border-q-border bg-q-surface ">
     <header className="flex items-center justify-between border-b border-q-border px-5 py-4">
       <div>
@@ -39,6 +47,15 @@ export function TopicList({ topics, total, loading, selectedId, title, onSelect 
           </span>
         </Button>)}
       </div>}
+
+    {showPager ? <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-q-border px-5 py-3">
+      <span className="text-q-caption font-bold text-q-text-2">{`عرض ${first}–${last} من ${total}`}</span>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" aria-label="الصفحة السابقة" disabled={loading || page <= 0} onClick={() => onPageChange?.(page - 1)}><ChevronRight size={16} />السابقة</Button>
+        <span className="text-q-caption font-bold text-q-text">{`صفحة ${page + 1} من ${pageCount}`}</span>
+        <Button variant="secondary" aria-label="الصفحة التالية" disabled={loading || page + 1 >= pageCount} onClick={() => onPageChange?.(page + 1)}>التالية<ChevronLeft size={16} /></Button>
+      </div>
+    </footer> : null}
   </section>;
 }
 

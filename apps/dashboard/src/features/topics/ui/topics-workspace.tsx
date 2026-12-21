@@ -31,6 +31,8 @@ const priorityOptions = [
   ["medium", "متوسطة"], ["low", "منخفضة"],
 ] as const;
 
+const TOPICS_PAGE_SIZE = 20;
+
 export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCreate = false }: { initialQuery?: string; initialTab?: "mine" | "review"; canCreate?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState<"mine" | "review">(initialTab);
@@ -40,6 +42,7 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
   const [priorityFilter, setPriorityFilter] = useState("");
   const [topics, setTopics] = useState<Topic[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [selected, setSelected] = useState<TopicDetail | null>(null);
@@ -61,8 +64,8 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
         p_query: deferredQuery.trim() || null,
         p_status: statusFilter || null,
         p_priority: priorityFilter || null,
-        p_limit: 50,
-        p_offset: 0,
+        p_limit: TOPICS_PAGE_SIZE,
+        p_offset: page * TOPICS_PAGE_SIZE,
       };
       if (tab === "review") {
         params.p_category_id = null;
@@ -79,6 +82,9 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
         return summary ? { ...topic, prior_route_status: summary.status, prior_route_missing_evidence_count: summary.missing_evidence_count } : topic;
       }));
       setTotal(result.total ?? 0);
+      // A page beyond the end (after topics left the list) falls back to the last page that has topics.
+      const lastPage = Math.max(0, Math.ceil((result.total ?? 0) / TOPICS_PAGE_SIZE) - 1);
+      if (page > lastPage) setPage(lastPage);
     } catch (error) {
       setTopics([]);
       setTotal(0);
@@ -86,7 +92,7 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
     } finally {
       setLoading(false);
     }
-  }, [deferredQuery, priorityFilter, statusFilter, tab]);
+  }, [deferredQuery, page, priorityFilter, statusFilter, tab]);
 
   useEffect(() => {
     const task = window.setTimeout(() => { void loadTopics(); }, 0);
@@ -110,6 +116,7 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
 
   function changeTab(next: "mine" | "review") {
     setTab(next);
+    setPage(0);
     setStatusFilter("");
     setSelected(null);
     setNotice(null);
@@ -216,15 +223,15 @@ export function TopicsWorkspace({ initialQuery = "", initialTab = "mine", canCre
         <Button variant="ghost" type="submit" onClick={() => changeTab("mine")} className={`flex h-11 items-center gap-2 rounded-q-control px-4 text-q-caption font-bold transition ${tab === "mine" ? "bg-q-primary text-q-on-primary" : "text-q-link hover:bg-q-surface-2"}`}><Inbox size={15} /> موضوعاتي</Button>
         <Button variant="ghost" type="submit" onClick={() => changeTab("review")} className={`flex h-11 items-center gap-2 rounded-q-control px-4 text-q-caption font-bold transition ${tab === "review" ? "bg-q-primary text-q-on-primary" : "text-q-link hover:bg-q-surface-2"}`}><FileCheck2 size={15} /> قائمة المراجعة</Button>
         <div className="mr-auto flex flex-wrap items-center gap-2">
-          <div className="relative"><Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-q-text-2" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث بالرقم أو العنوان..." className="h-11 w-64 rounded-q-control border border-q-border bg-q-surface-2 pr-9 pl-3 text-q-caption outline-none focus:border-q-primary focus:bg-q-surface" /></div>
-          <label className="relative"><SlidersHorizontal size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-q-text-2" /><select aria-label="تصفية حسب الحالة" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 min-w-40 appearance-none rounded-q-control border border-q-border bg-q-surface pr-9 pl-7 text-q-caption font-bold text-q-link outline-none focus:border-q-primary">{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <select aria-label="تصفية حسب الأولوية" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="h-11 min-w-36 rounded-q-control border border-q-border bg-q-surface px-3 text-q-caption font-bold text-q-link outline-none focus:border-q-primary">{priorityOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <div className="relative"><Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-q-text-2" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="ابحث بالرقم أو العنوان..." className="h-11 w-64 rounded-q-control border border-q-border bg-q-surface-2 pr-9 pl-3 text-q-caption outline-none focus:border-q-primary focus:bg-q-surface" /></div>
+          <label className="relative"><SlidersHorizontal size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-q-text-2" /><select aria-label="تصفية حسب الحالة" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }} className="h-11 min-w-40 appearance-none rounded-q-control border border-q-border bg-q-surface pr-9 pl-7 text-q-caption font-bold text-q-link outline-none focus:border-q-primary">{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <select aria-label="تصفية حسب الأولوية" value={priorityFilter} onChange={(event) => { setPriorityFilter(event.target.value); setPage(0); }} className="h-11 min-w-36 rounded-q-control border border-q-border bg-q-surface px-3 text-q-caption font-bold text-q-link outline-none focus:border-q-primary">{priorityOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </div>
       </div>
     </section>
 
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(390px,.62fr)]">
-      <TopicList topics={topics} total={total} loading={loading} selectedId={selected?.id} title={tab === "mine" ? "موضوعاتي" : "الموضوعات المطلوب مراجعتها"} onSelect={(id) => void openDetail(id)} />
+      <TopicList topics={topics} total={total} page={page} pageSize={TOPICS_PAGE_SIZE} onPageChange={setPage} loading={loading} selectedId={selected?.id} title={tab === "mine" ? "موضوعاتي" : "الموضوعات المطلوب مراجعتها"} onSelect={(id) => void openDetail(id)} />
       <TopicSummaryPanel topic={selected} loading={detailLoading} reviewMode={tab === "review"} busy={actionBusy} onReview={requestReview} onRefer={() => void openReferDialog()} onOpenDetails={() => selected && router.push(`/admin/topics/${selected.id}`)} />
     </div>
 
