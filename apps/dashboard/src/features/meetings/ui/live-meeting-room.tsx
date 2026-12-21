@@ -24,6 +24,7 @@ import type { DiscussionStatus } from "./stage/discussion-summary";
 import { MemberVoteCard, type VoteValue } from "./stage/member-vote-card";
 import { ReasonDialog } from "./stage/reason-dialog";
 import { UnanimousDecisionDialog, type UnanimousOutcome } from "./stage/unanimous-decision-dialog";
+import { ChairCloseVoteDialog, type ChairVoteAssignment } from "./stage/chair-close-vote-dialog";
 import { NEW_ASSIGNMENT_KEY, type AssignmentActivity } from "./stage/item-assignments";
 import { ReferralDialog } from "./stage/referral-dialog";
 import { RejectedVoteResolutionDialog, type PendingRejectedVoteResolution } from "./rejected-vote-resolution-dialog";
@@ -74,6 +75,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const [openingActivity, setOpeningActivity] = useState<{ pendingKey: string | null; error: string | null }>({ pendingKey: null, error: null });
   const [referralItem, setReferralItem] = useState<AgendaDiscussionItem | null>(null);
   const [unanimousItem, setUnanimousItem] = useState<AgendaDiscussionItem | null>(null);
+  const [earlyClose, setEarlyClose] = useState<{ item: AgendaDiscussionItem; round: VotingRound } | null>(null);
   const [topicDialog, setTopicDialog] = useState<{ pending: boolean; error: string | null } | null>(null);
   const [topicsVersion, setTopicsVersion] = useState(0);
   const [itemTimers, setItemTimers] = useState<{ data: MeetingItemTimers | null; clockOffsetMs: number }>({ data: null, clockOffsetMs: 0 });
@@ -410,6 +412,14 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     );
   }
 
+  function submitEarlyClose(reason: string, assignments: ChairVoteAssignment[]) {
+    if (!earlyClose) return Promise.resolve(false);
+    return perform(
+      () => roomRpc("close_voting_round_by_chair_v2", { p_voting_round_id: earlyClose.round.id, p_reason: reason, p_assignments: assignments }),
+      "أُغلق التصويت بقرارك وحُسبت النتيجة، وسُجّل الإغلاق في سجل المجلس.",
+    );
+  }
+
   function submitReason(reason: string) {
     if (!reasonRequest) return Promise.resolve(false);
     // The current copy of the item, so the concurrency check uses its latest timestamp.
@@ -678,6 +688,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onRequestReferral={(item) => { setNotice(null); setReferralItem(item); }}
           onOpenRound={(item) => void perform(() => roomRpc("open_voting_round", { p_agenda_item_id: item.id, p_expected_meeting_updated_at: session.meeting.updated_at }), "فُتحت جولة التصويت لهذا البند.")}
           onRequestUnanimous={(item) => { setNotice(null); setUnanimousItem(item); }}
+          onRequestEarlyClose={(item, round) => { setNotice(null); setEarlyClose({ item, round }); }}
           onAddTopic={agendaStructure?.can_complete_opening ? () => setTopicDialog({ pending: false, error: null }) : undefined}
           onCloseRound={(round) => void perform(() => roomRpc("close_voting_round", { p_voting_round_id: round.id, p_reason: "إغلاق الجولة بعد اكتمال التصويت." }), "أُغلقت الجولة وحُسبت النتيجة.")}
           onCreateDecision={(round, item) => { setNotice(null); setDecisionDraft({ round, item }); }}
@@ -700,6 +711,17 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       )}
 
       {topicDialog && <LiveTopicDialog beforeApproval={Boolean(agendaStructure?.opening_items.some((item) => item.key === "agenda_approval" && item.status !== "done"))} pending={topicDialog.pending} error={topicDialog.error} onClose={() => setTopicDialog(null)} onSubmit={(input) => void addLiveTopic(input)} onSearch={searchLiveTopics} />}
+      {earlyClose && (
+        <ChairCloseVoteDialog
+          topicTitle={earlyClose.item.topic?.title_ar ?? "البند"}
+          votedCount={(earlyClose.round.participation ?? []).filter((person) => person.has_voted).length}
+          waiting={(earlyClose.round.participation ?? []).filter((person) => !person.has_voted)}
+          busy={busy}
+          error={dialogError}
+          onClose={() => setEarlyClose(null)}
+          onSubmit={submitEarlyClose}
+        />
+      )}
       {unanimousItem && (
         <UnanimousDecisionDialog
           topicTitle={unanimousItem.topic?.title_ar ?? "البند"}

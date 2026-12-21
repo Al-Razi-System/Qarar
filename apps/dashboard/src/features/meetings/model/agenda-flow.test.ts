@@ -232,7 +232,7 @@ describe("unanimous decision by the chair", () => {
   it("is not offered before the discussion ends, while a vote is open, or after the item is settled", () => {
     expect(withUnanimity(item({ agenda_status: "under_discussion" })).actions.map((a) => a.kind)).not.toContain("declare_unanimous");
     const s = session();
-    expect(chairActions(ready, s, itemFlow(ready, s, [open], []), { canDeclareUnanimous: true }).actions.map((a) => a.kind)).toEqual(["close_round"]);
+    expect(chairActions(ready, s, itemFlow(ready, s, [open], []), { canDeclareUnanimous: true }).actions.map((a) => a.kind)).toEqual(["close_round", "close_round_early"]);
     expect(chairActions(ready, s, itemFlow(ready, s, [approved], []), { canDeclareUnanimous: true }).actions.map((a) => a.kind)).toEqual(["decision"]);
   });
 

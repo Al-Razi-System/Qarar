@@ -14,7 +14,7 @@ export type AgendaItemFlow = {
 export type AgendaStateTone = "neutral" | "live" | "info" | "success" | "warning" | "danger";
 export type AgendaItemState = { label: string; tone: AgendaStateTone };
 
-export type ChairActionKind = "start" | "end" | "postpone" | "open_round" | "declare_unanimous" | "close_round" | "decision" | "edit_decision" | "refer" | "next_item";
+export type ChairActionKind = "start" | "end" | "postpone" | "open_round" | "declare_unanimous" | "close_round" | "close_round_early" | "decision" | "edit_decision" | "refer" | "next_item";
 export type ChairAction = {
   kind: ChairActionKind;
   label: string;
@@ -176,6 +176,8 @@ export function chairActions(
       label: "إغلاق التصويت واحتساب النتيجة",
       disabledReason: flow.remainingVoters > 0 ? `بانتظار تصويت ${flow.remainingVoters} من الأعضاء المؤهلين قبل الإغلاق.` : undefined,
     });
+    // Owner decision (21 December 2026): the chair may close it without the missing votes, with a reason.
+    if (flow.remainingVoters > 0 && options.canDeclareUnanimous) actions.push({ kind: "close_round_early", label: "إغلاق التصويت بقرار الرئيس" });
   } else if (flow.closed?.result === "approved" && !flow.decision) {
     actions.push({ kind: "decision", label: "صياغة القرار المعتمد" });
   } else if (flow.decision) {

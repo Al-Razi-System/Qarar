@@ -151,6 +151,18 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
           <PlannedMinutesSelect plan={durationPlan.control} plannedMinutes={durationPlan.minutes} />
         </Dialog>
       )}
+      {item.topic?.context?.description?.trim() && (
+        // What the submitter wrote is the subject of the discussion: it stays on the card for everyone, not in a menu.
+        <details open className="group rounded-q-control border border-q-border bg-q-surface-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-q-ui font-bold text-q-text">
+            <span>تفاصيل الموضوع</span>
+            <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+          </summary>
+          <section aria-label="تفاصيل الموضوع" className="q-instructions max-h-80 overflow-y-auto border-t border-q-border px-4 pb-4">
+            <InstructionContent value={item.topic.context.description} />
+          </section>
+        </details>
+      )}
       {contextOpen && item.topic?.context && <TopicContextDialog title={item.topic.title_ar} context={item.topic.context} onClose={() => setContextOpen(false)} />}
 
       {ballot}

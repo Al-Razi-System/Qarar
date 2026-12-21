@@ -14,6 +14,7 @@ import { EditMembershipDialog, EndMembershipDialog, LeadershipDialog, MemberDial
 import { CouncilStatusBadge } from "./council-status-badge";
 import { OrganizationalCouncilTree } from "./organizational-council-tree";
 import { CouncilMeetingsPanel } from "./council-meetings-panel";
+import { ChairVoteClosuresPanel } from "./chair-vote-closures-panel";
 import { CouncilMemberProfileDialog } from "./council-member-profile-dialog";
 import treeStyles from "./organizational-council-tree.module.css";
 
@@ -236,7 +237,7 @@ function CouncilDetailPanel({ detail, fallback, members, readiness, tab, loading
     {detail?.meeting_plan_unavailable && <div className="p-5"><InlineMessage>تعديل بيانات المجلس وخطة اجتماعاته غير متاح مؤقتاً. بيانات المجلس وأعضاؤه محفوظة، ويمكن إدارة العضويات من تبويب الأعضاء.</InlineMessage></div>}
     {tab === "overview" && <Overview detail={detail} council={council} />}
     {tab === "members" && <MembersPanel councilId={council.id} members={members} archived={archived} onAdd={onAddMember} onLeadership={onLeadership} onEdit={onEditMember} onEnd={onEndMember} />}
-    {tab === "meetings" && <CouncilMeetingsPanel council={council} detail={detail} archived={archived} onEditPlan={onEdit} />}
+    {tab === "meetings" && <><CouncilMeetingsPanel council={council} detail={detail} archived={archived} onEditPlan={onEdit} /><div className="px-5 pb-5"><ChairVoteClosuresPanel councilId={council.id} /></div></>}
     {tab === "readiness" && <ReadinessPanel council={council} readiness={readiness} onLifecycle={onLifecycle} />}
   </section>;
 }

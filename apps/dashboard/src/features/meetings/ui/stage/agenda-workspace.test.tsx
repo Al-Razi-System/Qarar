@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { AgendaDiscussionItem, Decision, LiveMeetingSession, MeetingBroadcast, VotingRound } from "../../model/live-meeting";
@@ -623,5 +623,34 @@ describe("unanimous decision dialog", () => {
   it("blocks a second submission while pending", () => {
     render(<UnanimousDecisionDialog topicTitle="خطة" presentCount={3} busy onClose={vi.fn()} onSubmit={vi.fn()} />);
     expect(screen.getByRole("button", { name: /جارٍ/ })).toBeDisabled();
+  });
+});
+
+describe("AgendaWorkspace chair closes a vote before every member voted", () => {
+  const open: VotingRound = { id: "r1", agenda_item_id: "a1", status: "open", eligible_voter_count: 3, votes_cast_count: 1 };
+  it("offers the chair to close the vote with the reason the ordinary close waits", async () => {
+    const onRequestEarlyClose = vi.fn();
+    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose });
+    expect(screen.getByRole("button", { name: "إغلاق التصويت واحتساب النتيجة" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "إغلاق التصويت بقرار الرئيس" }));
+    expect(onRequestEarlyClose).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), expect.objectContaining({ id: "r1" }));
+  });
+  it("offers it to nobody else, and not once everyone voted", () => {
+    setup("rapporteur", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf({ controller_role: "rapporteur", can_return: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose: vi.fn() });
+    expect(screen.queryByRole("button", { name: "إغلاق التصويت بقرار الرئيس" })).not.toBeInTheDocument();
+    cleanup();
+    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [{ ...open, votes_cast_count: 3 }], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose: vi.fn() });
+    expect(screen.queryByRole("button", { name: "إغلاق التصويت بقرار الرئيس" })).not.toBeInTheDocument();
+  });
+});
+
+describe("AgendaWorkspace topic description", () => {
+  it("shows what the submitter wrote on the topic card to every role, not only in the item's menu", () => {
+    const withDescription: AgendaDiscussionItem = { ...first, topic: { ...first.topic!, context: { description: "يطلب القسم اعتماد البرنامج بالخطة المرفقة.", route: [], previous_decisions: [] } } };
+    for (const mode of ["chair", "member"] as const) {
+      setup(mode, { agenda: [withDescription] });
+      expect(screen.getByRole("region", { name: "تفاصيل الموضوع" })).toHaveTextContent("يطلب القسم اعتماد البرنامج بالخطة المرفقة.");
+      cleanup();
+    }
   });
 });

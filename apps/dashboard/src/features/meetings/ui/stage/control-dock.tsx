@@ -41,7 +41,7 @@ export function ControlDock({ item, actions, note, busy, blockers, onAction, onC
   const reason = actions.find((action) => action.disabledReason)?.disabledReason ?? null;
   const primary = actions[0];
   // The consensus is a peer of the vote, not a hidden alternative: both stay on screen for the chair.
-  const consensus = actions.find((action) => action.kind === "declare_unanimous");
+  const consensus = actions.find((action) => action.kind === "declare_unanimous" || action.kind === "close_round_early");
   const menuActions = actions.slice(1).filter((action) => action !== consensus);
   const status = busy ? <span role="status" className="font-bold text-q-text-2">جارٍ التنفيذ…</span>
     : reason ? <span className="font-bold text-q-warning">{reason}</span>
