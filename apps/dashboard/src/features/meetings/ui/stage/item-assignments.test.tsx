@@ -45,11 +45,20 @@ describe("ItemAssignments", () => {
     await userEvent.type(screen.getByLabelText("البحث عن المتابع (اختياري)"), "هدى");
     await userEvent.click(screen.getByRole("option", { name: "د. هدى" }));
     await userEvent.click(screen.getByLabelText("يتطلب أدلة إنجاز"));
-    expect(screen.getByText("يصبح التكليف مهمة تنفيذ فور إصداره، قبل اعتماد القرار.")).toBeInTheDocument();
+    expect(screen.getByText("يُعتمد التكليف فور إصداره، ويُرسل إلى المكلَّف حين يرسل رئيس المجلس التكاليف بعد اعتماد المحضر.")).toBeInTheDocument();
     await userEvent.click(issue);
     expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "تحديث الخطة الدراسية", targets: [{ kind: "unit", id: "g1", label: "عمادة القبول" }], dueDate: null, followUpId: "u2", requiresEvidence: true, clientRequestId: expect.any(String) }));
     expect(screen.getByLabelText("يتطلب أدلة إنجاز")).not.toBeChecked();
     expect(screen.getByLabelText("عنوان التكليف")).toHaveValue("");
+  });
+
+  it("shows a confirmed assignment that is not sent yet as waiting for the approved minutes, and lets the chair withdraw it", async () => {
+    const { handlers } = setup({ can_issue: true, can_propose: false }, [row({ action_no: null, action_status: null })]);
+    expect(screen.getByText("معتمد · يُرسل بعد اعتماد المحضر")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "سحب التكليف" }));
+    expect(screen.getByText("يُلغى التكليف قبل إرساله.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "تأكيد السحب" }));
+    expect(handlers.onWithdraw).toHaveBeenCalled();
   });
 
   it("searches the whole university while typing and selects a non-member", async () => {

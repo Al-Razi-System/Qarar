@@ -144,9 +144,15 @@ function dueLabel(value: string | null) {
   return `موعد الإنجاز ${dateFormat.format(new Date(`${value}T00:00:00`))}`;
 }
 
+function isHeld(assignment: MeetingAssignment) {
+  return assignment.status === "active" && !assignment.action_no && !assignment.action_status;
+}
+
 function stateOf(assignment: MeetingAssignment): { label: string; tone: "warning" | "success" | "neutral" } {
   if (assignment.status === "proposed") return { label: "مقترح بانتظار اعتماد الرئيس", tone: "warning" };
   if (assignment.status === "withdrawn") return { label: "مسحوب", tone: "neutral" };
+  // Confirmed in the session but not yet sent: the chair sends it to the executing party after the minutes are approved.
+  if (isHeld(assignment)) return { label: "معتمد · يُرسل بعد اعتماد المحضر", tone: "warning" };
   if (assignment.action_status === "cancelled") return { label: "أُلغيت مهمته", tone: "neutral" };
   if (assignment.action_status === "completed") return { label: "منجز", tone: "success" };
   if (assignment.action_status === "submitted") return { label: "نافذ · بانتظار التحقق", tone: "success" };
@@ -228,7 +234,7 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
         <h3 className="m-0 text-q-ui font-bold">التكليفات والمهام</h3>
         {canWrite && !addFromDock && <Button variant="secondary" disabled={busy} onClick={() => changeOpen(true)}>{viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>}
       </div>
-      {canWrite && <p className="m-0 text-q-caption text-q-text-2">يمكن إصدار المطلوب نفسه لعدة أشخاص أو جهات دفعة واحدة. تنشأ لكل مستهدف مهمة مستقلة، ولا يصدر أي جزء إذا تعذر تحديد مسؤول إحدى الجهات.</p>}
+      {canWrite && <p className="m-0 text-q-caption text-q-text-2">يمكن إصدار المطلوب نفسه لعدة أشخاص أو جهات دفعة واحدة. تنشأ لكل مستهدف مهمة مستقلة، ولا يصدر أي جزء إذا تعذر تحديد مسؤول إحدى الجهات. لا تُرسل التكاليف إلى المكلَّفين إلا بعد اعتماد المحضر، حين يرسلها رئيس المجلس.</p>}
       {assignments.length === 0 ? (
         <p className="m-0 text-q-ui text-q-text-2">لا تكليفات على هذا القرار بعد.</p>
       ) : (
@@ -238,7 +244,7 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
             const confirmable = viewer.can_issue && assignment.status === "proposed";
             const withdrawable = assignment.status === "proposed"
               ? viewer.can_issue || (viewer.can_propose && assignment.proposed_by_me)
-              : assignment.status === "active" && viewer.can_issue && assignment.action_status === "new";
+              : assignment.status === "active" && viewer.can_issue && (assignment.action_status === "new" || isHeld(assignment));
             const pending = activity.key === assignment.id;
             return (
               <li key={assignment.id} className="flex flex-col gap-2 rounded-q-control border border-q-border bg-q-surface p-3">
@@ -261,7 +267,7 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
                     {withdrawable && confirmingWithdraw !== assignment.id && <Button variant="secondary" disabled={busy} onClick={() => setConfirmingWithdraw(assignment.id)}>سحب التكليف</Button>}
                     {withdrawable && confirmingWithdraw === assignment.id && (
                       <>
-                        <span className="text-q-caption font-bold text-q-warning">{assignment.status === "active" ? "تُلغى مهمة التنفيذ." : "يُحذف المقترح من القائمة النافذة."}</span>
+                        <span className="text-q-caption font-bold text-q-warning">{isHeld(assignment) ? "يُلغى التكليف قبل إرساله." : assignment.status === "active" ? "تُلغى مهمة التنفيذ." : "يُحذف المقترح من القائمة النافذة."}</span>
                         <Button variant="secondary" disabled={busy} pending={pending} pendingLabel="جارٍ السحب…" onClick={() => { setConfirmingWithdraw(null); onWithdraw(assignment); }}>تأكيد السحب</Button>
                         <Button variant="ghost" disabled={busy} onClick={() => setConfirmingWithdraw(null)}>تراجع</Button>
                       </>
@@ -389,7 +395,7 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
             </Button>
             {activity.errorKey === NEW_ASSIGNMENT_KEY && activity.error
               ? <span role="alert" className="text-q-caption font-bold text-q-danger">{activity.error}</span>
-              : <span className="text-q-caption text-q-text-2">{missing ?? (viewer.can_issue ? "يصبح التكليف مهمة تنفيذ فور إصداره، قبل اعتماد القرار." : "يظهر مقترحك لرئيس المجلس ليعتمده.")}</span>}
+              : <span className="text-q-caption text-q-text-2">{missing ?? (viewer.can_issue ? "يُعتمد التكليف فور إصداره، ويُرسل إلى المكلَّف حين يرسل رئيس المجلس التكاليف بعد اعتماد المحضر." : "يظهر مقترحك لرئيس المجلس ليعتمده.")}</span>}
           </div>
         </form>
       </Dialog>}

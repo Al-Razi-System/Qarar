@@ -4,6 +4,9 @@
 -- Impact map: docs/engineering/impact/MEETING_DECISIONS_MINUTES_AR.md
 begin;
 create extension if not exists pgtap;
+-- These scenarios cover how a sent assignment executes, so they run in the chair's release mode; holding
+-- assignments until the minutes are approved is covered by 198_meeting_assignments_wait_for_approved_minutes_test.
+select set_config('qarar.release_meeting_assignments','on',true);
 select plan(33);
 
 insert into public.organizations(id,code,name_ar) values

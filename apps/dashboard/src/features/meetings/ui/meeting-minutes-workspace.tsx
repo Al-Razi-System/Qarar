@@ -12,6 +12,7 @@ import { Badge } from "@/shared/ui/badge";
 import { TextArea } from "@/shared/ui/text-area";
 import { InstructionEditor } from "@/shared/ui/instruction-editor";
 import { MinutesPdfPreview } from "./minutes-pdf-preview";
+import { AssignmentReleasePanel } from "./assignment-release-panel";
 import { MinutesAmendmentsPanel } from "./minutes-amendments-panel";
 import { InstructionContent } from "@/shared/content/instruction-content";
 import type { MeetingDetail, MeetingMinutes, MinuteApproval, MinuteReturnRequest, MinutesEarlyApproval, SignatureStrokes } from "../model/meeting";
@@ -125,6 +126,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         <InstructionEditor label="نص المحضر الذي سيراجعه الحاضرون" optional={false} tall tables document limit={200000} value={text} onChange={onTextChange} hint="تبويب «معاينة PDF» يعرض المحضر كما سيُطبع بقالب الجامعة."
           previewLabel="معاينة PDF" preview={onPreparePreview ? <MinutesPdfPreview meetingId={meeting.id} prepare={onPreparePreview} /> : undefined} placeholder="جهّز المسودة من بيانات الجلسة أو اكتب المحضر هنا..." />
         <div className="flex flex-wrap gap-2"><Button variant="secondary" type="submit" onClick={onSave} disabled={loading || plainMinutesText(text).length < 20} className="flex items-center gap-2 rounded-q-control border px-4 py-2.5 font-bold disabled:opacity-40"><PenLine size={14} />حفظ المسودة</Button><Button variant="ghost" type="submit" onClick={onSubmit} disabled={loading || !minutes?.id || plainMinutesText(text).length < 20 || staleDecisions.length > 0} className="flex items-center gap-2 rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40"><Send size={14} />تثبيت النسخة وإرسالها لجميع الحاضرين</Button></div>
+        {minutes?.content_draft?.trim() && <a href={`/api/admin/meetings/${meeting.id}/minutes/word?draft=${encodeURIComponent(minutes.updated_at ?? "latest")}`} download className="inline-flex w-fit items-center gap-2 text-q-caption font-bold text-q-link hover:text-q-primary"><Download size={14} />تنزيل المسودة المحفوظة بصيغة Word للتنسيق فيه</a>}
         {saveStatus}
         {staleDecisions.length > 0 && <StaleDecisionsPanel decisions={staleDecisions} text={text} canReword={Boolean(minutes?.viewer_can_edit_decisions && onAdoptDecisionWording)} busy={loading} onAdopt={onAdoptDecisionWording} />}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
@@ -138,6 +140,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         </>}
       </div>}
       {minutes?.status === "approved" && <CompletionPanel meeting={meeting} minutes={minutes} />}
+      {minutes?.status === "approved" && <AssignmentReleasePanel meetingId={meeting.id} />}
       {minutes?.status === "approved" && ["closed", "archived"].includes(meeting.status) && <MinutesAmendmentsPanel meetingId={meeting.id} onApplied={() => onAmendmentApplied?.()} />}
     </div>}
 
@@ -206,6 +209,7 @@ function CompletionPanel({ meeting, minutes }: { meeting: MeetingDetail; minutes
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t border-q-success bg-q-surface/70 p-4 sm:px-6">
       <a href={`/api/admin/meetings/${meeting.id}/minutes/pdf?v=${pdfVersion}`} download className="inline-flex items-center gap-2 rounded-q-control bg-q-primary px-4 py-2.5 text-q-caption font-bold text-q-on-primary transition hover:bg-q-primary"><Download size={14} />تنزيل المحضر الرسمي PDF</a>
+      <a href={`/api/admin/meetings/${meeting.id}/minutes/word?v=${pdfVersion}`} download className="inline-flex items-center gap-2 rounded-q-control border border-q-border bg-q-surface px-4 py-2.5 text-q-caption font-bold text-q-link transition hover:text-q-primary"><Download size={14} />تنزيل نسخة Word قابلة للتحرير</a>
       <Link href="/admin/meetings" className="inline-flex items-center gap-2 rounded-q-control border border-q-border bg-q-surface px-4 py-2.5 text-q-caption font-bold text-q-link transition hover:text-q-primary"><ArrowLeft size={14} />العودة إلى سجل الاجتماعات</Link>
     </div>
   </section>;
