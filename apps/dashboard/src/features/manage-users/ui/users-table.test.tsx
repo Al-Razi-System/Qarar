@@ -96,6 +96,16 @@ describe("UsersTable", () => {
     expect(menu).toHaveClass("overflow-y-auto");
     expect(menu.style.maxHeight).toContain("100dvh");
   });
+  it("يبقي قائمة إجراءات الحساب مفتوحة عند التمرير داخلها، ويغلقها عند تمرير الصفحة", async () => {
+    const actor = userEvent.setup();
+    render(<UsersTable users={firstPage.slice(0, 1)} total={1} canManageSubmissionScopes canSetTemporaryPassword />);
+    await actor.click(screen.getByRole("button", { name: "عمليات مستخدم 1" }));
+    const menu = screen.getByRole("menu", { name: "إجراءات الحساب" });
+    act(() => { menu.dispatchEvent(new Event("scroll")); });
+    expect(screen.getByRole("menu", { name: "إجراءات الحساب" })).toBeInTheDocument();
+    act(() => { document.dispatchEvent(new Event("scroll")); });
+    expect(screen.queryByRole("menu", { name: "إجراءات الحساب" })).not.toBeInTheDocument();
+  });
   it("يعرض إدارة الصورة داخل تعديل بيانات المستخدم للمخول فقط", async () => {
     const actor = userEvent.setup();
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(firstPage[0]), { status: 200 }));

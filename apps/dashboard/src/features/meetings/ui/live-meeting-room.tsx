@@ -110,6 +110,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(null);
   const [completeConfirmation, setCompleteConfirmation] = useState(false);
   const [loading, setLoading] = useState(true);
+  const roomLoaded = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -132,15 +133,17 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
-    let hasLoaded = false;
+    // Whether the room has ever loaded must outlive this effect: it restarts whenever the refresh pace changes
+    // (a vote opens or closes, the live connection drops), and a local flag made every restart a full reload that
+    // replaced the room with the loading screen and threw away what was being typed in an open window.
     let cycleRunning = false;
     const isVisible = () => document.visibilityState !== "hidden";
     async function refreshAfterCompletion() {
       if (stopped || cycleRunning || !isVisible()) return;
       cycleRunning = true;
       try {
-        await refreshRoom(hasLoaded);
-        hasLoaded = true;
+        await refreshRoom(roomLoaded.current);
+        roomLoaded.current = true;
       } finally {
         cycleRunning = false;
         if (!stopped && isVisible()) timer = window.setTimeout(() => void refreshAfterCompletion(), refreshInterval);
@@ -568,7 +571,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     else void roomRef.current?.requestFullscreen?.()?.catch(() => undefined);
   }
 
-  if (loading) return <div className="grid min-h-96 place-items-center font-sans"><p role="status" className="m-0 text-q-ui font-bold text-q-text-2">جارٍ تجهيز غرفة الاجتماع…</p></div>;
+  if (loading && !session) return <div className="grid min-h-96 place-items-center font-sans"><p role="status" className="m-0 text-q-ui font-bold text-q-text-2">جارٍ تجهيز غرفة الاجتماع…</p></div>;
   if (!session) return <div className="flex flex-col items-start gap-3 font-sans"><InlineMessage tone="error">{loadError ?? "تعذر تحميل بيانات الجلسة. أعد المحاولة من صفحة الاجتماعات."}</InlineMessage><Button variant="secondary" onClick={() => void load()}>إعادة المحاولة</Button></div>;
 
   const operator = session.viewer.can_operate_attendance;

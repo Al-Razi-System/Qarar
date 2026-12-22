@@ -115,6 +115,7 @@ export function UsersTable({
   const serverPageSignatureRef = useRef(JSON.stringify({ users, total }));
   const previousQueryRef = useRef(query);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<{
     user: ManagedUser;
     action: UserAction;
@@ -132,11 +133,17 @@ export function UsersTable({
 
   useEffect(() => {
     const close = () => setOpenMenu(null);
+    // Scrolling the menu's own list must not close it (it has its own scrollbar on short screens);
+    // scrolling the page moves its anchor away, so that still closes it.
+    const closeOnPageScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      close();
+    };
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, []);
 
@@ -189,7 +196,8 @@ export function UsersTable({
     setOpenMenu({
       user,
       x: Math.max(12, rect.left - 238),
-      y: Math.min(window.innerHeight - 330, rect.bottom + 8),
+      // Open below the button when the menu fits, otherwise above it, so it is not cut off at the bottom.
+      y: rect.bottom + 8 + 330 <= window.innerHeight ? rect.bottom + 8 : Math.max(12, rect.top - 8 - 330),
     });
   }
 
@@ -430,6 +438,7 @@ export function UsersTable({
             className="fixed inset-0 z-30 cursor-default"
           />
           <div
+            ref={menuRef}
             role="menu"
             aria-label="إجراءات الحساب"
             className="fixed z-40 w-60 overflow-y-auto rounded-q-card border border-q-border bg-q-surface p-2 shadow-sm"

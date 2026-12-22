@@ -198,6 +198,35 @@ describe("LiveMeetingRoom polling", () => {
     view.unmount();
   });
 
+  it("keeps the room and any open window when the refresh pace changes (a vote closes), instead of reloading it in full", async () => {
+    vi.useFakeTimers();
+    let reads = 0;
+    const base = { viewer: { user_id: "chair", full_name_ar: "الرئيس", mode: "chair", can_manage_session: true, can_manage_voting: true }, meeting: { id: "m", title_ar: "اجتماع", status: "in_progress", attendance_locked: true }, attendance: [], my_attendance: null, quorum: { quorum_status: "met" } };
+    liveMeetingRpc.mockImplementation(async (contract: string, params?: unknown) => {
+      if (contract === "get_meeting_room_snapshot_v2") {
+        reads += 1;
+        // The third read is the one the pace change starts: leave it pending, so a full reload would stay on screen.
+        if (reads >= 3) return new Promise(() => undefined);
+      }
+      return snapshotOf(async (name: string) => {
+        if (name === "get_meeting_session_detail") return { ...base, open_voting_rounds: reads === 1 ? [{ id: "r" }] : [] };
+        if (name === "get_meeting_detail") return { agenda_items: [{ id: "a", agenda_order: 1, agenda_status: "discussed", topic: { id: "t", title_ar: "الخطة" } }] };
+        if (name === "list_meeting_item_timers_v2") return { server_now: new Date().toISOString(), timers: [] };
+        if (name === "list_meeting_referrals_v2") return { referrals: [], destinations: [] };
+        if (name === "list_meeting_assignments_v2") return { assignments: [], viewer: {}, options: null };
+        if (name === "list_meeting_member_profiles_v2") return { members: [], mobile_visible: false };
+        return [];
+      })(contract, params);
+    });
+    const view = render(<LiveMeetingRoom meetingId="m" />);
+    for (let step = 0; step < 20 && screen.queryByText(/جارٍ تجهيز غرفة الاجتماع/); step += 1) await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    expect(screen.queryByText(/جارٍ تجهيز غرفة الاجتماع/)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText(/جارٍ تجهيز غرفة الاجتماع/)).not.toBeInTheDocument();
+    view.unmount();
+  });
+
   async function renderOpening(agendaStatus: string) {
     vi.useFakeTimers();
     const calls: Array<{ contract: string; params: unknown }> = [];
