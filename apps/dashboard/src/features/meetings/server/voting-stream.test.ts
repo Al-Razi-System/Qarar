@@ -12,6 +12,14 @@ describe("voting stream privacy and lifecycle", () => {
     expect(result.rounds[0].participation?.[0].has_voted).toBe(true);
     expect(votingSnapshot([{ id: "r", agenda_item_id: "a", status: "closed", approve_count: 3 }], []).rounds[0].approve_count).toBe(3);
   });
+  it("keeps a chair's unanimous declaration on a closed round, so the room shows «موافقة بالإجماع» and not 0 / 0 / 0", () => {
+    const closed = votingSnapshot([{ id: "r", agenda_item_id: "a", status: "closed", result: "approved", approve_count: 0, reject_count: 0, abstain_count: 0,
+      resolution_method: "chair_unanimous", unanimity_reason: "أجمع جميع الحاضرين على هذا القرار: الموافقة", unanimity_present_count: 8,
+      unanimity_declared_at: "2026-12-22T08:39:55Z", unanimity_declared_by_name_ar: "عبدالفتاح القرص" }], []).rounds[0];
+    expect(closed).toMatchObject({ resolution_method: "chair_unanimous", unanimity_present_count: 8, unanimity_reason: "أجمع جميع الحاضرين على هذا القرار: الموافقة", unanimity_declared_by_name_ar: "عبدالفتاح القرص" });
+    const open = votingSnapshot([{ id: "r", agenda_item_id: "a", status: "open", resolution_method: "member_vote", unanimity_reason: "x" }], []).rounds[0];
+    expect(open).not.toHaveProperty("unanimity_reason");
+  });
   it("wakes two readers of the same round immediately, not a foreign meeting", async () => {
     let count = 0;
     const controllers = [new AbortController(), new AbortController(), new AbortController()];

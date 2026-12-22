@@ -9,7 +9,11 @@ export function votingSnapshot(rounds: VotingRound[], votes: MyVote[], roomRevis
       result: round.status === "closed" ? round.result : undefined, eligible_voter_count: round.eligible_voter_count,
       votes_cast_count: round.votes_cast_count, closed_at: round.closed_at,
       participation: round.participation?.map(person => ({ user_id: person.user_id, full_name_ar: person.full_name_ar, has_voted: person.has_voted })),
-      ...(round.status === "closed" ? { approve_count: round.approve_count, reject_count: round.reject_count, abstain_count: round.abstain_count, tie_break_applied: round.tie_break_applied } : {}),
+      // A closed round keeps how it was decided: a chair's unanimous declaration has no member counts, and without
+      // these fields the room would show it as 0 / 0 / 0 (graduate council, 22 December 2026).
+      ...(round.status === "closed" ? { approve_count: round.approve_count, reject_count: round.reject_count, abstain_count: round.abstain_count, tie_break_applied: round.tie_break_applied,
+        resolution_method: round.resolution_method, unanimity_reason: round.unanimity_reason, unanimity_present_count: round.unanimity_present_count,
+        unanimity_declared_at: round.unanimity_declared_at, unanimity_declared_by_name_ar: round.unanimity_declared_by_name_ar } : {}),
     })),
     votes: votes.map(vote => ({ voting_round_id: vote.voting_round_id, title_ar: vote.title_ar, has_voted: vote.has_voted })),
     ...(roomRevision ? { room_revision: roomRevision } : {}),
