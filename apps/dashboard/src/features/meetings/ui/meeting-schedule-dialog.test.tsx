@@ -33,7 +33,7 @@ it("refuses an end that is not after the start before sending anything", async (
   render(<MeetingScheduleDialog meeting={planned as never} onClose={vi.fn()} onSaved={vi.fn()}/>);
   fill("2026-10-12", "12:59", "12:59");
   fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
-  expect(await screen.findByText("يجب أن يكون وقت النهاية بعد وقت البداية.")).toBeVisible();
+  expect(await screen.findByText(/يجب أن يكون وقت النهاية بعد وقت البداية/)).toBeVisible();
   expect(rpc).not.toHaveBeenCalled();
 });
 
@@ -94,4 +94,17 @@ it("takes the meeting's current version on a conflict and keeps what the chair t
   fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(rpc).toHaveBeenLastCalledWith("reschedule_meeting_session_v2", expect.objectContaining({ p_expected_updated_at: "2026-10-02T09:00:00Z" }));
+});
+
+it("explains a midnight end typed for noon and fixes it in one click", async () => {
+  rpc.mockResolvedValue({ ...planned, scheduled_date: "2026-10-12" });
+  render(<MeetingScheduleDialog meeting={planned as never} onClose={vi.fn()} onSaved={vi.fn()}/>);
+  fill("2026-10-12", "10:00", "00:00");
+  expect(screen.getByText("12:00 منتصف الليل")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "حفظ الموعد والمكان" }));
+  expect(await screen.findByText(/وقت النهاية 12:00 منتصف الليل قبل وقت البداية 10:00 صباحاً/)).toBeVisible();
+  expect(rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "اجعلها 12:00 ظهراً" }));
+  expect(screen.getByLabelText("وقت النهاية")).toHaveValue("12:00");
+  expect(screen.getByText("12:00 ظهراً")).toBeVisible();
 });

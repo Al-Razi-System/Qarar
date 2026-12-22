@@ -26,6 +26,25 @@ function plannedLabel(meeting: MeetingDetail) {
   return meeting.planned_date ? `يوم الدورة المخطط: ${dayMonth(meeting.planned_date)}` : null;
 }
 
+/** "10:00 صباحاً", "12:00 ظهراً", "12:00 منتصف الليل": the browser's ص/م picker is easy to get wrong, so the time is said in words. */
+export function clockWords(value: string) {
+  const [h, m] = value.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return "";
+  const minutes = String(m).padStart(2, "0");
+  if (h === 0) return `12:${minutes} منتصف الليل`;
+  if (h < 12) return `${h}:${minutes} صباحاً`;
+  if (h === 12) return `12:${minutes} ظهراً`;
+  return `${h - 12}:${minutes} مساءً`;
+}
+
+/** An end before the start that becomes a valid end twelve hours later — almost always «ص» chosen for «م». */
+function likelyNoonFix(start: string, end: string) {
+  const [h, m] = end.split(":").map(Number);
+  if (Number.isNaN(h) || h >= 12) return null;
+  const later = `${String(h + 12).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  return later > start ? later : null;
+}
+
 function offPlan(meeting: MeetingDetail, date: string) {
   if (!date) return false;
   if (meeting.planned_window_start && meeting.planned_window_end) return date < meeting.planned_window_start || date > meeting.planned_window_end;
@@ -46,6 +65,7 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
   const [details, setDetails] = useState(meeting.location_details ?? "");
   const [reason, setReason] = useState(meeting.schedule_exception_reason ?? "");
   const [problem, setProblem] = useState<string | null>(null);
+  const [endFix, setEndFix] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // The meeting's version this save is checked against. Adding an agenda item changes the meeting, so
   // the page's copy can be older than the meeting by the time the chair saves; on a conflict the dialog
@@ -60,7 +80,12 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
   async function save() {
     if (sending.current) return;
     if (!date || !start || !end) { setProblem("حدد التاريخ ووقتي البداية والنهاية."); return; }
-    if (end <= start) { setProblem("يجب أن يكون وقت النهاية بعد وقت البداية."); return; }
+    if (end <= start) {
+      const fix = likelyNoonFix(start, end);
+      setEndFix(fix);
+      setProblem(`وقت النهاية ${clockWords(end)} قبل وقت البداية ${clockWords(start)}؛ يجب أن يكون وقت النهاية بعد وقت البداية.${fix ? " ربما اخترت «ص» بدل «م»." : ""}`);
+      return;
+    }
     if (lastDay && date > lastDay) { setProblem(`يقع هذا اليوم في دورة الاجتماع التالية؛ اختر يومًا حتى ${dayLabel(lastDay)}.`); return; }
     if (outside && reason.trim().length < 5) { setProblem("reason"); return; }
     sending.current = true; setPending(true); setProblem(null);
@@ -89,6 +114,7 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
   return <Dialog title="موعد الجلسة ومكانها" description="يحدد يوم انعقاد هذه الجلسة ووقتها ومكانها. النصاب ونوع الاجتماع من إعدادات المجلس." onClose={onClose} closeDisabled={pending}
     footer={<>
       {problem && problem !== "reason" && <InlineMessage tone="error" className="w-full">{problem}</InlineMessage>}
+      {problem && endFix && <Button variant="secondary" onClick={() => { setEnd(endFix); setEndFix(null); setProblem(null); }}>{`اجعلها ${clockWords(endFix)}`}</Button>}
       <Button variant="secondary" disabled={pending} onClick={onClose}>إلغاء</Button>
       <Button pending={pending} pendingLabel="جارٍ حفظ الموعد…" onClick={() => void save()}>حفظ الموعد والمكان</Button>
     </>}>
@@ -96,8 +122,8 @@ export function MeetingScheduleDialog({ meeting, onClose, onSaved }: { meeting: 
       {planned && <p className="m-0 rounded-q-control bg-q-surface-2 px-3 py-2 text-q-caption text-q-text-2">{planned}{lastDay && <> · آخر يوم يمكن الانعقاد فيه: {dayLabel(lastDay)}</>}</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         <label className={label}>تاريخ الانعقاد<input type="date" required value={date} max={lastDay ?? undefined} onChange={(event) => { setDate(event.target.value); setProblem(null); }} className={field}/></label>
-        <label className={label}>وقت البداية<input type="time" required value={start} onChange={(event) => { setStart(event.target.value); setProblem(null); }} className={field}/></label>
-        <label className={label}>وقت النهاية<input type="time" required value={end} onChange={(event) => { setEnd(event.target.value); setProblem(null); }} className={field}/></label>
+        <div><label className={label}>وقت البداية<input type="time" required value={start} onChange={(event) => { setStart(event.target.value); setProblem(null); setEndFix(null); }} className={field}/></label>{start && <span className="mt-1 block text-q-caption text-q-text-2">{clockWords(start)}</span>}</div>
+        <div><label className={label}>وقت النهاية<input type="time" required value={end} onChange={(event) => { setEnd(event.target.value); setProblem(null); setEndFix(null); }} className={field}/></label>{end && <span className="mt-1 block text-q-caption text-q-text-2">{clockWords(end)}</span>}</div>
       </div>
       {outside && <Card className="grid gap-3 rounded-q-card border border-q-warning bg-q-warning-soft p-3">
         <p className="m-0 text-q-ui font-bold text-q-warning">هذا اليوم خارج أسبوع الدورة المخطط. سيُحفظ مع سبب الانعقاد فيه ويظهر في تفاصيل الاجتماع.</p>
