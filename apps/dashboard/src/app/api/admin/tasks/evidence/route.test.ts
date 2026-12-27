@@ -2,13 +2,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+const { scan } = vi.hoisted(() => ({ scan: vi.fn(async () => ({ state: "clean" })) }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "token" }) }) }));
 vi.mock("@/shared/api/qarar-server", () => ({
   qararRpcV2: rpc,
   getQararEnv: async () => ({ SUPABASE_URL: "http://storage.test", SERVICE_ROLE_KEY: "private-key" }),
 }));
 vi.mock("@/shared/security/request-guards", () => ({ rejectUntrustedMutation: () => null }));
-vi.mock("@/shared/security/upload-malware-scan", () => ({ scanUploadForMalware: async () => ({ state: "clean" }) }));
+vi.mock("@/shared/security/upload-malware-scan", async (importOriginal) => ({ ...await importOriginal<typeof import("@/shared/security/upload-malware-scan")>(), scanUploadForMalware: scan }));
 import { DELETE, GET, POST } from "./route";
 
 const taskId = "7b000000-0000-0000-0000-000000000001";

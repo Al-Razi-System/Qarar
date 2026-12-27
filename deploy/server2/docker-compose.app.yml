@@ -31,7 +31,7 @@ services:
       QARAR_UPLOAD_SCAN_MAX_BYTES: 26214400
       QARAR_UPLOAD_SCAN_PORT: 3310
       QARAR_UPLOAD_SCAN_REQUIRED: "true"
-      QARAR_UPLOAD_SCAN_TIMEOUT_MS: 30000
+      QARAR_UPLOAD_SCAN_TIMEOUT_MS: 55000
     ports:
       - "127.0.0.1:${QARAR_DASHBOARD_PORT:-3100}:3000"
     networks: [supabase, openwa, upload_scanner]
@@ -88,17 +88,21 @@ services:
       CLAMD_CONF_TCPAddr: "0.0.0.0"
       CLAMD_CONF_TCPSocket: "3310"
       CLAMD_CONF_StreamMaxLength: 26214400
-      CLAMD_CONF_MaxFileSize: 26214400
-      CLAMD_CONF_MaxScanSize: 26214400
+      # An upload is at most 25 MB (StreamMaxLength), but a PDF or DOCX unpacks to far more. These limit the unpacked
+      # content; past any of them AlertExceedsMax refuses the file, so nothing is stored half-scanned.
+      CLAMD_CONF_MaxFileSize: 104857600
+      CLAMD_CONF_MaxScanSize: 419430400
+      CLAMD_CONF_MaxScanTime: 45000
+      CLAMD_CONF_MaxThreads: "4"
       CLAMD_CONF_AlertExceedsMax: "yes"
-      CLAMD_CONF_MaxRecursion: "10"
-      CLAMD_CONF_MaxFiles: "1000"
+      CLAMD_CONF_MaxRecursion: "17"
+      CLAMD_CONF_MaxFiles: "10000"
       CLAMD_CONF_ReadTimeout: "15"
       CLAMD_CONF_CommandReadTimeout: "5"
     networks: [upload_scanner]
     volumes:
       - clamav_db:/var/lib/clamav
-    mem_limit: 1536m
+    mem_limit: 2g
     restart: unless-stopped
     logging: *logs
 

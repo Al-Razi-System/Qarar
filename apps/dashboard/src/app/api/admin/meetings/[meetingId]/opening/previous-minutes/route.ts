@@ -10,7 +10,7 @@ import {
   inspectMultipartRequestSize,
   MAX_UPLOAD_BYTES,
 } from "@/shared/security/upload-security";
-import { scanUploadForMalware } from "@/shared/security/upload-malware-scan";
+import { scanUploadForMalware, uploadScanRefusal } from "@/shared/security/upload-malware-scan";
 import { rejectUntrustedMutation } from "@/shared/security/request-guards";
 
 export const runtime = "nodejs";
@@ -62,8 +62,8 @@ export async function POST(request: Request, context: Context) {
   const mimeType = await detectAllowedUploadMime(file);
   if (!mimeType) return failure("الملفات المسموحة: PDF أو PNG أو JPEG أو DOCX أصلية.", 415);
   const malwareScan = await scanUploadForMalware(file);
-  if (malwareScan.state === "infected") return failure("رُفض الملف لأسباب أمنية.", 422);
-  if (malwareScan.state === "unavailable") return failure("فحص أمان الملفات غير متاح حالياً. لم يُخزّن الملف.", 503);
+  const refusal = uploadScanRefusal(malwareScan, file.name);
+  if (refusal) return failure(refusal.message, refusal.status);
 
   const path = `previous-minutes/${meetingId}/${randomUUID()}${extensionForUploadMime(mimeType)}`;
   const put = await storage(path, { method: "POST", headers: { "Content-Type": mimeType, "x-upsert": "false" }, body: await file.arrayBuffer() });

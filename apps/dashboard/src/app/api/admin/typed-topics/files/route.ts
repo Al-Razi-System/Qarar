@@ -3,7 +3,7 @@ import { getQararEnv, qararRpc, qararRpcV2, requireQararSession } from "@/shared
 import { MEETING_DOWNLOAD_WITHHELD } from "@/shared/security/meeting-downloads";
 import { getDashboardOrigin, rejectUntrustedMutation } from "@/shared/security/request-guards";
 import { detectAllowedUploadMime, extensionForUploadMime, inspectMultipartRequestSize, MAX_UPLOAD_BYTES } from "@/shared/security/upload-security";
-import { scanUploadForMalware } from "@/shared/security/upload-malware-scan";
+import { scanUploadForMalware, uploadScanRefusal } from "@/shared/security/upload-malware-scan";
 import { safeAdminError } from "@/shared/security/admin-error";
 export const runtime="nodejs";
 type Envelope<T>={ok:boolean;data:T;message_ar?:string;error_code?:string;trace_id:string};
@@ -21,8 +21,8 @@ export async function POST(request:Request){
   // Replay a confirmed receipt without another storage write (including a lost
   // upload response). The final command verifies all receipts transactionally.
   if(prepared.data.files.some(f=>f.id===fileId))return NextResponse.json({data:{id:fileId,idempotent_replay:true}});
-  const mime=await detectAllowedUploadMime(file);if(!mime)return NextResponse.json({error:{message:"الملفات المسموحة: PDF وPNG وJPEG وDOCX أصلية."}},{status:415});
-  const scan=await scanUploadForMalware(file);if(scan.state==="infected"||scan.state==="unavailable")return NextResponse.json({error:{message:scan.state==="infected"?"رُفض الملف لأسباب أمنية.":"فحص أمان الملفات غير متاح؛ لم يُخزن الملف."}},{status:scan.state==="infected"?422:503});
+  const mime=await detectAllowedUploadMime(file);if(!mime)return NextResponse.json({error:{message:`الملف «${file.name.slice(0,200)}» غير مسموح؛ الملفات المسموحة: PDF وPNG وJPEG وDOCX أصلية.`}},{status:415});
+  const refusal=uploadScanRefusal(await scanUploadForMalware(file),file.name);if(refusal)return NextResponse.json({error:{message:refusal.message}},{status:refusal.status});
   const env=await getQararEnv(),origin=getDashboardOrigin();if(!env.SERVICE_ROLE_KEY||!origin)throw new Error("Storage configuration missing");
   const path=`topic-preparations/${submissionId}/${fileId}${extensionForUploadMime(mime)}`;
   const stored=await fetch(`${env.SUPABASE_URL}/storage/v1/object/qarar-evidence/${path}`,{method:"POST",headers:{apikey:env.SERVICE_ROLE_KEY,Authorization:`Bearer ${env.SERVICE_ROLE_KEY}`,"Content-Type":mime,"x-upsert":"false"},body:await file.arrayBuffer()});

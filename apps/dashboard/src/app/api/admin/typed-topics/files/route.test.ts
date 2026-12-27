@@ -1,7 +1,8 @@
 import {afterEach,expect,it,vi} from "vitest";
 const {rpc,session}=vi.hoisted(()=>({rpc:vi.fn(),session:vi.fn()}));
+const { scan } = vi.hoisted(() => ({ scan: vi.fn(async () => ({ state: "clean" })) }));
 vi.mock("@/shared/api/qarar-server",()=>({qararRpc:rpc,qararRpcV2:rpc,requireQararSession:session,getQararEnv:async()=>({SUPABASE_URL:"http://storage.test",SERVICE_ROLE_KEY:"private-key"})}));
-vi.mock("@/shared/security/upload-malware-scan",()=>({scanUploadForMalware:async()=>({state:"clean"})}));
+vi.mock("@/shared/security/upload-malware-scan", async (importOriginal) => ({ ...await importOriginal<typeof import("@/shared/security/upload-malware-scan")>(), scanUploadForMalware: scan }));
 vi.mock("@/shared/security/upload-security",async importOriginal=>({...await importOriginal<typeof import("@/shared/security/upload-security")>(),inspectMultipartRequestSize:async()=>"ok"}));
 import {DELETE,GET,POST} from "./route";
 afterEach(()=>{vi.clearAllMocks();vi.unstubAllGlobals();vi.unstubAllEnvs();});
@@ -61,4 +62,11 @@ it("refuses a download through the meeting when the chair withheld it, and still
 it("refuses an inline request that would fall back to a download when the chair withheld it",async()=>{
  rpc.mockResolvedValue([{id,file_url:`https://example.test/api/admin/typed-topics/files?submissionId=${id}&fileId=${id}`,mime_type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",download_allowed:false}]);const fetchMock=vi.fn();vi.stubGlobal("fetch",fetchMock);
  expect((await GET(new Request(`http://localhost/api/admin/typed-topics/files?submissionId=${id}&fileId=${id}&meetingId=${id}&disposition=inline`))).status).toBe(403);expect(fetchMock).not.toHaveBeenCalled();
+});
+it.each([["infected",422,"لأسباب أمنية"],["limits_exceeded",422,"ولم يُرصد فيه فيروس"],["unavailable",503,"غير متاح"],["a_state_added_later",503,"غير متاح"]])("stores nothing when the scan ends as %s, and names the refused file",async(state,status,text)=>{
+ scan.mockResolvedValueOnce({state});rpc.mockResolvedValueOnce({ok:true,data:{files:[]}});const fetchMock=vi.fn();vi.stubGlobal("fetch",fetchMock);
+ const form=new FormData();form.set("file",new File(["%PDF-1.4 content"],"تقرير المتابعة.pdf",{type:"application/pdf"}));form.set("submissionId",id);form.set("fileId",id);form.set("input","{}");
+ const request=new Request("http://localhost/api/admin/typed-topics/files",{method:"POST",body:form});vi.spyOn(request,"formData").mockResolvedValue(form);
+ const response=await POST(request);expect(response.status).toBe(status);
+ const message=(await response.json()).error.message;expect(message).toContain(text);expect(message).toContain("«تقرير المتابعة.pdf»");expect(fetchMock).not.toHaveBeenCalled();
 });

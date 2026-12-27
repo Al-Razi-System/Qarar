@@ -96,11 +96,15 @@ services:
       CLAMD_CONF_TCPAddr: "0.0.0.0"
       CLAMD_CONF_TCPSocket: "3310"
       CLAMD_CONF_StreamMaxLength: ${QARAR_UPLOAD_SCAN_MAX_BYTES}
-      CLAMD_CONF_MaxFileSize: ${QARAR_UPLOAD_SCAN_MAX_BYTES}
-      CLAMD_CONF_MaxScanSize: ${QARAR_UPLOAD_SCAN_MAX_BYTES}
+      # An upload is at most 25 MB (StreamMaxLength), but a PDF or DOCX unpacks to far more. These limit the unpacked
+      # content; past any of them AlertExceedsMax refuses the file, so nothing is stored half-scanned.
+      CLAMD_CONF_MaxFileSize: 104857600
+      CLAMD_CONF_MaxScanSize: 419430400
+      CLAMD_CONF_MaxScanTime: 45000
+      CLAMD_CONF_MaxThreads: "4"
       CLAMD_CONF_AlertExceedsMax: "yes"
-      CLAMD_CONF_MaxRecursion: "10"
-      CLAMD_CONF_MaxFiles: "1000"
+      CLAMD_CONF_MaxRecursion: "17"
+      CLAMD_CONF_MaxFiles: "10000"
       CLAMD_CONF_ReadTimeout: "15"
       CLAMD_CONF_CommandReadTimeout: "5"
       CLAMD_CONF_SendBufTimeout: "200"
@@ -111,7 +115,7 @@ services:
       # network is intentionally separate from the application default network.
       - clamav-updates
     tmpfs:
-      - /tmp:size=64m,noexec,nosuid
+      - /tmp:size=512m,noexec,nosuid
       - /run/clamav:size=8m,noexec,nosuid
       - /var/run/clamav:size=8m,noexec,nosuid
       - /var/log/clamav:size=16m,noexec,nosuid

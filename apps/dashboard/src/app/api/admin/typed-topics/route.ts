@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { qararRpcV2, requireQararSession } from "@/shared/api/qarar-server";
+import { getQararEnv, qararRpcV2, requireQararSession } from "@/shared/api/qarar-server";
 import { readJsonObject } from "@/shared/security/json-body";
 import { rejectUntrustedMutation } from "@/shared/security/request-guards";
 type Envelope = { ok: boolean; data?: unknown; error_code?: string; message_ar?: string; trace_id: string };
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   try {
     await requireQararSession(); const query = new URL(request.url).searchParams;
     const unit = query.get("unitId"), version = query.get("versionId"), draft = query.get("draftId");
+    if (query.has("drafts")) return reply(await qararRpcV2<Envelope>("list_my_typed_submission_drafts_v2", {}));
     if (draft !== null) {
       if (!uuid(draft)) return NextResponse.json({ error: { message: "معرّف المسودة غير صالح." } }, { status: 400 });
       return reply(await qararRpcV2<Envelope>("get_my_typed_submission_draft_v2", { p_request_id: draft }));
@@ -51,5 +52,23 @@ export async function POST(request: Request) {
     if (parsed.value.action === "save_draft") return reply(await qararRpcV2<Envelope>("save_typed_submission_draft_v2",{p_request_id:requestId,p_input:input}));
     if (parsed.value.action === "prepare") return reply(await qararRpcV2<Envelope>("prepare_typed_submission_v2",{p_request_id:requestId,p_input:input}));
     return reply(await qararRpcV2<Envelope>("create_topic_from_type_v2", { p_title_ar: title.trim(), p_description: description.trim(), p_topic_type_version_id: versionId, p_current_unit_id: unitId, p_client_request_id: requestId }));
+  } catch (error) { return failure(error); }
+}
+/** Deletes the caller's own unsubmitted draft, then the objects its files pointed to. */
+export async function DELETE(request: Request) {
+  const origin = rejectUntrustedMutation(request); if (origin) return origin;
+  try {
+    await requireQararSession();
+    const id = new URL(request.url).searchParams.get("draftId");
+    if (!uuid(id)) return NextResponse.json({ error: { message: "معرّف المسودة غير صالح." } }, { status: 400 });
+    const removed = await qararRpcV2<Envelope & { data?: { request_id: string; paths: string[] } }>("delete_my_typed_submission_draft_v2", { p_request_id: id });
+    if (!removed.ok || !removed.data) return reply(removed);
+    if (removed.data.paths.length) {
+      // The draft is already gone: a storage failure leaves an unreachable private object, logged for cleanup.
+      const env = await getQararEnv();
+      const results = await Promise.allSettled(removed.data.paths.map(path => fetch(`${env.SUPABASE_URL}/storage/v1/object/qarar-evidence/${path}`, { method: "DELETE", headers: { apikey: env.SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SERVICE_ROLE_KEY}` } })));
+      results.forEach((result, index) => { if (result.status === "rejected" || (!result.value.ok && result.value.status !== 404)) console.error("typed-topic-draft cleanup", { draftId: id, path: removed.data?.paths[index], cause: result.status === "rejected" ? result.reason : result.value.status }); });
+    }
+    return NextResponse.json({ data: { request_id: removed.data.request_id } });
   } catch (error) { return failure(error); }
 }

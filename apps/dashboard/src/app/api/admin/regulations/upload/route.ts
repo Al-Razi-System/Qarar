@@ -9,7 +9,7 @@ import {
   inspectMultipartRequestSize,
   MAX_UPLOAD_BYTES,
 } from "@/shared/security/upload-security";
-import { scanUploadForMalware } from "@/shared/security/upload-malware-scan";
+import { scanUploadForMalware, uploadScanRefusal } from "@/shared/security/upload-malware-scan";
 import { getDashboardOrigin, rejectUntrustedMutation } from "@/shared/security/request-guards";
 
 export const runtime = "nodejs";
@@ -49,8 +49,8 @@ export async function POST(request: Request) {
   const mimeType = await detectAllowedUploadMime(file);
   if (!mimeType) return NextResponse.json({ error: { message: "نوع الملف غير مسموح. استخدم PDF أو PNG أو JPEG أو DOCX أصلية." } }, { status: 415 });
   const malwareScan = await scanUploadForMalware(file);
-  if (malwareScan.state === "infected") return NextResponse.json({ error: { message: "رُفض الملف لأسباب أمنية." } }, { status: 422 });
-  if (malwareScan.state === "unavailable") return NextResponse.json({ error: { message: "فحص أمان الملفات غير متاح حاليًا. لم يُخزّن الملف." } }, { status: 503 });
+  const refusal = uploadScanRefusal(malwareScan, file.name);
+  if (refusal) return NextResponse.json({ error: { message: refusal.message } }, { status: refusal.status });
   if (target === "version" && !versionId || target === "item" && !itemId) return NextResponse.json({ error: { message: "حدد موضع إرفاق الملف." } }, { status: 400 });
 
   const origin = getDashboardOrigin();

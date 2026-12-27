@@ -369,7 +369,7 @@ for (const [key, minimum, maximum] of [
   ["QARAR_OUTBOX_WEBHOOK_TIMEOUT_MS", 1000, 30000],
   ["QARAR_OUTBOX_BATCH_SIZE", 1, 25],
   ["QARAR_OUTBOX_LEASE_SECONDS", 60, 3600],
-  ["QARAR_UPLOAD_SCAN_TIMEOUT_MS", 1000, 30000],
+  ["QARAR_UPLOAD_SCAN_TIMEOUT_MS", 1000, 60000],
 ]) {
   const value = Number(env[key]);
   if (!Number.isInteger(value) || value < minimum || value > maximum) {
