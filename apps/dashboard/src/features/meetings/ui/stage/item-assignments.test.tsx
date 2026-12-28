@@ -184,4 +184,21 @@ describe("ItemAssignments", () => {
     await userEvent.click(screen.getByRole("button", { name: "إزالة قسم المكتبات" }));
     expect(screen.getByText("أُزيل كل المكلَّفين؛ اختر مكلَّفاً واحداً على الأقل.")).toBeInTheDocument();
   });
+
+  it("keeps the resolved people and the ready button when the room refreshes around the open form", async () => {
+    const answer = { count: 1, blockers: [], targets: [{ target_kind: "unit" as const, target_unit_id: "g1", resolved_user_id: "p1", resolved_user_name_ar: "د. أحمد", resolved_unit_name_ar: "عمادة القبول" }] };
+    const onPreview = vi.fn(async () => answer);
+    const { props, view } = setup({ can_issue: true, can_propose: false }, [], { onPreview });
+    await userEvent.type(screen.getByLabelText("عنوان التكليف"), "تحديث الخطط الدراسية");
+    await userEvent.type(screen.getByLabelText("البحث عن إضافة شخص أو جهة"), "عمادة");
+    await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "عمادة القبول" }));
+    expect(await screen.findByText("د. أحمد")).toBeInTheDocument();
+    const before = onPreview.mock.calls.length;
+    // Every room signal re-renders the parent, which passes a new function for the same question.
+    const later = vi.fn(async () => answer);
+    view.rerender(<ItemAssignments {...props} onPreview={later} />);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(onPreview.mock.calls.length + later.mock.calls.length).toBe(before);
+    expect(screen.getByRole("button", { name: "إصدار التكليف" })).toBeEnabled();
+  });
 });
