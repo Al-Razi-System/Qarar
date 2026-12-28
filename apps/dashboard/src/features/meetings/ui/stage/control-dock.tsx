@@ -48,7 +48,7 @@ export function ControlDock({ item, actions, note, busy, blockers, onAction, onC
     : note ? <span className="inline-flex items-start gap-1.5 text-q-text-2"><CircleCheck size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-q-success" /><span>{note}</span></span> : null;
   return (
     <section
-      aria-label="شريط تحكم رئيس المجلس"
+      aria-label="شريط التحكم في الاجتماع"
       className={cn(
         "bottom-3 z-30 flex min-w-0 shrink-0 flex-col gap-2 rounded-q-card border border-q-border bg-q-surface p-2 font-sans text-q-text shadow-xl sm:gap-3 sm:p-3 @3xl/room:static @3xl/room:shadow-sm @2xl:flex-row @2xl:items-stretch",
         pinned ? "fixed inset-x-3" : "sticky",

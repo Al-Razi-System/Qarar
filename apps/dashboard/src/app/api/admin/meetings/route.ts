@@ -29,7 +29,7 @@ const contracts = new Set([
   "propose_meeting_assignment_v2", "confirm_meeting_assignment_v2", "withdraw_meeting_assignment_v2",
   "propose_meeting_assignment_batch_v2", "confirm_meeting_assignment_batch_v2", "withdraw_meeting_assignment_batch_v2",
   "create_checkin_session", "revoke_checkin_session", "self_check_in",
-  "override_attendance", "verify_attendance", "recalculate_meeting_quorum",
+  "override_attendance", "verify_attendance", "record_meeting_attendance_v2", "recalculate_meeting_quorum",
   "apply_quorum_failure", "get_attendance_history",
   "open_voting_round", "declare_unanimous_decision_v2", "get_voting_round_detail", "get_my_open_votes",
   "cast_vote", "close_voting_round", "cancel_voting_round", "close_voting_round_by_chair_v2", "list_chair_vote_closures_v2",

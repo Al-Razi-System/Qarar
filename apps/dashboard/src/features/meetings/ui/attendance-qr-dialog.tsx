@@ -3,6 +3,7 @@ import { Dialog } from "@/shared/ui/dialog";
 import { Card } from "@/shared/ui/card";
 
 import { Button } from "@/shared/ui/button";
+import { InlineMessage } from "@/shared/ui/inline-message";
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock3, Copy, RefreshCw } from "lucide-react";
@@ -10,15 +11,20 @@ import { QRCodeSVG } from "qrcode.react";
 import type { Attendance } from "../model/live-meeting";
 import { AttendanceVerificationRow } from "./attendance-verification-row";
 
-export function AttendanceQrDialog({ meetingId, token, expiresAt, publicOrigin, attendance, viewerUserId, busy, onVerify, onClose, onRenew }: {
+export function AttendanceQrDialog({ meetingId, token, expiresAt, publicOrigin, attendance, viewerUserId, canRecordSelf, busy, error, onVerify, onVerifyAll, onClose, onRenew }: {
   meetingId: string;
   token: string;
   expiresAt: string;
   publicOrigin?: string;
   attendance: Attendance[];
   viewerUserId: string;
+  /** The chair and the rapporteur record their own attendance too. */
+  canRecordSelf: boolean;
   busy: boolean;
+  error?: string | null;
   onVerify: (record: Attendance, status: "present" | "absent" | "excused") => void;
+  /** Accepts every waiting check-in in one call. */
+  onVerifyAll: (records: Attendance[]) => void;
   onClose: () => void;
   onRenew: () => void;
 }) {
@@ -33,6 +39,8 @@ export function AttendanceQrDialog({ meetingId, token, expiresAt, publicOrigin, 
   const seconds = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000));
   const minutesLabel = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   const pendingClaims = attendance.filter((record) => record.verification_status === "pending_verification");
+
+  const acceptable = pendingClaims.filter((record) => canRecordSelf || record.user_id !== viewerUserId);
 
   useEffect(() => {
     const initial = window.setTimeout(() => setNow(Date.now()), 0);
@@ -67,8 +75,10 @@ export function AttendanceQrDialog({ meetingId, token, expiresAt, publicOrigin, 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div><div className="flex items-center gap-2"><h3 className="text-q-body font-bold text-q-text">طلبات التحقق المباشرة</h3><span className="grid h-6 min-w-6 place-items-center rounded-full bg-q-primary px-1.5 text-q-caption font-bold text-q-on-primary">{pendingClaims.length}</span></div><p className="mt-1 text-q-caption text-q-text-2">تظهر الطلبات الجديدة هنا تلقائياً دون إغلاق نافذة الرمز.</p></div>
           <span className="inline-flex items-center gap-2 rounded-full bg-q-surface px-3 py-2 text-q-caption font-bold text-q-link "><span className="h-2 w-2 animate-pulse rounded-full bg-q-success-soft" />تحديث حي كل 3 ثوانٍ</span>
+          {acceptable.length > 1 && <Button onClick={() => onVerifyAll(acceptable)} disabled={busy}>اعتماد الكل حاضرين ({acceptable.length})</Button>}
         </div>
-        {pendingClaims.length ? <div className="grid max-h-72 gap-2 overflow-y-auto pl-1 lg:grid-cols-2">{pendingClaims.map((record) => <AttendanceVerificationRow key={record.id} record={record} busy={busy} isSelf={record.user_id === viewerUserId} highlighted onVerify={onVerify} />)}</div> : <Card className="rounded-q-card border border-dashed border-q-primary bg-q-surface/70 px-5 py-8 text-center"><p className="text-q-caption font-bold text-q-text-2">لا توجد طلبات بانتظار التحقق</p><p className="mt-1 text-q-caption text-q-text-2">ستظهر هنا فور مسح أحد المدعوين للرمز وإرسال طلب الحضور.</p></Card>}
+        {error && <InlineMessage tone="error" className="mb-4">{error}</InlineMessage>}
+        {pendingClaims.length ? <div className="grid max-h-72 gap-2 overflow-y-auto pl-1 lg:grid-cols-2">{pendingClaims.map((record) => <AttendanceVerificationRow key={record.id} record={record} busy={busy} isSelf={record.user_id === viewerUserId} canRecordSelf={canRecordSelf} highlighted onVerify={onVerify} />)}</div> : <Card className="rounded-q-card border border-dashed border-q-primary bg-q-surface/70 px-5 py-8 text-center"><p className="text-q-caption font-bold text-q-text-2">لا توجد طلبات بانتظار التحقق</p><p className="mt-1 text-q-caption text-q-text-2">ستظهر هنا فور مسح أحد المدعوين للرمز وإرسال طلب الحضور.</p></Card>}
       </section>
   </Dialog>;
 }

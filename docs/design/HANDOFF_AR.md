@@ -2134,3 +2134,9 @@ SSE القائمة: كل كتابة ناجحة من الغرفة توقظ شاش
 - أي جدول عريض جديد: الغلاف `q-stack`، والجدول `q-stack-table` بحد أدنى لا يتجاوز 960 بكسل، و`data-label` لكل خلية عدا الأولى؛ وزر الإجراءات `q-stack-action`. يحرسها `shared/ui/responsive-layout.test.tsx`.
 - التبويبات تلتف ولا تُخفى خلف تمرير جانبي. القياس عند الطلب: `e2e/layout-audit.spec.ts` بخمسة مقاسات.
 - **التفاصيل:** `docs/engineering/impact/RESPONSIVE_LAYOUT_20261228_AR.md`.
+
+## 28 ديسمبر: التحضير الجماعي وتحكم الرئيس والمقرر معاً في الغرفة
+- **التحضير (`features/meetings/ui/chair-attendance-console`):** الجميع «حاضر» مبدئياً، واختيار مباشر لكل عضو، وتحديد عدة أعضاء لتغييرهم معاً، وحفظ واحد أو حفظ مع تثبيت. منطق الاختيارات غير المحفوظة في `features/meetings/model/attendance-roster.ts`.
+- **الغرفة:** شريط التحكم وكل إجراءات الجلسة للرئيس والمقرر. أُلغي «تسليم التحكم»؛ لا تُضف في الواجهة فرقاً بينهما، والمعيار `broadcast.viewer_controls`.
+- **التفاصيل:** `docs/engineering/impact/RAPPORTEUR_FULL_CONTROL_AND_GROUP_ATTENDANCE_20261228_AR.md`.
+- **ينتظر قرار المالك:** أكثر من قرار للموضوع الواحد، ولكل قرار تكاليفه.

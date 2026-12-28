@@ -1,10 +1,9 @@
 -- Broadcasting the chair's screen to the members (product owner, 2026-10-15):
--- one controller at a time, the chair by default; the chair hands control to
--- the rapporteur and takes it back; members follow.
+-- the chair and the rapporteur steer it together (2026-12-28); members follow.
 -- Impact map: docs/engineering/impact/MEETING_BROADCAST_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(24);
+select plan(23);
 
 insert into public.organizations(id,code,name_ar) values
 ('a1000000-0000-0000-0000-000000000001','s100','Broadcast'),
@@ -68,8 +67,6 @@ create function pg_temp.s100_state() returns jsonb language sql as
 $$ select api_v2.get_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081') $$;
 create function pg_temp.s100_revision() returns integer language sql as
 $$ select (pg_temp.s100_state()->>'revision')::integer $$;
-create function pg_temp.s100_handover_audits() returns bigint language sql security definer as
-$$ select count(*) from qarar_audit.audit_logs where action='meetings.broadcast.handover' and entity_id='a1000000-0000-0000-0000-000000000081' $$;
 
 set local role authenticated;
 select pg_temp.s100_as('a1000000-0000-0000-0000-000000000011');
@@ -84,7 +81,7 @@ select api_v1.open_meeting_session('a1000000-0000-0000-0000-000000000081',pg_tem
 select is(pg_temp.s100_state()->>'controller_role','chair','the chair controls the broadcast by default');
 select is(pg_temp.s100_revision(),0,'the default broadcast has revision 0');
 select is((pg_temp.s100_state()->>'viewer_controls')::boolean,true,'the chair is told they control the broadcast');
-select is((pg_temp.s100_state()->>'can_hand_over')::boolean,true,'the chair may hand control to the rapporteur');
+select is((pg_temp.s100_state()->>'can_hand_over')::boolean,false,'no handover is offered: both leaders control');
 
 -- The chair broadcasts an item and a panel.
 select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000092','attachments',0)->>'revision')::integer,1,'the chair broadcasts an item');
@@ -110,24 +107,18 @@ select pg_temp.s100_as('a1000000-0000-0000-0000-000000000015');
 select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',1) $$,
   '42501',null,'a system administrator cannot steer the broadcast');
 
--- The rapporteur steers only once the chair hands over.
+-- The rapporteur steers together with the chair, without any handover (owner decision, 28 December 2026).
 select pg_temp.s100_as('a1000000-0000-0000-0000-000000000012');
-select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',1) $$,
-  '42501',null,'the rapporteur cannot steer while the chair controls');
+select is((pg_temp.s100_state()->>'viewer_controls')::boolean,true,'the rapporteur controls the broadcast without a handover');
+select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',1)->>'revision')::integer,2,'the rapporteur steers the broadcast');
+select is(pg_temp.s100_state()->>'controller_role','rapporteur','the broadcast says the rapporteur changed it last');
 select pg_temp.s100_as('a1000000-0000-0000-0000-000000000011');
-select is(api_v2.hand_over_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','rapporteur',1)->>'controller_role','rapporteur','the chair hands control to the rapporteur');
-select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',2) $$,
-  '42501',null,'the chair no longer steers once control is handed over');
+select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','instructions',1)->>'revision')::integer,2,'asking for what is already shown is not a conflict');
+select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000092','history',2)->>'revision')::integer,3,'the chair keeps steering after the rapporteur did');
+select is(pg_temp.s100_state()->>'controller_role','chair','the broadcast says the chair changed it last');
 select pg_temp.s100_as('a1000000-0000-0000-0000-000000000012');
-select is((pg_temp.s100_state()->>'can_return')::boolean,true,'the rapporteur in control may return it');
-select is((api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','history',2)->>'revision')::integer,3,'the rapporteur steers the broadcast');
-select throws_ok($$ select api_v2.hand_over_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','rapporteur',3) $$,
-  '42501',null,'the rapporteur can only return control to the chair');
-
--- The chair takes control back at any time; each handover is audited.
-select pg_temp.s100_as('a1000000-0000-0000-0000-000000000011');
-select is(api_v2.hand_over_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','chair',3)->>'controller_role','chair','the chair takes control back');
-select is(pg_temp.s100_handover_audits(),2::bigint,'every handover is audited');
+select throws_ok($$ select api_v2.set_meeting_broadcast_v2('a1000000-0000-0000-0000-000000000081','a1000000-0000-0000-0000-000000000091','history',2) $$,
+  'PT409',null,'a stale choice of one leader does not overwrite the other');
 
 -- Another tenant cannot see the meeting.
 select pg_temp.s100_as('a1000000-0000-0000-0000-000000000016');

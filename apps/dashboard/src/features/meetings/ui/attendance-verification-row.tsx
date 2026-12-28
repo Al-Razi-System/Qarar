@@ -9,15 +9,18 @@ import type { Attendance } from "../model/live-meeting";
 const labels: Record<string, string> = { present: "حاضر", absent: "غائب", excused: "معتذر", late: "متأخر", pending: "لم يسجّل" };
 const tones: Record<string, "success" | "danger" | "warning" | "neutral"> = { present: "success", absent: "danger", excused: "warning", late: "warning", pending: "neutral" };
 
-export function AttendanceVerificationRow({ record, busy, isSelf, highlighted = false, onVerify }: {
+export function AttendanceVerificationRow({ record, busy, isSelf, canRecordSelf = false, highlighted = false, onVerify }: {
   record: Attendance;
   busy: boolean;
   isSelf: boolean;
+  /** The chair and the rapporteur record their own attendance too. */
+  canRecordSelf?: boolean;
   highlighted?: boolean;
   onVerify: (record: Attendance, status: "present" | "absent" | "excused") => void;
 }) {
   const initials = nameWords(record.full_name_ar).slice(0, 2).map((part) => part[0]).join("");
-  const actionDisabled = busy || isSelf;
+  const blocked = isSelf && !canRecordSelf;
+  const actionDisabled = busy || blocked;
 
   return (
     <article className={cn("@container rounded-q-card border bg-q-surface p-3 font-sans text-q-text", highlighted ? "border-q-primary" : "border-q-border")}>
@@ -29,13 +32,13 @@ export function AttendanceVerificationRow({ record, busy, isSelf, highlighted = 
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <Badge tone={tones[record.status] ?? "neutral"}>{labels[record.status] ?? "غير محدد"}</Badge>
           {record.check_in_method === "self_qr" && <span className="text-q-caption font-bold text-q-link">عبر رمز الحضور</span>}
-          {isSelf && <Badge tone="info">حسابك · يعتمده الطرف الآخر</Badge>}
+          {isSelf && <Badge tone="info">{canRecordSelf ? "أنت" : "أنت · يعتمده رئيس المجلس أو مقرره"}</Badge>}
         </div>
       </div>
       <div className="grid w-full grid-cols-3 gap-1.5 @md:flex @md:w-auto">
-        <Action label={isSelf ? "لا يمكنك اعتماد حضورك بنفسك" : "اعتماد حاضر"} className="bg-q-success-soft text-q-success" onClick={() => onVerify(record, "present")} disabled={actionDisabled} icon={CheckCircle2} />
-        <Action label={isSelf ? "لا يمكنك تعديل حضورك بنفسك" : "تسجيل معتذر"} className="bg-q-warning-soft text-q-warning" onClick={() => onVerify(record, "excused")} disabled={actionDisabled} icon={Clock} />
-        <Action label={isSelf ? "لا يمكنك تعديل حضورك بنفسك" : "تسجيل غائب"} className="bg-q-danger-soft text-q-danger" onClick={() => onVerify(record, "absent")} disabled={actionDisabled} icon={XCircle} />
+        <Action label={blocked ? "لا يمكنك اعتماد حضورك بنفسك" : "اعتماد حاضر"} className="bg-q-success-soft text-q-success" onClick={() => onVerify(record, "present")} disabled={actionDisabled} icon={CheckCircle2} />
+        <Action label={blocked ? "لا يمكنك تعديل حضورك بنفسك" : "تسجيل معتذر"} className="bg-q-warning-soft text-q-warning" onClick={() => onVerify(record, "excused")} disabled={actionDisabled} icon={Clock} />
+        <Action label={blocked ? "لا يمكنك تعديل حضورك بنفسك" : "تسجيل غائب"} className="bg-q-danger-soft text-q-danger" onClick={() => onVerify(record, "absent")} disabled={actionDisabled} icon={XCircle} />
       </div>
       </div>
     </article>

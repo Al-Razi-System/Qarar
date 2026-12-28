@@ -64,7 +64,7 @@ select ok((select t from draft) like '%هذا وقد أنهى المجلس اج�
 select ok((select t from draft) not like '%رقم القرار في النظام%','the system decision number line is gone');
 select ok((select t from draft) like '%برئاسة الأخ أ.د الرئيس رئيس الجامعة – الرئيس وبحضور الأعضاء%','the opening sentence names the chair with title, job title and council role');
 select ok((select t from draft) not like '%الرئيس الرئيس%','the council role is not repeated');
-select ok((select t from draft) like '%| 1 | أ.د الرئيس | رئيس الجامعة – الرئيس |%' and (select t from draft) like '%| 2 | أ العضو | عضو |%','the chair is listed first with the council capacity, even when attendance was recorded under a member membership');
+select ok((select t from draft) not like '%| أ.د الرئيس |%' and (select t from draft) like '%| 1 | أ العضو | عضو |%','the chair named in the opening line is not listed again among the attendees');
 select ok((select t from draft) like '%وقد استهل الأخ رئيس المجلس الاجتماع%','the opening sentence follows the university wording');
 select * from finish();
 rollback;

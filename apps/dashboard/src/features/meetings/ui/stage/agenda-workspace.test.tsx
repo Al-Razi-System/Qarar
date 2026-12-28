@@ -81,7 +81,7 @@ describe("AgendaWorkspace", () => {
 
   it("gives the chair the next step of the item on screen and asks for a reason before postponing", async () => {
     const { handlers } = setup("chair");
-    const dock = screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" });
+    const dock = screen.getByRole("region", { name: "شريط التحكم في الاجتماع" });
     await userEvent.click(within(dock).getByRole("button", { name: "إنهاء المناقشة والانتقال للتصويت" }));
     expect(handlers.onUpdateDiscussion).toHaveBeenCalledWith(first, "discussed", null);
     await userEvent.click(within(dock).getByRole("button", { name: "خيارات أخرى للبند" }));
@@ -155,7 +155,7 @@ describe("AgendaWorkspace", () => {
 
     it("offers the chair one decision editor in the dock without duplicating it in the topic", async () => {
       const { handlers } = setup("chair", { agenda: [done], rounds: [closed], decisions: [saved] });
-      const dock = screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" });
+      const dock = screen.getByRole("region", { name: "شريط التحكم في الاجتماع" });
       expect(dock).toHaveTextContent("ق-1 · تم إنشاء القرار.");
       expect(within(screen.getByRole("region", { name: "القرار" })).queryByRole("button", { name: "تعديل القرار" })).not.toBeInTheDocument();
       expect(screen.getAllByRole("button", { name: "تعديل القرار" })).toHaveLength(1);
@@ -166,16 +166,16 @@ describe("AgendaWorkspace", () => {
     it("keeps the chair's decision action on the hall screen", () => {
       setup("chair", { agenda: [done], rounds: [closed], decisions: [saved], presenting: true });
       expect(screen.getByRole("region", { name: "القرار" })).toHaveTextContent("اعتماد الخطة كما وردت.");
-      expect(within(screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" })).getByRole("button", { name: "تعديل القرار" })).toBeInTheDocument();
+      expect(within(screen.getByRole("region", { name: "شريط التحكم في الاجتماع" })).getByRole("button", { name: "تعديل القرار" })).toBeInTheDocument();
     });
   });
 
   it("shows no controls to a member or rapporteur, but keeps the chair's next step in presentation", () => {
     const member = setup("member");
-    expect(screen.queryByRole("region", { name: "شريط تحكم رئيس المجلس" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "شريط التحكم في الاجتماع" })).not.toBeInTheDocument();
     member.view.unmount();
     const rapporteur = setup("rapporteur");
-    expect(screen.queryByRole("region", { name: "شريط تحكم رئيس المجلس" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "شريط التحكم في الاجتماع" })).not.toBeInTheDocument();
     rapporteur.view.unmount();
     setup("chair", { presenting: true });
     expect(screen.getByRole("button", { name: "إنهاء المناقشة والانتقال للتصويت" })).toBeInTheDocument();
@@ -262,7 +262,7 @@ const files = [
 
 describe("AgendaWorkspace broadcast", () => {
   it("shows a member the item and panel the chair broadcasts, without letting them choose", () => {
-    setup("member", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+    setup("member", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn() });
     expect(screen.getByRole("status")).toHaveTextContent("تتابع شاشة رئيس المجلس.");
     const topic = screen.getByRole("region", { name: "الموضوع المعروض" });
     expect(within(topic).getByRole("heading", { name: "تشكيل اللجنة" })).toBeInTheDocument();
@@ -274,42 +274,41 @@ describe("AgendaWorkspace broadcast", () => {
 
   it("broadcasts the item the controller opens", async () => {
     const onBroadcast = vi.fn();
-    setup("chair", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast, onHandOver: vi.fn() });
+    setup("chair", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ viewer_controls: true }), onBroadcast });
     await userEvent.click(within(screen.getByRole("navigation", { name: "جدول الأعمال" })).getAllByRole("button")[1]);
     expect(onBroadcast).toHaveBeenCalledWith("a2", "instructions");
   });
 
   it("broadcasts a panel chosen by the controller", async () => {
     const onBroadcast = vi.fn();
-    setup("chair", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a2" }), onBroadcast, onHandOver: vi.fn() });
+    setup("chair", { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a2" }), onBroadcast });
     await userEvent.click(screen.getByRole("radio", { name: "المرفقات (1)" }));
     expect(onBroadcast).toHaveBeenCalledWith("a2", "attachments");
   });
 
-  it("offers each handover only to whoever may make it", async () => {
-    const onHandOver = vi.fn();
-    const { props, view } = setup("chair", { broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver });
-    await userEvent.click(screen.getByRole("button", { name: "تسليم التحكم للمقرر" }));
-    expect(onHandOver).toHaveBeenCalledWith("rapporteur");
-    view.rerender(<AgendaWorkspace {...props} broadcast={broadcastOf({ controller_role: "rapporteur", can_take_back: true })} />);
-    expect(screen.getByRole("status")).toHaveTextContent("تتابع شاشة مقرر المجلس.");
-    await userEvent.click(screen.getByRole("button", { name: "استرجاع التحكم" }));
-    expect(onHandOver).toHaveBeenLastCalledWith("chair");
-    view.rerender(<AgendaWorkspace {...props} session={sessionOf("member")} broadcast={broadcastOf()} />);
-    expect(screen.queryByRole("button", { name: /التحكم/ })).not.toBeInTheDocument();
+  it("gives the chair and the rapporteur the same control, without a handover", async () => {
+    for (const mode of ["chair", "rapporteur"] as const) {
+      const onBroadcast = vi.fn();
+      setup(mode, { agenda: withMaterials, attachments: files, broadcast: broadcastOf({ controller_role: "rapporteur", viewer_controls: true }), onBroadcast });
+      expect(screen.getByRole("status")).toHaveTextContent("يتحكم رئيس المجلس ومقرره في البث معاً");
+      expect(screen.queryByRole("button", { name: /تسليم|استرجاع/ })).not.toBeInTheDocument();
+      await userEvent.click(within(screen.getByRole("navigation", { name: "جدول الأعمال" })).getAllByRole("button")[1]);
+      expect(onBroadcast).toHaveBeenCalledWith("a2", "instructions");
+      cleanup();
+    }
   });
 
   it("moves the broadcast with the council once the item on screen is finished", () => {
     const onBroadcast = vi.fn();
     const decided: AgendaDiscussionItem = { ...first, agenda_status: "discussed", requires_voting: false, discussion_notes: "ملخص كافٍ" };
-    const { props, view } = setup("chair", { agenda: [first, second], broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a1" }), onBroadcast, onHandOver: vi.fn() });
+    const { props, view } = setup("chair", { agenda: [first, second], broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a1" }), onBroadcast });
     expect(onBroadcast).not.toHaveBeenCalled();
     view.rerender(<AgendaWorkspace {...props} agenda={[decided, second]} />);
     expect(onBroadcast).toHaveBeenCalledWith("a2", "instructions");
   });
 
   it("shows why the broadcast could not be changed", () => {
-    setup("chair", { broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), broadcastError: "تغيّر البث من شاشة أخرى، فحُدّثت الشاشة. أعد المحاولة.", onBroadcast: vi.fn(), onHandOver: vi.fn() });
+    setup("chair", { broadcast: broadcastOf({ viewer_controls: true }), broadcastError: "تغيّر البث من شاشة أخرى، فحُدّثت الشاشة. أعد المحاولة.", onBroadcast: vi.fn() });
     expect(screen.getByRole("alert")).toHaveTextContent("تغيّر البث من شاشة أخرى");
   });
 });
@@ -318,7 +317,7 @@ describe("AgendaWorkspace documents", () => {
   const pdf = { id: "f2", topic_id: "t2", agenda_item_id: "a2", file_name: "قائمة اللجنة.pdf", file_url: "https://example.test/api/admin/topics/upload?topicId=t2&path=topics/t2/list.pdf", mime_type: "application/pdf", download_allowed: true, download_revision: 2 };
 
   it("shows a member the file the chair broadcasts, on its page, with nothing to open or turn", () => {
-    setup("member", { agenda: withMaterials, attachments: [pdf], broadcast: broadcastOf({ agenda_item_id: "a2", panel: "attachments", attachment_id: "f2", page: 4 }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+    setup("member", { agenda: withMaterials, attachments: [pdf], broadcast: broadcastOf({ agenda_item_id: "a2", panel: "attachments", attachment_id: "f2", page: 4 }), onBroadcast: vi.fn() });
     const viewer = screen.getByRole("region", { name: "عرض قائمة اللجنة.pdf" });
     expect(within(viewer).getByText(/يعرضه رئيس المجلس على كل الشاشات/)).toBeInTheDocument();
     const frame = viewer.querySelector("iframe");
@@ -331,10 +330,10 @@ describe("AgendaWorkspace documents", () => {
 
   it("lets the controller open, turn and close a file for every screen", async () => {
     const onBroadcastDocument = vi.fn();
-    const { props, view } = setup("chair", { agenda: withMaterials, attachments: [pdf], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true, agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onBroadcastDocument });
+    const { props, view } = setup("chair", { agenda: withMaterials, attachments: [pdf], broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn(), onBroadcastDocument });
     await userEvent.click(screen.getByRole("button", { name: "عرض قائمة اللجنة.pdf" }));
     expect(onBroadcastDocument).toHaveBeenLastCalledWith("f2", 1, "a2");
-    view.rerender(<AgendaWorkspace {...props} broadcast={broadcastOf({ viewer_controls: true, can_hand_over: true, agenda_item_id: "a2", panel: "attachments", attachment_id: "f2", page: 1 })} />);
+    view.rerender(<AgendaWorkspace {...props} broadcast={broadcastOf({ viewer_controls: true, agenda_item_id: "a2", panel: "attachments", attachment_id: "f2", page: 1 })} />);
     await userEvent.click(screen.getByRole("button", { name: "الصفحة التالية" }));
     expect(onBroadcastDocument).toHaveBeenLastCalledWith("f2", 2, "a2");
     await userEvent.click(screen.getByRole("button", { name: "إغلاق الملف" }));
@@ -345,7 +344,7 @@ describe("AgendaWorkspace documents", () => {
     const onChange = vi.fn();
     const withheld = { ...pdf, download_allowed: false, viewer_download_allowed: true, viewer_can_manage_downloads: true };
     const downloads = { pendingItemId: null, errorItemId: null, error: null, onChange };
-    const { props, view } = setup("chair", { agenda: withMaterials, attachments: [withheld], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true, agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn(), onHandOver: vi.fn(), downloads });
+    const { props, view } = setup("chair", { agenda: withMaterials, attachments: [withheld], broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a2", panel: "attachments" }), onBroadcast: vi.fn(), downloads });
     expect(screen.getByRole("link", { name: "تنزيل قائمة اللجنة.pdf" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "فتح تنزيل المرفقات للأعضاء" }));
     await userEvent.click(screen.getByRole("button", { name: "تأكيد فتح التنزيل" }));
@@ -366,7 +365,7 @@ describe("AgendaWorkspace item timer", () => {
   it("keeps the chair's download link while the participant switch remains off", () => {
     setup("chair", { agenda: withMaterials,
       attachments: [{ ...files[0], agenda_item_id: "a2", download_allowed: false, viewer_download_allowed: true }],
-      broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true, agenda_item_id: "a2", panel: "attachments" }),
+      broadcast: broadcastOf({ viewer_controls: true, agenda_item_id: "a2", panel: "attachments" }),
       downloads: { pendingItemId: null, errorItemId: null, error: null, onChange: vi.fn() },
     });
     expect(screen.getByRole("link", { name: "تنزيل قائمة اللجنة.pdf" })).toBeInTheDocument();
@@ -381,7 +380,7 @@ describe("AgendaWorkspace item timer", () => {
   it("shows every screen how long the item has been discussed, and the overrun", () => {
     vi.useFakeTimers({ now: new Date("2026-10-16T08:07:32Z"), shouldAdvanceTime: true });
     try {
-      setup("member", { timers: timers(), broadcast: broadcastOf(), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+      setup("member", { timers: timers(), broadcast: broadcastOf(), onBroadcast: vi.fn() });
       const timer = screen.getByRole("timer");
       expect(timer).toHaveAccessibleName("تجاوزت المناقشة الوقت المحدد بـ 02:32");
       expect(timer).toHaveTextContent("07:32");
@@ -394,7 +393,7 @@ describe("AgendaWorkspace item timer", () => {
 
   it("lets only the chair plan the item's duration, with its pending and failure states", async () => {
     const onChange = vi.fn();
-    const { props, view } = setup("chair", { timers: timers(), plannedMinutes: planned(onChange), broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+    const { props, view } = setup("chair", { timers: timers(), plannedMinutes: planned(onChange), broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn() });
     await userEvent.click(within(screen.getByRole("region", { name: "الموضوع المعروض" })).getByRole("button", { name: "خيارات البند" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /المدة المقررة/ }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "المدة المقررة" }), "15");
@@ -404,12 +403,12 @@ describe("AgendaWorkspace item timer", () => {
     expect(screen.getByText("جارٍ حفظ المدة…")).toBeInTheDocument();
     view.rerender(<AgendaWorkspace {...props} plannedMinutes={planned(onChange, { errorItemId: "a1", error: "تغيّرت مدة البند من شاشة أخرى" })} />);
     expect(screen.getByRole("alert")).toHaveTextContent("تغيّرت مدة البند من شاشة أخرى");
-    view.rerender(<AgendaWorkspace {...props} broadcast={broadcastOf({ controller_role: "rapporteur", can_take_back: false })} session={sessionOf("rapporteur")} />);
+    view.rerender(<AgendaWorkspace {...props} broadcast={broadcastOf({ controller_role: "rapporteur" })} session={sessionOf("member")} />);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("shows the final duration of a finished discussion without counting on", () => {
-    setup("member", { timers: timers({ discussion_ended_at: "2026-10-16T08:04:00Z" }), broadcast: broadcastOf(), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+    setup("member", { timers: timers({ discussion_ended_at: "2026-10-16T08:04:00Z" }), broadcast: broadcastOf(), onBroadcast: vi.fn() });
     expect(screen.getByRole("timer")).toHaveTextContent("استغرقت المناقشة");
     expect(screen.getByRole("timer")).toHaveTextContent("04:00");
   });
@@ -478,20 +477,20 @@ describe("AgendaWorkspace referral", () => {
 
   it("offers the chair a referral of the item under discussion", async () => {
     const onRequestReferral = vi.fn();
-    setup("chair", { referrals: referrals(), onRequestReferral, broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
-    await userEvent.click(within(screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" })).getByRole("button", { name: "خيارات أخرى للبند" }));
+    setup("chair", { referrals: referrals(), onRequestReferral, broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn() });
+    await userEvent.click(within(screen.getByRole("region", { name: "شريط التحكم في الاجتماع" })).getByRole("button", { name: "خيارات أخرى للبند" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "إحالة البند" }));
     expect(onRequestReferral).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }));
   });
 
-  it("offers no referral to a manager who is not the chair", () => {
-    setup("chair", { referrals: referrals(), onRequestReferral: vi.fn(), broadcast: broadcastOf({ controller_role: "rapporteur", viewer_controls: true, can_hand_over: false, can_return: true }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
+  it("offers no referral to a manager who leads neither the council nor its broadcast", () => {
+    setup("chair", { referrals: referrals(), onRequestReferral: vi.fn(), broadcast: broadcastOf(), onBroadcast: vi.fn() });
     expect(screen.queryByRole("button", { name: "إحالة البند" })).not.toBeInTheDocument();
   });
 
   it("shows every screen where the item went, and no vote on it", () => {
-    setup("chair", { agenda: [{ ...first, agenda_status: "discussed", voting_available_now: true }], referrals: referrals([{}]), onRequestReferral: vi.fn(), broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn() });
-    const dock = screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" });
+    setup("chair", { agenda: [{ ...first, agenda_status: "discussed", voting_available_now: true }], referrals: referrals([{}]), onRequestReferral: vi.fn(), broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn() });
+    const dock = screen.getByRole("region", { name: "شريط التحكم في الاجتماع" });
     expect(within(dock).queryByRole("button", { name: "فتح التصويت للأعضاء" })).not.toBeInTheDocument();
     expect(within(dock).getByText("أُحيل البند إلى لجنة الخطط، بانتظار قبولها.")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "جدول الأعمال" })).getByText("محال إلى لجنة الخطط")).toBeInTheDocument();
@@ -544,7 +543,7 @@ describe("AgendaWorkspace assignments", () => {
     const onCreate = vi.fn(async () => true);
     setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }, second], rounds: [approvedRound], decisions: [decision], assignments: assignments(onCreate) });
     const section = screen.getByRole("region", { name: "التكليفات" });
-    await userEvent.click(within(screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" })).getByRole("button", { name: "إضافة تكليف" }));
+    await userEvent.click(within(screen.getByRole("region", { name: "شريط التحكم في الاجتماع" })).getByRole("button", { name: "إضافة تكليف" }));
     await userEvent.type(within(section).getByLabelText("عنوان التكليف"), "إبلاغ عمادة القبول");
     await userEvent.type(within(section).getByLabelText("البحث عن إضافة شخص أو جهة"), "عمادة");
     await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "عمادة القبول" }));
@@ -571,7 +570,7 @@ describe("AgendaWorkspace assignments", () => {
   it("shows a load failure and retry instead of silently hiding assignments", async () => {
     const onRetry = vi.fn();
     setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [approvedRound], decisions: [decision], assignments: { ...assignments(), data: null, error: "تعذر تحميل التكليفات.", onRetry } });
-    const dock = screen.getByRole("region", { name: "شريط تحكم رئيس المجلس" });
+    const dock = screen.getByRole("region", { name: "شريط التحكم في الاجتماع" });
     expect(within(dock).getByText("تعذر تحميل التكليفات.")).toBeInTheDocument();
     await userEvent.click(within(dock).getByRole("button", { name: "إعادة تحميل التكليفات" }));
     expect(onRetry).toHaveBeenCalledOnce();
@@ -582,14 +581,17 @@ describe("AgendaWorkspace unanimous decision", () => {
   const discussed: AgendaDiscussionItem = { ...first, agenda_status: "discussed", voting_available_now: true };
   it("offers the council's chair both the vote and a consensus, and asks for the consensus on the item", async () => {
     const onRequestUnanimous = vi.fn();
-    const { handlers } = setup("chair", { agenda: [discussed], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestUnanimous });
+    const { handlers } = setup("chair", { agenda: [discussed], broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn(), onRequestUnanimous });
     expect(screen.getByRole("button", { name: "فتح التصويت للأعضاء" })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "تسجيل قرار بالإجماع" }));
     expect(onRequestUnanimous).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }));
     expect(handlers.onOpenRound).not.toHaveBeenCalled();
   });
-  it("offers it to nobody else", () => {
-    setup("rapporteur", { agenda: [discussed], broadcast: broadcastOf({ controller_role: "rapporteur", can_return: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestUnanimous: vi.fn() });
+  it("offers it to the rapporteur too, and not to a member", () => {
+    setup("rapporteur", { agenda: [discussed], broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn(), onRequestUnanimous: vi.fn(), session: { ...sessionOf("rapporteur"), viewer: { ...sessionOf("rapporteur").viewer, can_manage_voting: true } } });
+    expect(screen.getByRole("button", { name: "تسجيل قرار بالإجماع" })).toBeEnabled();
+    cleanup();
+    setup("member", { agenda: [discussed], broadcast: broadcastOf(), onBroadcast: vi.fn(), onRequestUnanimous: vi.fn() });
     expect(screen.queryByRole("button", { name: "تسجيل قرار بالإجماع" })).not.toBeInTheDocument();
   });
 });
@@ -630,17 +632,17 @@ describe("AgendaWorkspace chair closes a vote before every member voted", () => 
   const open: VotingRound = { id: "r1", agenda_item_id: "a1", status: "open", eligible_voter_count: 3, votes_cast_count: 1 };
   it("offers the chair to close the vote with the reason the ordinary close waits", async () => {
     const onRequestEarlyClose = vi.fn();
-    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose });
+    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn(), onRequestEarlyClose });
     expect(screen.getByRole("button", { name: "إغلاق التصويت واحتساب النتيجة" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "إغلاق التصويت بقرار الرئيس" }));
+    await userEvent.click(screen.getByRole("button", { name: "إغلاق التصويت قبل اكتمال الأصوات" }));
     expect(onRequestEarlyClose).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), expect.objectContaining({ id: "r1" }));
   });
-  it("offers it to nobody else, and not once everyone voted", () => {
-    setup("rapporteur", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf({ controller_role: "rapporteur", can_return: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose: vi.fn() });
-    expect(screen.queryByRole("button", { name: "إغلاق التصويت بقرار الرئيس" })).not.toBeInTheDocument();
+  it("does not offer it to a member, nor once everyone voted", () => {
+    setup("member", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [open], broadcast: broadcastOf(), onBroadcast: vi.fn(), onRequestEarlyClose: vi.fn() });
+    expect(screen.queryByRole("button", { name: "إغلاق التصويت قبل اكتمال الأصوات" })).not.toBeInTheDocument();
     cleanup();
-    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [{ ...open, votes_cast_count: 3 }], broadcast: broadcastOf({ viewer_controls: true, can_hand_over: true }), onBroadcast: vi.fn(), onHandOver: vi.fn(), onRequestEarlyClose: vi.fn() });
-    expect(screen.queryByRole("button", { name: "إغلاق التصويت بقرار الرئيس" })).not.toBeInTheDocument();
+    setup("chair", { agenda: [{ ...first, agenda_status: "discussed" }], rounds: [{ ...open, votes_cast_count: 3 }], broadcast: broadcastOf({ viewer_controls: true }), onBroadcast: vi.fn(), onRequestEarlyClose: vi.fn() });
+    expect(screen.queryByRole("button", { name: "إغلاق التصويت قبل اكتمال الأصوات" })).not.toBeInTheDocument();
   });
 });
 

@@ -37,13 +37,10 @@ type Props = {
   ballot?: ReactNode;
   /** The broadcast of the council's screens; null when it is not available. */
   broadcast?: MeetingBroadcast | null;
-  /** A handover is on its way to the server. */
-  broadcastPending?: boolean;
   /** Why the broadcast could not be changed or read, for the viewer. */
   broadcastError?: string | null;
   /** The controller chose an item or a panel. */
   onBroadcast?: (agendaItemId: string, panel: ReferenceTab) => void;
-  onHandOver?: (toRole: "chair" | "rapporteur") => void;
   /** The controller opened, turned or closed a file of an item. */
   onBroadcastDocument?: (attachmentId: string | null, page: number | null, agendaItemId: string) => void;
   /** Council leadership's download decision for an item, with where it stands. */
@@ -68,12 +65,12 @@ type Props = {
   };
   /** The meeting's referrals; without them the room works as before. */
   referrals?: MeetingReferrals | null;
-  /** Given to the council's chair: refers the item instead of a vote. */
+  /** Given to the council's chair and rapporteur: refers the item instead of a vote. */
   onRequestReferral?: (item: AgendaDiscussionItem) => void;
   onOpenRound: (item: AgendaDiscussionItem) => void;
-  /** The chair asks to settle the item by a consensus instead of a vote; a dialog collects the reason. */
+  /** A leader asks to settle the item by a consensus instead of a vote; a dialog collects the reason. */
   onRequestUnanimous?: (item: AgendaDiscussionItem) => void;
-  /** The chair closes an open vote some members never cast. */
+  /** A leader closes an open vote some members never cast. */
   onRequestEarlyClose?: (item: AgendaDiscussionItem, round: VotingRound) => void;
   /** Given to the chair and rapporteur: adds a topic raised during the meeting. */
   onAddTopic?: () => void;
@@ -90,7 +87,7 @@ type Props = {
  * the dock under the table. A member follows the item the council is on: its
  * topic and ballot first, the table beside it, and no navigation of their own.
  */
-export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastPending = false, broadcastError = null, onBroadcast, onHandOver, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onRequestEarlyClose, onAddTopic, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
+export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastError = null, onBroadcast, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onRequestEarlyClose, onAddTopic, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
   const ordered = sortAgenda(agenda);
   const referred = referrals?.referrals ?? [];
   const currentId = activeAgendaItemId(session, ordered, rounds, decisions, referred);
@@ -130,11 +127,11 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
   const flow = flows[selected.id];
   const manager = session.viewer.can_manage_voting;
   const blockers = manager ? completionBlockers(session, ordered, rounds, decisions, referred) : [];
-  // Referrals remain the chair's decision. Download policy is independently
-  // authorized by the attachment contract for the contextual chair/rapporteur.
-  const viewerIsChair = Boolean(live && (live.can_hand_over || live.can_take_back));
+  // The chair and the rapporteur run the meeting with the same authority (owner decision,
+  // 28 December 2026); the server gives the broadcast to exactly those two.
+  const leads = controls;
   const nextItem = ordered.find((item) => item.agenda_order > selected.agenda_order && !["discussed", "postponed"].includes(item.agenda_status ?? "pending"));
-  const { actions, note } = chairActions(selected, session, flow, { canRefer: viewerIsChair && Boolean(referrals && onRequestReferral), canDeclareUnanimous: viewerIsChair && Boolean(onRequestUnanimous || onRequestEarlyClose), nextItemId: nextItem?.id ?? null });
+  const { actions, note } = chairActions(selected, session, flow, { canRefer: leads && Boolean(referrals && onRequestReferral), canDeclareUnanimous: leads && Boolean(onRequestUnanimous || onRequestEarlyClose), nextItemId: nextItem?.id ?? null });
 
   function run(action: ChairAction) {
     if (action.kind === "start") void onUpdateDiscussion(selected, "under_discussion", selected.discussion_notes ?? null);
@@ -161,8 +158,8 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
 
   const selectedTimer = timers?.data?.timers.find((entry) => entry.agenda_item_id === selected.id);
   const timer = timers?.data ? <ItemTimer timer={selectedTimer} clockOffsetMs={timers.clockOffsetMs} /> : null;
-  // The chair plans the duration from the item's menu, not from a field always on screen.
-  const durationPlan = timers?.data && viewerIsChair && plannedMinutes && !presenting ? {
+  // A leader plans the duration from the item's menu, not from a field always on screen.
+  const durationPlan = timers?.data && leads && plannedMinutes && !presenting ? {
     minutes: selectedTimer?.planned_minutes ?? null,
     control: {
       pending: plannedMinutes.pendingItemId === selected.id,
@@ -243,8 +240,8 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
         : follower ? undefined : (itemId) => setPicked({ whileCurrent: currentId, itemId })}
     />
   );
-  const bar = live && !presenting && onHandOver
-    ? <BroadcastBar broadcast={live} pending={broadcastPending} error={broadcastError} onHandOver={onHandOver} />
+  const bar = live && !presenting
+    ? <BroadcastBar broadcast={live} error={broadcastError} />
     : null;
 
   if (follower) {

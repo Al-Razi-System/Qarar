@@ -99,7 +99,7 @@ describe("ItemAssignments", () => {
     expect(within(items[0]).getByText("TSK-2026-000007")).toBeInTheDocument();
     expect(items[0]).toHaveTextContent("المتابع: د. هدى");
     expect(items[0]).toHaveTextContent("يتطلب أدلة إنجاز");
-    expect(within(items[1]).getByText("مقترح بانتظار اعتماد الرئيس")).toBeInTheDocument();
+    expect(within(items[1]).getByText("مقترح بانتظار اعتماد الرئيس أو المقرر")).toBeInTheDocument();
     await userEvent.click(within(items[1]).getByRole("button", { name: "اعتماد التكليف" }));
     expect(handlers.onConfirm).toHaveBeenCalledWith(proposal);
     await userEvent.click(within(items[0]).getByRole("button", { name: "سحب التكليف" }));

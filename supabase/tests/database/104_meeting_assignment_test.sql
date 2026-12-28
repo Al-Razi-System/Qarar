@@ -1,6 +1,6 @@
 -- Assignments from the live room (owner review 2026-10-15, batch 5b): the
 -- chair issues an execution task during the session, before the decision is
--- approved; the rapporteur proposes one for the chair to confirm.
+-- approved; the rapporteur issues with the same authority (2026-12-28).
 -- Impact map: docs/engineering/impact/MEETING_ASSIGNMENT_AR.md
 begin;
 create extension if not exists pgtap;
@@ -87,6 +87,11 @@ create function pg_temp.s104_task(p_assignment uuid) returns jsonb language sql 
 $$ select coalesce((select to_jsonb(t) from qarar_execution.action_items t where meeting_assignment_id=p_assignment),'{}'::jsonb) $$;
 create function pg_temp.s104_assignment(p_id uuid) returns jsonb language sql as
 $$ select a from jsonb_array_elements(api_v2.list_meeting_assignments_v2('a5000000-0000-0000-0000-000000000081')->'assignments') a where a->>'id'=p_id::text $$;
+-- An assignment as the rapporteur used to leave it before 28 December 2026.
+create function pg_temp.s104_make_proposal(p_id uuid) returns void language sql security definer as
+$$ set local session_replication_role=replica;
+   update qarar_meetings.meeting_assignments set status='proposed',revision=0 where id=p_id;
+   set local session_replication_role=origin $$;
 create function pg_temp.s104_decision_status() returns text language sql security definer as
 $$ select decision_status from qarar_decisions.decisions where id='a5000000-0000-0000-0000-0000000000a1' $$;
 -- A task written straight into execution, outside the room.
@@ -154,23 +159,27 @@ select ok(pg_temp.s104_task((select id from s104_ids where name='chair'))->>'act
 select is(pg_temp.s104_decision_status(),'ready_for_approval','the decision itself is still awaiting approval');
 select is(pg_temp.s104_audits('meetings.assignment.issue'),1::bigint,'issuing is audited');
 
--- The rapporteur proposes; only the chair confirms.
+-- The rapporteur issues too (owner decision, 28 December 2026). A proposal made before that is confirmed by either of them.
 select pg_temp.s104_as('a5000000-0000-0000-0000-000000000012');
+select set_config('qarar.release_meeting_assignments','',true);
 insert into s104_ids select 'proposal', (api_v2.propose_meeting_assignment_v2('a5000000-0000-0000-0000-000000000091','Inform the departments',null,null,'a5000000-0000-0000-0000-000000000023',null,'a5000000-0000-0000-0000-000000000012',false)->>'id')::uuid;
-select is(pg_temp.s104_assignment((select id from s104_ids where name='proposal'))->>'status','proposed','the rapporteur''s assignment is a proposal');
+select is(pg_temp.s104_assignment((select id from s104_ids where name='proposal'))->>'status','active','the rapporteur''s assignment is issued, not proposed');
+select set_config('qarar.release_meeting_assignments','on',true);
+select pg_temp.s104_make_proposal((select id from s104_ids where name='proposal'));
 select is(pg_temp.s104_task((select id from s104_ids where name='proposal'))->>'id',null,'a proposal is not executed');
-select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0) $$,'42501',null,'the rapporteur cannot confirm');
-select throws_ok($$ select api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='chair'),1) $$,'42501',null,'the rapporteur cannot withdraw an issued assignment');
-select pg_temp.s104_as('a5000000-0000-0000-0000-000000000011');
+select pg_temp.s104_as('a5000000-0000-0000-0000-000000000013');
+select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0) $$,'42501',null,'a member cannot confirm');
+select throws_ok($$ select api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='chair'),1) $$,'42501',null,'a member cannot withdraw an issued assignment');
+select pg_temp.s104_as('a5000000-0000-0000-0000-000000000012');
 select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),5) $$,'PT409',null,'a stale screen cannot confirm');
-select is(api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0)->>'status','active','the chair confirms the proposal');
+select is(api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),0)->>'status','active','the rapporteur confirms the proposal');
 select is(pg_temp.s104_task((select id from s104_ids where name='proposal'))->>'assigned_unit_id','a5000000-0000-0000-0000-000000000023','the confirmed proposal executes, assigned to the unit');
 select throws_ok($$ select api_v2.confirm_meeting_assignment_v2((select id from s104_ids where name='proposal'),1) $$,'23514',null,'an issued assignment is not confirmed twice');
 
--- Withdrawing: the proposer before confirmation, the chair before work starts.
+-- Withdrawing: the chair or the rapporteur, before work starts.
 select pg_temp.s104_as('a5000000-0000-0000-0000-000000000012');
 insert into s104_ids select 'withdrawn', (api_v2.propose_meeting_assignment_v2('a5000000-0000-0000-0000-000000000091','Draft a timetable',null,'a5000000-0000-0000-0000-000000000012',null,null,'a5000000-0000-0000-0000-000000000012',false)->>'id')::uuid;
-select is(api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='withdrawn'),0)->>'status','withdrawn','the rapporteur withdraws their own proposal');
+select is(api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='withdrawn'),0)->>'status','withdrawn','the rapporteur withdraws an assignment before its work starts');
 select pg_temp.s104_as('a5000000-0000-0000-0000-000000000011');
 select is(api_v2.withdraw_meeting_assignment_v2((select id from s104_ids where name='proposal'),1)->>'status','withdrawn','the chair withdraws an issued assignment');
 select is(pg_temp.s104_task((select id from s104_ids where name='proposal'))->>'status','cancelled','withdrawing cancels its task');

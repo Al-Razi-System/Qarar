@@ -105,7 +105,7 @@ export function MeetingDetailsJourney({ meetingId }: { meetingId: string }) {
       });
       setReactivationOpen(false); setReactivationReason("");
       await load();
-      setSuccess(resuming ? "أُعيد استكمال الاجتماع من خطوة ما قبل التأجيل؛ قرار النصاب ينتظر رئيس المجلس." : "تمت إعادة تفعيل الاجتماع نفسه، ولم يُنشأ اجتماع بديل.");
+      setSuccess(resuming ? "أُعيد استكمال الاجتماع من خطوة ما قبل التأجيل؛ قرار النصاب ينتظر رئيس المجلس أو مقرره." : "تمت إعادة تفعيل الاجتماع نفسه، ولم يُنشأ اجتماع بديل.");
     } catch (cause) {
       setReactivationError(cause instanceof Error ? cause.message : meeting.status === "postponed" ? "تعذر إعادة استكمال الاجتماع." : "تعذر إعادة تفعيل الاجتماع.");
     } finally { setBusy(false); }

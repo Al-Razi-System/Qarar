@@ -46,7 +46,7 @@ export function VoteResultPanel({ round, live = false }: { round: VotingRound; l
     return (
       <section aria-label="النتيجة النهائية للتصويت" className="flex flex-col gap-3 rounded-q-card border border-q-border bg-q-surface-2 p-4 font-sans text-q-text">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="m-0 text-q-ui font-bold">قرار بالإجماع بإعلان رئيس المجلس</p>
+          <p className="m-0 text-q-ui font-bold">قرار بالإجماع دون تصويت</p>
           <Badge tone={round.result === "rejected" ? "danger" : "success"}>الحالة النهائية: {voteOutcomeLabel(round)}</Badge>
         </div>
         <p className="m-0 text-q-caption text-q-text-2">

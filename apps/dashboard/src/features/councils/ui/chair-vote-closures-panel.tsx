@@ -29,9 +29,9 @@ export function ChairVoteClosuresPanel({ councilId }: { councilId: string }) {
   }, [councilId]);
   if (state === "hidden" || state === "loading") return null;
   return (
-    <section aria-label="إغلاق التصويت بقرار الرئيس" className="mt-6 flex flex-col gap-3">
-      <h3 className="m-0 text-q-h3 font-bold text-q-text">إغلاق التصويت بقرار الرئيس {data ? `(${data.count})` : ""}</h3>
-      <p className="m-0 text-q-caption text-q-text-2">التصويتات التي أغلقها رئيس المجلس قبل أن يصوّت جميع الأعضاء، مع سبب كل إغلاق وما سُجّل لمن لم يصوّت.</p>
+    <section aria-label="إغلاق التصويت قبل اكتمال الأصوات" className="mt-6 flex flex-col gap-3">
+      <h3 className="m-0 text-q-h3 font-bold text-q-text">إغلاق التصويت قبل اكتمال الأصوات {data ? `(${data.count})` : ""}</h3>
+      <p className="m-0 text-q-caption text-q-text-2">التصويتات التي أغلقها رئيس المجلس أو مقرره قبل أن يصوّت جميع الأعضاء، مع سبب كل إغلاق وما سُجّل لمن لم يصوّت.</p>
       {state === "error" && <InlineMessage tone="error">تعذر تحميل سجل إغلاق التصويت.</InlineMessage>}
       {data?.count === 0 && <p className="m-0 text-q-ui text-q-text-2">لم يُغلق أي تصويت بهذه الطريقة.</p>}
       {data?.items.map((item) => (

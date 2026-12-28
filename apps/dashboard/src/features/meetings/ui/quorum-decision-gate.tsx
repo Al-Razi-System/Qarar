@@ -32,10 +32,10 @@ export function QuorumDecisionGate({ session, busy, onChoose, showContinuation =
     } finally { sending.current = false; }
   }
   if (session.meeting.quorum_continuation && !showContinuation) return null;
-  if (session.meeting.quorum_continuation) return <InlineMessage tone="warning">انعقد هذا الاجتماع واتُخذت قراراته بنصاب غير مكتمل، بقرار رئيس المجلس. السبب: {session.meeting.quorum_continuation.reason}</InlineMessage>;
+  if (session.meeting.quorum_continuation) return <InlineMessage tone="warning">انعقد هذا الاجتماع واتُخذت قراراته بنصاب غير مكتمل، بقرار موثق. السبب: {session.meeting.quorum_continuation.reason}</InlineMessage>;
   if (!needed) return null;
   return <>
-    <InlineMessage tone="warning">النصاب غير مكتمل. لا تبدأ المناقشة قبل اختيار رئيس المجلس تأجيل الاجتماع أو المتابعة مع توثيق نقص النصاب.
+    <InlineMessage tone="warning">النصاب غير مكتمل. لا تبدأ المناقشة قبل اختيار رئيس المجلس أو مقرره تأجيل الاجتماع أو المتابعة مع توثيق نقص النصاب.
       {canChoose && <Button variant="secondary" disabled={busy} onClick={() => setDismissed(false)}>تحديد مصير الاجتماع</Button>}
     </InlineMessage>
     {canChoose && !dismissed && <Dialog title="النصاب غير مكتمل" description={`الحضور المعتمد ${session.quorum?.present_members ?? 0} من ${session.quorum?.eligible_members ?? 0}. اختر تأجيل الاجتماع أو المتابعة على مسؤولية القرار الموثق؛ لا يتغير النصاب أو سجل الحضور.`} onClose={() => { if (!busy) setDismissed(true); }}

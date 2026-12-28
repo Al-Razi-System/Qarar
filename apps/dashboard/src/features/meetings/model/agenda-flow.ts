@@ -150,8 +150,8 @@ export function chairActions(
   item: AgendaDiscussionItem,
   session: LiveMeetingSession,
   flow: AgendaItemFlow,
-  /** Only the council's chair refers an item; nobody else is offered it. */
-  options: { canRefer?: boolean; /** Only the council's chair may declare a consensus in place of a vote. */ canDeclareUnanimous?: boolean; /** The item to move on to once this one has its decision. */ nextItemId?: string | null } = {},
+  /** Only the council's chair and rapporteur refer an item; nobody else is offered it. */
+  options: { canRefer?: boolean; /** Only the council's chair and rapporteur may declare a consensus in place of a vote. */ canDeclareUnanimous?: boolean; /** The item to move on to once this one has its decision. */ nextItemId?: string | null } = {},
 ): { actions: ChairAction[]; note: string | null } {
   const status = item.agenda_status ?? "pending";
   const actions: ChairAction[] = [];
@@ -159,7 +159,7 @@ export function chairActions(
   const refer: ChairAction = { kind: "refer", label: "إحالة البند" };
 
   if (!session.meeting.attendance_locked || (!quorumMet(session) && !session.meeting.quorum_continuation)) {
-    return { actions: [], note: session.meeting.attendance_locked ? "بانتظار اختيار رئيس المجلس: تأجيل الاجتماع أو المتابعة بنصاب غير مكتمل." : "ثبّت سجل الحضور قبل بدء المناقشة." };
+    return { actions: [], note: session.meeting.attendance_locked ? "بانتظار اختيار رئيس المجلس أو مقرره: تأجيل الاجتماع أو المتابعة بنصاب غير مكتمل." : "ثبّت سجل الحضور قبل بدء المناقشة." };
   }
 
   if (status === "pending") actions.push({ kind: "start", label: "بدء المناقشة" });
@@ -177,7 +177,7 @@ export function chairActions(
       disabledReason: flow.remainingVoters > 0 ? `بانتظار تصويت ${flow.remainingVoters} من الأعضاء المؤهلين قبل الإغلاق.` : undefined,
     });
     // Owner decision (21 December 2026): the chair may close it without the missing votes, with a reason.
-    if (flow.remainingVoters > 0 && options.canDeclareUnanimous) actions.push({ kind: "close_round_early", label: "إغلاق التصويت بقرار الرئيس" });
+    if (flow.remainingVoters > 0 && options.canDeclareUnanimous) actions.push({ kind: "close_round_early", label: "إغلاق التصويت قبل اكتمال الأصوات" });
   } else if (flow.closed?.result === "approved" && !flow.decision) {
     actions.push({ kind: "decision", label: "صياغة القرار المعتمد" });
   } else if (flow.decision) {
@@ -200,7 +200,7 @@ export function chairActions(
       label: "فتح التصويت للأعضاء",
       disabledReason: unavailable
         ? item.voting_unavailable_reason ?? "لا يُفتح التصويت على هذا البند الآن."
-        : !session.meeting.attendance_locked ? "ثبّت سجل الحضور أولاً لفتح التصويت." : !quorumMet(session) && !session.meeting.quorum_continuation ? "النصاب غير مكتمل؛ يلزم قرار الرئيس أولًا." : undefined,
+        : !session.meeting.attendance_locked ? "ثبّت سجل الحضور أولاً لفتح التصويت." : !quorumMet(session) && !session.meeting.quorum_continuation ? "النصاب غير مكتمل؛ يلزم قرار الرئيس أو المقرر أولًا." : undefined,
     });
     // The consensus is the chair's own act: it follows the same route and attendance rules as the vote.
     if (options.canDeclareUnanimous) actions.push({ kind: "declare_unanimous", label: "تسجيل قرار بالإجماع", disabledReason: actions[0].disabledReason });
@@ -230,7 +230,7 @@ function nextStepAfterResult(item: AgendaDiscussionItem, closed: VotingRound | n
 export function completionBlockers(session: LiveMeetingSession, ordered: AgendaDiscussionItem[], rounds: VotingRound[], decisions: Decision[], referrals: ItemReferral[] = []) {
   const blockers: string[] = [];
   if (!session.meeting.attendance_locked) blockers.push("تثبيت سجل الحضور.");
-  if (!quorumMet(session) && !session.meeting.quorum_continuation) blockers.push("اكتمال النصاب أو قرار الرئيس بالمتابعة بنصاب غير مكتمل.");
+  if (!quorumMet(session) && !session.meeting.quorum_continuation) blockers.push("اكتمال النصاب أو قرار الرئيس أو المقرر بالمتابعة بنصاب غير مكتمل.");
 
   ordered.forEach((item) => {
     const label = `البند ${item.agenda_order} «${item.topic?.title_ar ?? "موضوع الاجتماع"}»`;

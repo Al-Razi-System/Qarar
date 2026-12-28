@@ -38,7 +38,7 @@ export function ReferralDialog({ topicTitle, destinations, busy, error, onClose,
   return (
     <Dialog
       title="إحالة البند"
-      description={`يُحال «${topicTitle}» بقرار رئيس المجلس دون تصويت، وينتظر قبول الجهة المحال إليها. لا تُسحب الإحالة من الغرفة بعد إرسالها.`}
+      description={`يُحال «${topicTitle}» دون تصويت، وينتظر قبول الجهة المحال إليها. لا تُسحب الإحالة من الغرفة بعد إرسالها.`}
       onClose={onClose}
       closeDisabled={busy}
       footer={<>

@@ -8,7 +8,7 @@ import { BROADCAST_FALLBACK_MS, BROADCAST_REFRESH_MS, useMeetingBroadcast } from
 
 const server = (overrides: Partial<MeetingBroadcast> = {}): MeetingBroadcast => ({
   meeting_id: "m1", active: true, controller_role: "chair", agenda_item_id: null, panel: "instructions", revision: 0,
-  viewer_controls: true, can_hand_over: true, can_take_back: false, can_return: false, ...overrides,
+  viewer_controls: true, can_hand_over: false, can_take_back: false, can_return: false, ...overrides,
 });
 
 function deferred<T>() {
@@ -78,19 +78,17 @@ describe("useMeetingBroadcast", () => {
     expect(rpc.mock.calls.some(([name]) => name === "set_meeting_broadcast_v2")).toBe(false);
   });
 
-  it("hands control over against the confirmed revision and shows pending meanwhile", async () => {
-    const handover = deferred<MeetingBroadcast>();
-    rpc.mockImplementation((contract: string) => contract === "get_meeting_broadcast_v2"
-      ? Promise.resolve(server({ revision: 7 }))
-      : handover.promise);
+  it("says nothing when the other leader's screen already moved the council to the same item", async () => {
+    let reads = 0;
+    rpc.mockImplementation((contract: string) => {
+      if (contract === "get_meeting_broadcast_v2") { reads += 1; return Promise.resolve(server({ revision: reads === 1 ? 2 : 4, agenda_item_id: reads === 1 ? "a1" : "a2", panel: reads === 1 ? "instructions" : "attachments" })); }
+      return Promise.reject(new Error("تغيّر البث من شاشة أخرى، فحُدّثت الشاشة. أعد المحاولة."));
+    });
     const { result } = renderHook(() => useMeetingBroadcast("m1", true));
-    await waitFor(() => expect(result.current.broadcast?.revision).toBe(7));
-    act(() => { void result.current.handOver("rapporteur"); });
-    expect(result.current.pending).toBe(true);
-    await act(async () => { handover.resolve(server({ revision: 8, controller_role: "rapporteur", viewer_controls: false, can_hand_over: false, can_take_back: true })); });
-    expect(result.current.pending).toBe(false);
-    expect(result.current.broadcast).toMatchObject({ controller_role: "rapporteur", can_take_back: true });
-    expect(rpc).toHaveBeenCalledWith("hand_over_meeting_broadcast_v2", { p_meeting_id: "m1", p_to_role: "rapporteur", p_expected_revision: 7 }, { meetingId: "m1" });
+    await waitFor(() => expect(result.current.broadcast?.revision).toBe(2));
+    await act(async () => { result.current.choose("a2", "instructions"); });
+    await waitFor(() => expect(result.current.broadcast).toMatchObject({ revision: 4, panel: "attachments" }));
+    expect(result.current.error).toBeNull();
   });
 
   it("opens a document for every screen against the confirmed revision", async () => {

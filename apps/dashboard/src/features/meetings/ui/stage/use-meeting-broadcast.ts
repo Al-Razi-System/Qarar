@@ -25,7 +25,6 @@ function messageOf(error: unknown, fallback: string) {
 export function useMeetingBroadcast(meetingId: string, enabled: boolean, signal?: { tick: number; connected: boolean }) {
   const [broadcast, setBroadcast] = useState<MeetingBroadcast | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const shown = useRef<MeetingBroadcast | null>(null);
   const confirmedRevision = useRef(0);
   const writing = useRef(false);
@@ -117,9 +116,11 @@ export function useMeetingBroadcast(meetingId: string, enabled: boolean, signal?
           setError(null);
         } catch (failure) {
           queued.current = null;
-          setError(messageOf(failure, "تعذر تغيير البث."));
           writing.current = false;
-          await reload().catch(() => undefined);
+          const fresh = await reload().catch(() => null);
+          // Both leaders' screens follow the council to the next item by themselves; the slower one has nothing to report.
+          const alreadyThere = fresh && next.kind === "view" && next.panel === "instructions" && fresh.agenda_item_id === next.agendaItemId;
+          setError(alreadyThere ? null : messageOf(failure, "تعذر تغيير البث."));
           return;
         }
       }
@@ -151,25 +152,7 @@ export function useMeetingBroadcast(meetingId: string, enabled: boolean, signal?
       : { ...current, attachment_id: null, page: null });
   }
 
-  async function handOver(toRole: "chair" | "rapporteur") {
-    setPending(true);
-    try {
-      const saved = await liveMeetingRpc<MeetingBroadcast>("hand_over_meeting_broadcast_v2", {
-        p_meeting_id: meetingId,
-        p_to_role: toRole,
-        p_expected_revision: confirmedRevision.current,
-      }, room);
-      show(saved);
-      setError(null);
-    } catch (failure) {
-      setError(messageOf(failure, "تعذر تسليم التحكم في البث."));
-      await reload().catch(() => undefined);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return { broadcast: enabled ? broadcast : null, error: enabled ? error : null, pending, choose, openDocument, handOver };
+  return { broadcast: enabled ? broadcast : null, error: enabled ? error : null, choose, openDocument };
 }
 
 const READ_FAILED = "تعذر تحديث البث، وتُعرض آخر حالة معروفة.";

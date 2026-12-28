@@ -51,7 +51,7 @@ const BROADCAST_CONTRACTS = new Set(["set_meeting_broadcast_v2", "hand_over_meet
 const ROOM_CONTRACTS = new Set([
   "transition_meeting", "lock_attendance_roster", "complete_meeting_session",
   "create_checkin_session", "revoke_checkin_session", "self_check_in",
-  "override_attendance", "verify_attendance", "recalculate_meeting_quorum", "apply_quorum_failure",
+  "override_attendance", "verify_attendance", "record_meeting_attendance_v2", "recalculate_meeting_quorum", "apply_quorum_failure",
   "update_agenda_discussion", "save_agenda_topic_instructions",
   "set_agenda_item_downloads_v2", "set_agenda_item_planned_minutes_v2", "refer_agenda_item_v2",
   "create_decision_from_voting_round", "update_meeting_decision_text",

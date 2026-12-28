@@ -62,7 +62,7 @@ set local "request.jwt.claims"='{"sub":"c8000000-0000-0000-0000-000000000011","r
 select is(api_v1.get_meeting_session_start_timing_v2('c8000000-0000-0000-0000-000000000082')->>'requires_confirmation','true','early meeting preview requires confirmation');
 select throws_ok(
   $$select api_v1.open_meeting_session('c8000000-0000-0000-0000-000000000082',pg_temp.s128_token('c8000000-0000-0000-0000-000000000082'),false)$$,
-  'P0001','بدء الجلسة خارج الموعد المحدد يحتاج تأكيد رئيس المجلس أو مسؤول النظام. راجع الموعد ثم أكد بدء الجلسة الآن.','server refuses an early opening without confirmation');
+  'P0001','بدء الجلسة خارج الموعد المحدد يحتاج تأكيد رئيس المجلس أو مقرره أو مسؤول النظام. راجع الموعد ثم أكد بدء الجلسة الآن.','server refuses an early opening without confirmation');
 select is(pg_temp.s128_status('c8000000-0000-0000-0000-000000000082'),'ready_to_start','rejected early opening leaves meeting unchanged');
 select is(pg_temp.s128_roster_count('c8000000-0000-0000-0000-000000000082'),0,'rejected opening creates no roster');
 select is(api_v1.open_meeting_session('c8000000-0000-0000-0000-000000000082',pg_temp.s128_token('c8000000-0000-0000-0000-000000000082'),true)->'meeting'->>'status','in_progress','chair confirms early opening');
@@ -74,7 +74,7 @@ select matches(api_v1.generate_meeting_minutes_draft('c8000000-0000-0000-0000-00
 
 select throws_ok(
   $$select api_v1.open_meeting_session('c8000000-0000-0000-0000-000000000083',pg_temp.s128_token('c8000000-0000-0000-0000-000000000083'),false)$$,
-  'P0001','بدء الجلسة خارج الموعد المحدد يحتاج تأكيد رئيس المجلس أو مسؤول النظام. راجع الموعد ثم أكد بدء الجلسة الآن.','server refuses a late opening without confirmation');
+  'P0001','بدء الجلسة خارج الموعد المحدد يحتاج تأكيد رئيس المجلس أو مقرره أو مسؤول النظام. راجع الموعد ثم أكد بدء الجلسة الآن.','server refuses a late opening without confirmation');
 select is(api_v1.open_meeting_session('c8000000-0000-0000-0000-000000000083',pg_temp.s128_token('c8000000-0000-0000-0000-000000000083'),true)->'meeting'->>'status','in_progress','chair confirms late opening');
 select is(pg_temp.s128_opening_text('c8000000-0000-0000-0000-000000000083','timing_status'),'late','late classification is stored');
 
@@ -89,7 +89,7 @@ select is(pg_temp.s128_opening_text('c8000000-0000-0000-0000-000000000084','timi
 set local "request.jwt.claims"='{"sub":"c8000000-0000-0000-0000-000000000012","role":"authenticated"}';
 select throws_ok(
   $$select api_v1.open_meeting_session('c8000000-0000-0000-0000-000000000085',pg_temp.s128_token('c8000000-0000-0000-0000-000000000085'),true)$$,
-  '42501','تأكيد بدء الجلسة خارج الموعد متاح لرئيس المجلس أو مسؤول النظام فقط.','a permission holder cannot confirm off-schedule for the chair or system admin');
+  '42501','تأكيد بدء الجلسة خارج الموعد متاح لرئيس المجلس أو مقرره أو مسؤول النظام فقط.','a permission holder cannot confirm off-schedule for the chair or system admin');
 
 set local "request.jwt.claims"='{"sub":"c8000000-0000-0000-0000-000000000013","role":"authenticated"}';
 select is(api_v1.get_meeting_session_start_timing_v2('c8000000-0000-0000-0000-000000000086')->>'can_confirm_off_schedule','true','system admin is explicitly allowed to confirm an off-schedule opening');
