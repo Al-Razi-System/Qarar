@@ -106,8 +106,9 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const queuedRoomRefresh = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [checkIn, setCheckIn] = useState<CheckInToken | null>(null);
-  /** The decision dialog: drafting from an approved round, or editing a saved decision's text. */
-  const [decisionDraft, setDecisionDraft] = useState<{ round: VotingRound | null; item: AgendaDiscussionItem; decision?: Decision } | null>(null);
+  /** The decision dialog: drafting from an approved round, editing a saved decision's text, or adding a further one
+      (`requestId` is set once per opening, so a repeated send never adds it twice). */
+  const [decisionDraft, setDecisionDraft] = useState<{ round: VotingRound | null; item: AgendaDiscussionItem; decision?: Decision; requestId?: string } | null>(null);
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(null);
   const [completeConfirmation, setCompleteConfirmation] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -428,12 +429,13 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
 
   function submitDecision(text: string) {
     if (!decisionDraft) return Promise.resolve(false);
-    const { round, decision } = decisionDraft;
+    const { round, decision, requestId } = decisionDraft;
     if (decision) {
       // The token of the text the editor started from, not of a newer polled copy:
       // if someone else saved meanwhile, the server refuses instead of overwriting them.
       return perform(() => roomRpc("update_meeting_decision_text", { p_decision_id: decision.id, p_decision_text: text, p_expected_updated_at: decision.updated_at }), "تم حفظ التعديل على نص القرار.");
     }
+    if (requestId) return perform(() => roomRpc("add_agenda_item_decision_v2", { p_agenda_item_id: decisionDraft.item.id, p_decision_text: text, p_client_request_id: requestId }), "أُضيف القرار إلى الموضوع؛ يمكنك الآن إضافة تكليفاته.");
     if (round?.result === "approved") return perform(() => roomRpc("create_decision_from_voting_round", { p_voting_round_id: round.id, p_decision_text: text, p_requires_approval: true }), "تم حفظ صياغة القرار وإحالته للاعتماد.");
     // A rejected vote or a discussion-only item: the server decides the kind of decision from the item's state.
     return perform(() => roomRpc("record_agenda_item_decision_v2", { p_agenda_item_id: decisionDraft.item.id, p_decision_text: text }), "تم حفظ القرار وإحالته للاعتماد؛ يمكنك الآن إضافة التكليفات.");
@@ -507,14 +509,14 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     onPreview: (agendaItemId: string, targets: AssignmentTargetSelection[]) => roomRpc<AssignmentPreview>("preview_meeting_assignment_targets_v2", {
       p_agenda_item_id: agendaItemId, p_selections: targets.map((target) => ({ kind: target.kind, id: target.id, scope_unit_id: target.scopeUnitId ?? null })),
     }),
-    onCreate: (agendaItemId: string, input: NewAssignment) => runAssignment(NEW_ASSIGNMENT_KEY, async () => {
+    onCreate: (agendaItemId: string, input: NewAssignment, decisionId: string) => runAssignment(NEW_ASSIGNMENT_KEY, async () => {
       const selections = input.targets.map((target) => ({ kind: target.kind, id: target.id, scope_unit_id: target.scopeUnitId ?? null }));
       const preview = await roomRpc<{ blockers: Array<{ unit_name_ar?: string | null; reason: string }> }>("preview_meeting_assignment_targets_v2", { p_agenda_item_id: agendaItemId, p_selections: selections });
       if (preview.blockers.length > 0) {
         throw new Error(preview.blockers.map((blocker) => `${blocker.unit_name_ar ?? "جهة مختارة"}: ${blocker.reason}`).join(" · "));
       }
-      await roomRpc("propose_meeting_assignment_batch_v2", {
-        p_agenda_item_id: agendaItemId, p_title: input.title, p_description: null,
+      await roomRpc("propose_decision_assignment_batch_v2", {
+        p_decision_id: decisionId, p_title: input.title, p_description: null,
         p_selections: selections, p_due_date: input.dueDate, p_follow_up_user_id: input.followUpId,
         p_requires_evidence: input.requiresEvidence, p_client_request_id: input.clientRequestId,
       });
@@ -690,13 +692,16 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onCloseRound={(round) => void perform(() => roomRpc("close_voting_round", { p_voting_round_id: round.id, p_reason: "إغلاق الجولة بعد اكتمال التصويت." }), "أُغلقت الجولة وحُسبت النتيجة.")}
           onCreateDecision={(round, item) => { setNotice(null); setDecisionDraft({ round, item }); }}
           onEditDecision={(decision, item, round) => { setNotice(null); setDecisionDraft({ round, item, decision }); }}
+          onAddDecision={(item, round) => { setNotice(null); setDecisionDraft({ round, item, requestId: crypto.randomUUID() }); }}
+          onReorderDecisions={(item, ids) => void perform(() => roomRpc("reorder_agenda_item_decisions_v2", { p_agenda_item_id: item.id, p_decision_ids: ids }), "حُفظ ترتيب القرارات.")}
+          onRemoveDecision={(decision) => void perform(() => roomRpc("remove_agenda_item_decision_v2", { p_decision_id: decision.id, p_expected_updated_at: decision.updated_at }), `حُذف القرار ${decision.decision_no}.`)}
           onComplete={() => { setNotice(null); setCompleteConfirmation(true); }}
         />}</div>
       )}
 
       {checkIn && <AttendanceQrDialog meetingId={meetingId} token={checkIn.token} expiresAt={checkIn.expires_at} publicOrigin={publicCheckInOrigin} attendance={session.attendance} viewerUserId={session.viewer.user_id} canRecordSelf={session.viewer.mode !== "member"} busy={busy} error={dialogError} onVerify={(record, status) => verifyAttendance([record], status)} onVerifyAll={(records) => verifyAttendance(records, "present")} onClose={() => setCheckIn(null)} onRenew={() => void createCheckInSession()} />}
 
-      {decisionDraft && <DecisionComposerDialog key={decisionDraft.decision?.id ?? decisionDraft.item.id} item={decisionDraft.item} round={decisionDraft.round} decision={decisionDraft.decision} busy={busy} error={dialogError} isRapporteur={rapporteur} onClose={() => setDecisionDraft(null)} onSubmit={submitDecision} />}
+      {decisionDraft && <DecisionComposerDialog key={decisionDraft.requestId ?? decisionDraft.decision?.id ?? decisionDraft.item.id} item={decisionDraft.item} round={decisionDraft.round} decision={decisionDraft.decision} additional={Boolean(decisionDraft.requestId)} busy={busy} error={dialogError} isRapporteur={rapporteur} onClose={() => setDecisionDraft(null)} onSubmit={submitDecision} />}
 
       {rejectedVoteResolutions[0] && (
         <RejectedVoteResolutionDialog

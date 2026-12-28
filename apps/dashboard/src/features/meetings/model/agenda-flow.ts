@@ -3,7 +3,10 @@ import type { AgendaDiscussionItem, Decision, ItemReferral, LiveMeetingSession, 
 export type AgendaItemFlow = {
   open: VotingRound | null;
   closed: VotingRound | null;
+  /** The item's first decision: the one drafted from its outcome. */
   decision: Decision | null;
+  /** Every decision of the item, in the council's order. */
+  decisions: Decision[];
   /** Set when the chair referred the item to another unit instead of a vote. */
   referral: ItemReferral | null;
   /** Eligible members who have not voted in the open round, as far as the server told this viewer. */
@@ -49,12 +52,12 @@ export function itemFlow(item: AgendaDiscussionItem, session: LiveMeetingSession
     ?? session.open_voting_rounds.find((round) => round.agenda_item_id === item.id)
     ?? null;
   const closed = latestClosedRound(rounds, item.id);
-  const decision = decisions.find((row) => row.agenda_item_id === item.id) ?? null;
+  const itemDecisions = decisions.filter((row) => row.agenda_item_id === item.id).sort((a, b) => (a.item_order ?? 1) - (b.item_order ?? 1));
   const remainingVoters = open?.participation?.length
     ? open.participation.filter((person) => !person.has_voted).length
     : Math.max(0, (open?.eligible_voter_count ?? 0) - (open?.votes_cast_count ?? 0));
   const referral = referrals.find((row) => row.agenda_item_id === item.id) ?? null;
-  return { open, closed, decision, referral, remainingVoters, hasVoting: Boolean(item.requires_voting || open || closed) };
+  return { open, closed, decision: itemDecisions[0] ?? null, decisions: itemDecisions, referral, remainingVoters, hasVoting: Boolean(item.requires_voting || open || closed) };
 }
 
 /** The item the council is on: the one under discussion or being voted, otherwise the first with work left. */
@@ -182,8 +185,9 @@ export function chairActions(
     actions.push({ kind: "decision", label: "صياغة القرار المعتمد" });
   } else if (flow.decision) {
     if (options.nextItemId) actions.push({ kind: "next_item", label: "الانتقال إلى البند التالي" });
-    if (flow.decision.can_edit_text) actions.push({ kind: "edit_decision", label: "تعديل القرار" });
-    note = `${flow.decision.decision_no} · تم إنشاء القرار. ${nextStepAfterResult(item, flow.closed, true)}`;
+    // With several decisions each one is edited on its own card, so the dock never edits the wrong one.
+    if (flow.decisions.length === 1 && flow.decision.can_edit_text) actions.push({ kind: "edit_decision", label: "تعديل القرار" });
+    note = `${flow.decisions.length > 1 ? `عدد قرارات الموضوع: ${flow.decisions.length}.` : `${flow.decision.decision_no} · تم إنشاء القرار.`} ${nextStepAfterResult(item, flow.closed, true)}`;
   } else if (flow.closed?.result === "rejected") {
     // A rejection is a decision of the council too: it is numbered, approved with the minutes, and may carry assignments.
     actions.push({ kind: "decision", label: "صياغة قرار عدم الموافقة" });

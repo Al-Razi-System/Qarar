@@ -20,12 +20,13 @@ const kindCopy: Record<DecisionKind, { title: string; draft: (topic: string) => 
 
 /**
  * Drafts the decision of an approved or rejected round or of a discussion-only item, or edits the text of a saved one
- * when `decision` is given. Editing changes the text only, never the result.
+ * when `decision` is given, or drafts a further decision of the same topic when `additional` is set. Editing changes the text only, never the result.
  */
-export function DecisionComposerDialog({ item, round, decision, busy, error, isRapporteur, onClose, onSubmit }: {
+export function DecisionComposerDialog({ item, round, decision, additional = false, busy, error, isRapporteur, onClose, onSubmit }: {
   item: AgendaDiscussionItem;
   round: VotingRound | null;
   decision?: Decision;
+  additional?: boolean;
   busy: boolean;
   error?: string | null;
   isRapporteur: boolean;
@@ -34,7 +35,7 @@ export function DecisionComposerDialog({ item, round, decision, busy, error, isR
 }) {
   const kind: DecisionKind = round?.result === "approved" ? "approval" : round?.result === "rejected" ? "rejection" : "acknowledgement";
   const copy = kindCopy[kind];
-  const [text, setText] = useState(decision?.decision_text ?? copy.draft(item.topic?.title_ar ?? "الموضوع"));
+  const [text, setText] = useState(decision?.decision_text ?? (additional ? "" : null) ?? copy.draft(item.topic?.title_ar ?? "الموضوع"));
   const length = text.trim().length;
   const unchanged = Boolean(decision) && text.trim() === decision?.decision_text.trim();
   const valid = length >= MIN_DECISION_LENGTH && !unchanged;
@@ -48,14 +49,15 @@ export function DecisionComposerDialog({ item, round, decision, busy, error, isR
     ? "اكتب عشرة أحرف على الأقل ليُفعَّل الحفظ."
     : decision
       ? unchanged ? "لم يتغير النص بعد." : "يُحفظ النص الجديد ويُسجَّل النص السابق في سجل التدقيق. يبقى التعديل متاحاً إلى اعتماد المحضر."
+      : additional ? "يُضاف بعد القرارات السابقة برقم مستقل، ولك أن ترتبها وتضيف تكليفات عليه."
       : kind === "acknowledgement" ? "سيُنشأ القرار بحالة «جاهز للاعتماد» ويبقى مرتبطاً بالبند." : "سيُنشأ القرار بحالة «جاهز للاعتماد» ويبقى مرتبطاً بالبند وجولة التصويت.";
 
   return (
     <Dialog
-      title={decision ? `تعديل القرار ${decision.decision_no}` : copy.title}
+      title={decision ? `تعديل القرار ${decision.decision_no}` : additional ? "إضافة قرار آخر للموضوع" : copy.title}
       description={decision
         ? "يتغير نص القرار وحده، وتبقى نتيجة التصويت وحالة القرار كما هي."
-        : copy.description}
+        : additional ? "قرار مستقل على الموضوع نفسه، مبني على نتيجته كما هي. ما يحتاج تصويتاً مستقلاً يُضاف بنداً في جدول الأعمال." : copy.description}
       size="lg"
       onClose={onClose}
       closeDisabled={busy}
@@ -63,7 +65,7 @@ export function DecisionComposerDialog({ item, round, decision, busy, error, isR
         {error && <InlineMessage tone="error" className="w-full">{error}</InlineMessage>}
         <Button variant="ghost" onClick={onClose} disabled={busy}>إلغاء</Button>
         <Button onClick={() => void submit()} disabled={!valid} pending={busy} pendingLabel="جارٍ الحفظ…">
-          {decision ? "حفظ التعديل" : isRapporteur ? "حفظ الصياغة وإرسالها للاعتماد" : "إنشاء القرار وإرساله للاعتماد"}
+          {decision ? "حفظ التعديل" : additional ? "إضافة القرار" : isRapporteur ? "حفظ الصياغة وإرسالها للاعتماد" : "إنشاء القرار وإرساله للاعتماد"}
         </Button>
       </>}
     >

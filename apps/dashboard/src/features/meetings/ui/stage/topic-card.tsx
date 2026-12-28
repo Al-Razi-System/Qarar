@@ -13,12 +13,13 @@ import { Dialog } from "@/shared/ui/dialog";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
 import type { AgendaItemFlow, AgendaItemState } from "../../model/agenda-flow";
 import { finalSummaryReady } from "../../model/agenda-flow";
-import type { AgendaDiscussionItem, Decision, LiveMeetingSession, TopicGovernanceHistory } from "../../model/live-meeting";
+import type { AgendaDiscussionItem, LiveMeetingSession, TopicGovernanceHistory } from "../../model/live-meeting";
 import type { MeetingTopicAttachment } from "../../model/meeting";
 import { TopicAttachmentsPanel, type DownloadControl } from "../topic-attachments-panel";
 import { VoteResultPanel } from "../vote-result-panel";
 import { DiscussionSummary, type UpdateDiscussion } from "./discussion-summary";
 import { DocumentViewer } from "./document-viewer";
+import { ItemDecisions, type DecisionControls } from "./item-decisions";
 import { hasTopicHistory, TopicHistory } from "./topic-history";
 import { TopicContextDialog } from "./topic-context-dialog";
 
@@ -38,7 +39,8 @@ type Props = {
   summaryDraft?: string;
   onSummaryDraftChange: (text: string) => void;
   onUpdateDiscussion: UpdateDiscussion;
-  onEditDecision: (decision: Decision) => void;
+  /** What this viewer does with the item's decisions, and the assignments shown under each. */
+  decisionControls: DecisionControls;
   /** The member's ballot, placed right under the title while a round is open for them. */
   ballot?: ReactNode;
   /** A member sees the item the council is on; the chair's card scrolls inside its column. */
@@ -59,8 +61,6 @@ type Props = {
   downloads?: DownloadControl;
   /** The item's discussion timer, under its badges. */
   timer?: ReactNode;
-  /** The decision's assignments, under the decision. */
-  assignments?: ReactNode;
   /** Given to the council's chair: plans the item's duration from the item's menu. */
   durationPlan?: { minutes: number | null; control: PlannedMinutesControl };
 };
@@ -69,7 +69,7 @@ type Props = {
  * Everything the council needs on one agenda item: its guidance, its files and
  * what earlier councils decided, then the vote and the rapporteur's summary.
  */
-export function TopicCard({ item, total, flow, state, session, attachments, history, busy, presenting, summaryDraft, onSummaryDraftChange, onUpdateDiscussion, onEditDecision, ballot, className, panel, onPanelChange, panelLockedReason, document, onDocumentChange, controllerName, downloads, timer, assignments, durationPlan }: Props) {
+export function TopicCard({ item, total, flow, state, session, attachments, history, busy, presenting, summaryDraft, onSummaryDraftChange, onUpdateDiscussion, decisionControls, ballot, className, panel, onPanelChange, panelLockedReason, document, onDocumentChange, controllerName, downloads, timer, durationPlan }: Props) {
   const [chosenTab, setChosenTab] = useState<ReferenceTab | null>(null);
   const [expanded, setExpanded] = useState(false);
   // Folds the guidance, files and history away so a long item does not lengthen the screen.
@@ -101,10 +101,6 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
 
   const manager = session.viewer.can_manage_voting && !presenting;
   const role = presenting ? "member" : session.viewer.mode;
-  const decision = flow.decision;
-  // The chair already has the contextual action in the control dock. Keeping a
-  // second identical button in the decision card made the next step ambiguous.
-  const canEditDecision = Boolean(decision?.can_edit_text) && !manager && !presenting;
 
   const materials = <>
     {tab === "instructions" && <section aria-label="تعليمات المناقشة" className="q-instructions rounded-q-control border-s-4 border-q-primary bg-q-surface-2 p-4">
@@ -142,7 +138,7 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={state.tone}>{state.label}</Badge>
           {item.workflow_step_name_ar && <Badge tone="neutral">{item.workflow_step_name_ar}</Badge>}
-          {flow.decision && <Badge tone="success">{flow.decision.decision_no}</Badge>}
+          {flow.decisions.map((decision) => <Badge key={decision.id} tone="success">{decision.decision_no}</Badge>)}
         </div>
         {timer && <div className="border-t border-q-border pt-2">{timer}</div>}
       </header>
@@ -167,26 +163,7 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
 
       {ballot}
 
-      {decision && (
-        <section aria-label="القرار" className="flex flex-col gap-2 rounded-q-control border border-q-border bg-q-surface-2 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="m-0 text-q-ui font-bold">القرار {decision.decision_no}</h3>
-            {canEditDecision && <Button variant="secondary" disabled={busy} onClick={() => onEditDecision(decision)}>تعديل القرار</Button>}
-          </div>
-          <p className="m-0 whitespace-pre-line text-q-body">{decision.decision_text}</p>
-          {decision.quorum_continuation && <p className="m-0 text-q-caption font-bold text-q-warning">اتُخذ هذا القرار في اجتماع بنصاب غير مكتمل. السبب: {decision.quorum_continuation.reason}</p>}
-          {canEditDecision && <p className="m-0 text-q-caption text-q-text-2">هذا النص الرسمي للقرار؛ يعدّله الرئيس والمقرر إلى اعتماد المحضر. ملخص المناقشة مستقل عنه.</p>}
-        </section>
-      )}
-      {decision && assignments && (
-        <details open className="group rounded-q-control border border-q-border bg-q-surface">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-q-ui font-bold text-q-text">
-            <span>التكليفات والمهام</span>
-            <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="flex flex-col gap-3 border-t border-q-border p-4">{assignments}</div>
-        </details>
-      )}
+      <ItemDecisions decisions={flow.decisions} manager={manager} presenting={presenting} busy={busy} controls={decisionControls} />
 
       {tabs.length === 0 ? (
         <p className="m-0 rounded-q-control bg-q-surface-2 p-3 text-q-ui text-q-text-2">لا تعليمات ولا مرفقات ولا قرارات سابقة مسجلة لهذا الموضوع.</p>

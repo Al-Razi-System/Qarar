@@ -128,7 +128,7 @@ export function MeetingMinutesWorkspace({ meeting, minutes, text, loading, onTex
         <div className="flex flex-wrap gap-2"><Button variant="secondary" type="submit" onClick={onSave} disabled={loading || plainMinutesText(text).length < 20} className="flex items-center gap-2 rounded-q-control border px-4 py-2.5 font-bold disabled:opacity-40"><PenLine size={14} />حفظ المسودة</Button><Button variant="ghost" type="submit" onClick={onSubmit} disabled={loading || !minutes?.id || plainMinutesText(text).length < 20 || staleDecisions.length > 0} className="flex items-center gap-2 rounded-q-control px-5 py-2.5 font-bold disabled:opacity-40"><Send size={14} />تثبيت النسخة وإرسالها لجميع الحاضرين</Button></div>
         {minutes?.content_draft?.trim() && <a href={`/api/admin/meetings/${meeting.id}/minutes/word?draft=${encodeURIComponent(minutes.updated_at ?? "latest")}`} download className="inline-flex w-fit items-center gap-2 text-q-caption font-bold text-q-link hover:text-q-primary"><Download size={14} />تنزيل المسودة المحفوظة بصيغة Word للتنسيق فيه</a>}
         {saveStatus}
-        {staleDecisions.length > 0 && <StaleDecisionsPanel decisions={staleDecisions} text={text} canReword={Boolean(minutes?.viewer_can_edit_decisions && onAdoptDecisionWording)} busy={loading} onAdopt={onAdoptDecisionWording} />}
+        {staleDecisions.length > 0 && <StaleDecisionsPanel decisions={staleDecisions} all={minutes?.decisions ?? []} text={text} canReword={Boolean(minutes?.viewer_can_edit_decisions && onAdoptDecisionWording)} busy={loading} onAdopt={onAdoptDecisionWording} />}
       </> : <article className="rounded-q-control border border-q-border bg-q-bg"><div className="border-b border-q-border px-5 py-4"><h4 className="text-q-caption font-bold text-q-text">النص النهائي للمحضر</h4><p className="mt-1 text-q-caption text-q-text-2">كل توقيع أدناه مرتبط ببصمة هذه النسخة تحديدًا.</p></div><div className="p-5 text-q-body leading-8 text-q-text sm:p-7">{final ? <InstructionContent value={final} /> : "لم تُجهز نسخة المحضر بعد."}</div></article>}
 
       {!!approvals.length && <div><div className="mb-3 flex items-center justify-between"><h4 className="text-q-caption font-bold text-q-text">مصادقات الحاضرين</h4><span className="text-q-caption font-bold text-q-text-2">{myApproval ? "بطاقتك مميزة، ولا يمكنك التوقيع عن حاضر آخر" : "متابعة حالة توقيعات الحاضرين"}</span></div><div className="grid gap-3 md:grid-cols-2">{[...approvals].sort((a, b) => Number(Boolean(b.can_respond)) - Number(Boolean(a.can_respond))).map((approval) => <ApprovalCard key={approval.id} approval={approval} afterChairApproval={approvedByChair} myReturnPending={returnRequests.some((request) => request.is_mine && request.status === "pending")} onSign={() => openSigning(approval)} onReturn={() => { setReturning(approval); setReturnReason(""); setDialogError(null); }} />)}</div></div>}
@@ -275,8 +275,8 @@ function formatDate(value?: string | null) { return value ? new Intl.DateTimeFor
  * the record was edited after the draft. The chair and rapporteur adopt the minutes wording as the decision text
  * here; nobody has to regenerate the draft and lose their edits.
  */
-function StaleDecisionsPanel({ decisions, text, canReword, busy, onAdopt }: {
-  decisions: MinutesDecision[]; text: string; canReword: boolean; busy: boolean;
+function StaleDecisionsPanel({ decisions, all, text, canReword, busy, onAdopt }: {
+  decisions: MinutesDecision[]; all: MinutesDecision[]; text: string; canReword: boolean; busy: boolean;
   onAdopt?: (decision: MinutesDecision, wording: string) => Promise<void>;
 }) {
   return <section aria-label="قرارات تختلف صياغتها في المحضر" className="space-y-3 rounded-q-control border border-q-warning bg-q-warning-soft p-4">
@@ -286,15 +286,15 @@ function StaleDecisionsPanel({ decisions, text, canReword, busy, onAdopt }: {
         ? "يُرسل المحضر حين يطابق نصُّ كل قرار ما في المحضر. اعتمد صياغة المحضر نصاً للقرار، فيُحدَّث سجل القرار ويبقى المحضر كما حرّرته."
         : "يُرسل المحضر حين يطابق نصُّ كل قرار ما في المحضر. اعتماد صياغة المحضر نصاً للقرار من اختصاص رئيس المجلس أو مقرره؛ أو أعد كتابة القرار في المحضر بنصه المسجّل ثم احفظ."}</p>
     </div>
-    {decisions.map((decision) => <StaleDecisionRow key={decision.id} decision={decision} text={text} canReword={canReword} busy={busy} onAdopt={onAdopt} />)}
+    {decisions.map((decision) => <StaleDecisionRow key={decision.id} decision={decision} all={all} text={text} canReword={canReword} busy={busy} onAdopt={onAdopt} />)}
   </section>;
 }
 
-function StaleDecisionRow({ decision, text, canReword, busy, onAdopt }: {
-  decision: MinutesDecision; text: string; canReword: boolean; busy: boolean;
+function StaleDecisionRow({ decision, all, text, canReword, busy, onAdopt }: {
+  decision: MinutesDecision; all: MinutesDecision[]; text: string; canReword: boolean; busy: boolean;
   onAdopt?: (decision: MinutesDecision, wording: string) => Promise<void>;
 }) {
-  const found = minutesWordingFor(text, decision);
+  const found = minutesWordingFor(text, decision, all);
   const [wording, setWording] = useState(found ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -35,3 +35,12 @@ it("shows nothing for a topic without a periodic obligation", async () => {
   await vi.waitFor(() => expect(rpc).toHaveBeenCalled());
   expect(container).toBeEmptyDOMElement();
 });
+
+it("names every decision when the topic has several", async () => {
+  rpc.mockResolvedValue([{ id: "o1", reference_number: "TSO-1", available_from: "2026-11-01", due_on: "2026-11-07", status: "completed", execution_timing: "within_window", discussed_on: "2026-11-05", meeting: null,
+    decision: { id: "d1", decision_no: "DEC-1", decision_status: "approved" }, decisions: [{ id: "d1", decision_no: "DEC-1", decision_status: "approved" }, { id: "d2", decision_no: "DEC-2", decision_status: "approved" }] }]);
+  render(<TopicScheduleOccurrences topicId="t1"/>);
+  expect(await screen.findByText("القرارات")).toBeVisible();
+  expect(screen.getByText("DEC-1")).toBeVisible();
+  expect(screen.getByText("DEC-2")).toBeVisible();
+});

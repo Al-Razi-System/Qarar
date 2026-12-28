@@ -146,7 +146,7 @@ function Room({ mode, agenda, rounds, decisions = [], presenting = false, voting
           plannedMinutes={{ pendingItemId: null, errorItemId: null, error: null, onChange: noop }}
           referrals={referralsFor(referred)} onRequestReferral={noop}
           assignments={assigning ? { data: assignmentsFor(mode), activity: idleActivity, onCreate: async () => false, onConfirm: noop, onWithdraw: noop } : undefined}
-          onUpdateDiscussion={async () => true} onRequestPostpone={noop} onOpenRound={noop} onCloseRound={noop} onCreateDecision={noop} onEditDecision={noop} onComplete={noop} />
+          onUpdateDiscussion={async () => true} onRequestPostpone={noop} onOpenRound={noop} onCloseRound={noop} onCreateDecision={noop} onEditDecision={noop} onAddDecision={noop} onReorderDecisions={noop} onRemoveDecision={noop} onComplete={noop} />
       </div>
       {referring && <ReferralDialog topicTitle="اعتماد الخطة الدراسية لبرنامج الذكاء الاصطناعي" destinations={destinations} busy={false} onClose={noop} onSubmit={async () => false} />}
     </div>
@@ -166,6 +166,10 @@ export const MemberAssignments: Story = { name: "العضو: تكليفات ال
 export const ChairVoting: Story = { name: "الرئيس: التصويت مفتوح", args: { mode: "chair", agenda: voting, rounds: [openRound] } };
 export const ChairResult: Story = { name: "الرئيس: صياغة القرار", args: { mode: "chair", agenda: voting, rounds: [closedRound] } };
 export const ChairDecisionSaved: Story = { name: "الرئيس: القرار محفوظ وقابل للتعديل", args: { mode: "chair", agenda: decided, rounds: [closedRound], decisions: [savedDecision(true)] } };
+export const ChairSeveralDecisions: Story = { name: "الرئيس: عدة قرارات للموضوع", args: { mode: "chair", agenda: decided, rounds: [closedRound], assigning: true, decisions: [
+  { ...savedDecision(true), item_order: 1, can_arrange: true, can_remove: false, remove_blocked_reason: "لا يُحذف: سُجّل عليه تكليف." },
+  { ...savedDecision(true), id: "second-decision", decision_no: "DEC-2026-000099", item_order: 2, decision_text: "تكليف اللجنة المالية بإعداد الموازنة التقديرية.", can_arrange: true, can_remove: true },
+] } };
 export const MemberDecisionSaved: Story = { name: "العضو: القرار المحفوظ", args: { mode: "member", agenda: decided, rounds: [closedRound], decisions: [savedDecision(false)] } };
 export const RapporteurSummary: Story = { name: "المقرر: الملخص النهائي", args: { mode: "rapporteur", agenda: voting, rounds: [closedRound] } };
 export const MemberVoting: Story = { name: "العضو: بطاقة التصويت", args: { mode: "member", agenda: voting, rounds: [openRound], voting: true } };

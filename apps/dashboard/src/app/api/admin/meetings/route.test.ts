@@ -140,3 +140,13 @@ it("reschedules a session through its own V2 contract, touching nothing else", a
   expect(rpcV2).toHaveBeenCalledWith("reschedule_meeting_session_v2", params);
   expect(rpc).not.toHaveBeenCalled();
 });
+it("wakes the room by the meeting the database names when a topic's decisions change", async () => {
+  const meetingId = "8f0c2a8e-3d4b-4c1a-9e2f-5b7d8a9c0e1f";
+  for (const contract of ["add_agenda_item_decision_v2", "reorder_agenda_item_decisions_v2", "remove_agenda_item_decision_v2", "propose_decision_assignment_batch_v2"]) {
+    vi.mocked(publishMeetingEvent).mockClear(); rpcV2.mockClear();
+    rpcV2.mockResolvedValueOnce({ id: "d2", meeting_id: meetingId });
+    expect((await POST(request(contract, { p_decision_id: "d2" }))).status).toBe(200);
+    expect(rpcV2.mock.calls[0][0]).toBe(contract);
+    expect(publishMeetingEvent).toHaveBeenCalledWith(meetingId, { kind: "room", scope: "room" });
+  }
+});

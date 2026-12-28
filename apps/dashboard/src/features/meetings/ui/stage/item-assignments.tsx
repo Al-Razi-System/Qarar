@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
-import type { AssignmentPreview, AssignmentPreviewRow, AssignmentTargetSelection, AssignmentUserOption, MeetingAssignment, MeetingAssignments, NewAssignment } from "../../model/live-meeting";
+import type { AssignmentPreview, AssignmentPreviewRow, AssignmentTargetSelection, AssignmentUserOption, Decision, MeetingAssignment, MeetingAssignments, NewAssignment } from "../../model/live-meeting";
 
 /** What is running now, so its button shows pending and the others wait. */
 export type AssignmentActivity = { key: string | null; errorKey: string | null; error: string | null };
@@ -15,8 +15,14 @@ type Props = {
   viewer: MeetingAssignments["viewer"];
   options: MeetingAssignments["options"];
   activity: AssignmentActivity;
+  /** The decision this list belongs to. */
+  decisionId: string;
+  /** Every decision of the topic, offered in the form when there are several. */
+  decisions?: Decision[];
+  /** The form was opened without saying which decision; the leader then chooses it. */
+  askDecision?: boolean;
   /** Resolves true when the assignment was saved; the form then clears. */
-  onCreate: (input: NewAssignment) => Promise<boolean>;
+  onCreate: (input: NewAssignment, decisionId: string) => Promise<boolean>;
   onSearchUsers?: (query: string) => Promise<AssignmentUserOption[]>;
   /** Who the chosen targets resolve to, so each person can be seen and removed before issuing. */
   onPreview?: (targets: AssignmentTargetSelection[]) => Promise<AssignmentPreview>;
@@ -163,10 +169,15 @@ function stateOf(assignment: MeetingAssignment): { label: string; tone: "warning
  * The decision's assignments. The chair's become execution tasks at once;
  * the rapporteur's wait for the chair. Everyone in the room reads them.
  */
-export function ItemAssignments({ assignments, viewer, options, activity, onCreate, onSearchUsers, onPreview, onConfirm, onWithdraw, editorOpen, onEditorChange, addFromDock = false }: Props) {
+export function ItemAssignments({ assignments, viewer, options, activity, decisionId, decisions = [], askDecision = false, onCreate, onSearchUsers, onPreview, onConfirm, onWithdraw, editorOpen, onEditorChange, addFromDock = false }: Props) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = editorOpen ?? localOpen;
-  function changeOpen(next: boolean) { if (onEditorChange) onEditorChange(next); else setLocalOpen(next); }
+  const several = decisions.length > 1;
+  const [pickedDecision, setPickedDecision] = useState<string | null>(null);
+  const wantedDecision = !several ? decisionId : pickedDecision ?? (askDecision ? "" : decisionId);
+  // A decision removed from another screen while the form was open is chosen again, never replaced silently.
+  const target = !several || decisions.some((decision) => decision.id === wantedDecision) ? wantedDecision : "";
+  function changeOpen(next: boolean) { if (!next) setPickedDecision(null); if (onEditorChange) onEditorChange(next); else setLocalOpen(next); }
   const [title, setTitle] = useState("");
   const [targets, setTargets] = useState<AssignmentTargetSelection[]>([]);
   const [targetType, setTargetType] = useState("");
@@ -203,7 +214,8 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
     const key = `${target.kind}:${target.id}:${target.scopeUnitId ?? ""}`;
     setTargets((current) => current.some((item) => `${item.kind}:${item.id}:${item.scopeUnitId ?? ""}` === key) ? current : [...current, target]);
   }
-  const missing = title.trim().length < 5 ? "اكتب عنوان التكليف بخمسة أحرف على الأقل."
+  const missing = !target ? "اختر القرار الذي يتبعه التكليف."
+    : title.trim().length < 5 ? "اكتب عنوان التكليف بخمسة أحرف على الأقل."
     : targets.length === 0 ? "اختر مكلَّفاً واحداً على الأقل."
     : live && (preview.state === "loading" || (preview.state === "ready" && !fresh)) ? "جارٍ تحديد المكلَّفين…"
     : live && preview.state === "error" ? "تعذرت معاينة المكلَّفين؛ عدّل الاختيار أو أعد المحاولة."
@@ -223,8 +235,8 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
     const saved = await onCreate({
       title: title.trim(), targets: finalTargets,
       dueDate: dueDate || null, followUpId: followUp || null, requiresEvidence, clientRequestId,
-    });
-    if (saved) { setRemoved([]); setTitle(""); setTargets([]); setTargetType(""); setTargetScope(""); setDueDate(""); setFollowUp(""); setRequiresEvidence(false); setClientRequestId(crypto.randomUUID()); }
+    }, target);
+    if (saved) { setPickedDecision(null); setRemoved([]); setTitle(""); setTargets([]); setTargetType(""); setTargetScope(""); setDueDate(""); setFollowUp(""); setRequiresEvidence(false); setClientRequestId(crypto.randomUUID()); }
   }
 
   if (assignments.length === 0 && !canWrite) return null;
@@ -234,7 +246,7 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
         <h3 className="m-0 text-q-ui font-bold">التكليفات والمهام</h3>
         {canWrite && !addFromDock && <Button variant="secondary" disabled={busy} onClick={() => changeOpen(true)}>{viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>}
       </div>
-      {canWrite && <p className="m-0 text-q-caption text-q-text-2">يمكن إصدار المطلوب نفسه لعدة أشخاص أو جهات دفعة واحدة. تنشأ لكل مستهدف مهمة مستقلة، ولا يصدر أي جزء إذا تعذر تحديد مسؤول إحدى الجهات. لا تُرسل التكاليف إلى المكلَّفين إلا بعد اعتماد المحضر، حين يرسلها رئيس المجلس.</p>}
+      {canWrite && !several && <p className="m-0 text-q-caption text-q-text-2">يمكن إصدار المطلوب نفسه لعدة أشخاص أو جهات دفعة واحدة. تنشأ لكل مستهدف مهمة مستقلة، ولا يصدر أي جزء إذا تعذر تحديد مسؤول إحدى الجهات. لا تُرسل التكاليف إلى المكلَّفين إلا بعد اعتماد المحضر، حين يرسلها رئيس المجلس.</p>}
       {assignments.length === 0 ? (
         <p className="m-0 text-q-ui text-q-text-2">لا تكليفات على هذا القرار بعد.</p>
       ) : (
@@ -281,8 +293,15 @@ export function ItemAssignments({ assignments, viewer, options, activity, onCrea
         </ul>
       )}
 
-      {canWrite && options && open && <Dialog title={viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"} description="يرتبط بالقرار الحالي؛ حدد المطلوب والمكلَّف ومن يتابع التنفيذ." size="lg" scrollContent closeDisabled={busy} onClose={() => changeOpen(false)}>
+      {canWrite && options && open && <Dialog title={viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"} description={several ? "اختر القرار، ثم حدد المطلوب والمكلَّف ومن يتابع التنفيذ." : "يرتبط بالقرار الحالي؛ حدد المطلوب والمكلَّف ومن يتابع التنفيذ."} size="lg" scrollContent closeDisabled={busy} onClose={() => changeOpen(false)}>
         <form onSubmit={(event) => void submit(event)} aria-label="تكليف جديد" className="flex flex-col gap-3 rounded-q-control bg-q-surface-2 p-3">
+          {several && <label className="flex flex-col gap-1 rounded-q-control border border-q-border bg-q-surface p-4 text-q-ui font-bold text-q-text">
+            القرار الذي يتبعه التكليف
+            <select value={target} disabled={busy} onChange={(event) => setPickedDecision(event.target.value)} className="h-11 w-full min-w-0 rounded-q-control border border-q-border bg-q-surface px-3 text-q-ui font-normal text-q-text">
+              <option value="">اختر القرار</option>
+              {decisions.map((decision, index) => <option key={decision.id} value={decision.id}>{`القرار ${index + 1}: ${decision.decision_text.length > 70 ? `${decision.decision_text.slice(0, 70)}…` : decision.decision_text}`}</option>)}
+            </select>
+          </label>}
           <section className="flex flex-col gap-3 rounded-q-control border border-q-border bg-q-surface p-4">
             <header><h3 className="m-0 flex items-center gap-2 text-q-ui font-bold text-q-text"><span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-q-primary text-q-caption text-q-on-primary">1</span>ما المطلوب؟</h3><p className="m-0 mt-1 text-q-caption text-q-text-2">اكتب المطلوب عمله بجملة واضحة.</p></header>
           <label className="flex flex-col gap-1 text-q-ui font-bold text-q-text">

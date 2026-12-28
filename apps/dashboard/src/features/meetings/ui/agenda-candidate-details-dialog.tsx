@@ -183,7 +183,12 @@ export function AgendaCandidateDetailsDialog({ candidate, meetingId, busy, onClo
   }
 
   const executed = useMemo(() => executedHistory(history), [history]);
-  const sourceDecision = useMemo(() => executed.flatMap((item) => item.decisions).at(0), [executed]);
+  // Everything the last council that decided the topic decided on it, as one numbered text when there are several.
+  const sourceDecision = useMemo(() => {
+    const decisions = executed.find((item) => item.decisions.length > 0)?.decisions ?? [];
+    if (decisions.length < 2) return decisions.at(0);
+    return { decision_no: decisions.map((decision) => decision.decision_no).join("، "), decision_text: decisions.map((decision, index) => `${index + 1}. ${decision.decision_text}`).join("\n") };
+  }, [executed]);
   const sourceMeeting = executed.at(0)?.meeting;
   const sourceDecisionNo = candidate.source_decision_no ?? sourceDecision?.decision_no;
   const snapshot = topic?.typed_creation_request?.snapshot;
