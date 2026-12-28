@@ -62,9 +62,9 @@ export function ItemDecisions({ decisions, manager, presenting, busy, controls }
             {canEdit && index === 0 && <p className="m-0 text-q-caption text-q-text-2">{several ? "هذه النصوص الرسمية للقرارات؛ يعدّلها الرئيس والمقرر إلى اعتماد المحضر. ملخص المناقشة مستقل عنها." : "هذا النص الرسمي للقرار؛ يعدّله الرئيس والمقرر إلى اعتماد المحضر. ملخص المناقشة مستقل عنه."}</p>}
             {canArrange && (
               <div className="flex flex-wrap items-center gap-2 border-t border-q-border pt-2">
-                <Button variant="ghost" className="px-3" disabled={busy || index === 0} aria-label={`تقديم القرار ${place}`} title={index === 0 ? "هو الأول" : "تقديم"} onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></Button>
-                <Button variant="ghost" className="px-3" disabled={busy || place === decisions.length} aria-label={`تأخير القرار ${place}`} title={place === decisions.length ? "هو الأخير" : "تأخير"} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></Button>
-                <Button variant="ghost" className="px-3" disabled={busy || !decision.can_remove} aria-label={`حذف القرار ${place}`} onClick={() => void remove(decision)}><Trash2 size={18} aria-hidden="true" />حذف</Button>
+                <Button variant="ghost" className="min-w-11 px-3" disabled={busy || index === 0} aria-label={`تقديم القرار ${place}`} title={index === 0 ? "هو الأول" : "تقديم"} onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></Button>
+                <Button variant="ghost" className="min-w-11 px-3" disabled={busy || place === decisions.length} aria-label={`تأخير القرار ${place}`} title={place === decisions.length ? "هو الأخير" : "تأخير"} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></Button>
+                <Button variant="ghost" className="min-w-11 px-3" disabled={busy || !decision.can_remove} aria-label={`حذف القرار ${place}`} onClick={() => void remove(decision)}><Trash2 size={18} aria-hidden="true" />حذف</Button>
                 {!decision.can_remove && decision.remove_blocked_reason && <span className="text-q-caption text-q-text-2">{decision.remove_blocked_reason}</span>}
               </div>
             )}
