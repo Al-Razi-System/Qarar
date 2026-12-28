@@ -40,10 +40,18 @@ type Props = {
   className?: string;
 };
 
+/** An academic title standing alone or attached to the name: «د.», «أ.م.د.», «أ.د/», «د». */
+const TITLE_WORD = /^(?:(?:[أادم]\s*[./]\s*)+[أادم]?|[أادم]|[./])$/;
+
+/** The words of a person's name without the academic title written before it. */
+export function nameWords(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1 && TITLE_WORD.test(words[0])) words.shift();
+  return words;
+}
+
 export function initialOf(name: string) {
-  const parts = name.trim().split(/\s+/);
-  const word = /^(د|أ|م)\.?$/.test(parts[0] ?? "") ? parts[1] : parts[0];
-  return (word ?? "").charAt(0) || "؟";
+  return (nameWords(name)[0] ?? "").charAt(0) || "؟";
 }
 
 /**
@@ -82,7 +90,7 @@ export function MemberSeat({ name, status, roleLabel, chair = false, onOpen, pho
       ) : (
         <div className={avatarClass}>{avatar}</div>
       )}
-      <span className="max-w-full truncate font-sans text-q-caption font-bold text-q-text" title={name}>{name}</span>
+      <span className={cn("max-w-full break-words font-sans text-q-caption font-bold text-q-text", small ? "line-clamp-3" : "line-clamp-2")} title={name}>{name}</span>
       {small
         ? <span className="sr-only">{caption}</span>
         : <span className={cn("-mt-1 font-sans text-q-caption", status === "waiting" ? "text-q-link" : "text-q-text-2")}>{caption}</span>}

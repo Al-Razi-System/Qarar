@@ -30,7 +30,7 @@ export function CouncilTable({ seats, children, compact = false, onOpenSeat }: P
   const sideHeight = `${Math.max(left.length, 2) * (small ? 5.25 : 7)}rem`;
   function row(entries: StageSeat[], vertical = false, headRow = false) {
     if (entries.length === 0) return null;
-    return <ul aria-label="أعضاء المجلس" className={cn("m-0 flex list-none items-center p-0", vertical ? "flex-col justify-around gap-2" : headRow ? "justify-center gap-10" : "flex-wrap justify-around gap-2")}>
+    return <ul aria-label="أعضاء المجلس" className={cn("m-0 flex list-none p-0", vertical ? "flex-col items-center justify-around gap-2" : headRow ? "items-start justify-center gap-10" : "flex-wrap items-start justify-around gap-2")}>
       {entries.map(seat => <li key={seat.id} className="min-w-0"><MemberSeat name={seat.name} status={seat.status} roleLabel={seat.roleLabel} chair={seat.chair} photoUrl={seat.photoUrl} size={small ? "sm" : "md"} onOpen={onOpenSeat ? () => onOpenSeat(seat) : undefined} /></li>)}
     </ul>;
   }

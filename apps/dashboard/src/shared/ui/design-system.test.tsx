@@ -7,7 +7,7 @@ import { Button } from "./button";
 import { Card } from "./card";
 import { Dialog } from "./dialog";
 import { InlineMessage } from "./inline-message";
-import { MemberSeat } from "./member-seat";
+import { MemberSeat, initialOf } from "./member-seat";
 import { SegmentedControl } from "./segmented-control";
 import { TextArea } from "./text-area";
 
@@ -99,6 +99,17 @@ describe("MemberSeat", () => {
     render(<MemberSeat name="د. منصور" status="present" roleLabel="الرئيس" chair />);
     expect(screen.getByText("م")).toBeInTheDocument();
     expect(screen.getByText("الرئيس")).toBeInTheDocument();
+  });
+
+  it.each(["أ.م.د. يحيى الاشموري", "أ.د/ يحيى الاشموري", "أ.د. يحيى", "أ. يحيى", "م. يحيى", "د يحيى", "أ . د . يحيى", "يحيى الاشموري"])("shows the first letter of the name, not of the title: %s", (name) => {
+    expect(initialOf(name)).toBe("ي");
+  });
+
+  it("keeps a name that starts with a title's letter", () => {
+    expect(initialOf("داود سالم")).toBe("د");
+    expect(initialOf("أ.م.د. أحمد")).toBe("أ");
+    expect(initialOf("د.")).toBe("د");
+    expect(initialOf(" ")).toBe("؟");
   });
 
   it("opens the contact card only when a handler is provided", async () => {

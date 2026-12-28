@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Badge } from "@/shared/ui/badge";
+import { nameWords } from "@/shared/ui/member-seat";
 import { cn } from "@/shared/lib/utils";
 import type { Attendance } from "../model/live-meeting";
 
@@ -15,7 +16,7 @@ export function AttendanceVerificationRow({ record, busy, isSelf, highlighted = 
   highlighted?: boolean;
   onVerify: (record: Attendance, status: "present" | "absent" | "excused") => void;
 }) {
-  const initials = record.full_name_ar.split(" ").slice(0, 2).map((part) => part[0]).join("");
+  const initials = nameWords(record.full_name_ar).slice(0, 2).map((part) => part[0]).join("");
   const actionDisabled = busy || isSelf;
 
   return (
