@@ -39,7 +39,7 @@ const verbs: Record<string, string> = {
   update: "تعديل", updated: "تعديل", save: "حفظ", saved: "حفظ", save_item: "حفظ بند", save_identity: "حفظ الهوية",
   direct_save: "حفظ مباشر", set: "تعيين", set_status: "تغيير الحالة", change: "تغيير", changed: "تغيير",
   text_update: "تعديل النص", profile_update: "تحديث الملف الشخصي", avatar_update: "تحديث الصورة", avatar_remove: "حذف الصورة",
-  delete: "حذف", remove_item: "حذف بند", revoke: "سحب", disable: "تعطيل", deactivate: "تعطيل", deactivated: "تعطيل",
+  delete: "حذف", remove: "حذف", reorder: "إعادة ترتيب", remove_item: "حذف بند", revoke: "سحب", disable: "تعطيل", deactivate: "تعطيل", deactivated: "تعطيل",
   enable: "تفعيل", activate: "تفعيل", activated: "تفعيل", reactivated: "إعادة تفعيل", set_item_active: "تفعيل بند",
   approve: "اعتماد", approved: "اعتماد", approve_with_minutes: "اعتماد مع المحضر", accepted: "قبول", reject: "رفض",
   submit: "تقديم", submitted: "تقديم", request: "طلب", requested: "طلب", respond: "رد", propose: "اقتراح",

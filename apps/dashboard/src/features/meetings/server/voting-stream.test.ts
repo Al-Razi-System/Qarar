@@ -75,6 +75,7 @@ describe("room change signals", () => {
   it("names the contracts that change the room or its broadcast, and no read", () => {
     expect(roomScopeOf("update_agenda_discussion")).toBe("room");
     expect(roomScopeOf("create_decision_from_voting_round")).toBe("room");
+    for (const contract of ["record_agenda_item_decision_v2", "add_agenda_item_decision_v2", "reorder_agenda_item_decisions_v2", "remove_agenda_item_decision_v2", "propose_decision_assignment_batch_v2"]) expect(roomScopeOf(contract)).toBe("room");
     expect(roomScopeOf("open_voting_round")).toBeNull();
     expect(roomScopeOf("set_meeting_broadcast_v2")).toBe("broadcast");
     expect(roomScopeOf("get_meeting_session_detail")).toBeNull();

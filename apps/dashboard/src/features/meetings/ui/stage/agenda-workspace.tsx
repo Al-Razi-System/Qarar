@@ -57,7 +57,7 @@ type Props = {
     error?: string | null;
     onRetry?: () => void;
     activity: AssignmentActivity;
-    onCreate: (agendaItemId: string, input: NewAssignment) => Promise<boolean>;
+    onCreate: (agendaItemId: string, input: NewAssignment, decisionId: string) => Promise<boolean>;
     onSearchUsers?: (query: string) => Promise<AssignmentUserOption[]>;
     onPreview?: (agendaItemId: string, targets: AssignmentTargetSelection[]) => Promise<AssignmentPreview>;
     onConfirm: (assignment: MeetingAssignment) => void;
@@ -78,6 +78,10 @@ type Props = {
   /** `round` is the closed round of a voted item, or null for a discussion-only item. */
   onCreateDecision: (round: VotingRound | null, item: AgendaDiscussionItem) => void;
   onEditDecision: (decision: Decision, item: AgendaDiscussionItem, round: VotingRound | null) => void;
+  /** The chair and the rapporteur add, order and remove the further decisions of a topic. */
+  onAddDecision: (item: AgendaDiscussionItem, round: VotingRound | null) => void;
+  onReorderDecisions: (item: AgendaDiscussionItem, decisionIds: string[]) => void;
+  onRemoveDecision: (decision: Decision) => void;
   onComplete: () => void;
 };
 
@@ -87,13 +91,14 @@ type Props = {
  * the dock under the table. A member follows the item the council is on: its
  * topic and ballot first, the table beside it, and no navigation of their own.
  */
-export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastError = null, onBroadcast, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onRequestEarlyClose, onAddTopic, onCloseRound, onCreateDecision, onEditDecision, onComplete }: Props) {
+export function AgendaWorkspace({ structure, session, agenda, attachments, topicHistory, rounds, decisions, busy, presenting, stage, compactStage, ballot, broadcast = null, broadcastError = null, onBroadcast, onBroadcastDocument, downloads, timers, plannedMinutes, assignments, referrals, onRequestReferral, onUpdateDiscussion, onRequestPostpone, onOpenRound, onRequestUnanimous, onRequestEarlyClose, onAddTopic, onCloseRound, onCreateDecision, onEditDecision, onAddDecision, onReorderDecisions, onRemoveDecision, onComplete }: Props) {
   const ordered = sortAgenda(agenda);
   const referred = referrals?.referrals ?? [];
   const currentId = activeAgendaItemId(session, ordered, rounds, decisions, referred);
   const [picked, setPicked] = useState<{ whileCurrent: string | null; itemId: string } | null>(null);
   const [summaryDrafts, setSummaryDrafts] = useState<Record<string, string>>({});
-  const [assignmentEditorItemId, setAssignmentEditorItemId] = useState<string | null>(null);
+  /** The open assignment form: under one decision, or (from the dock, with several) with the decision still to choose. */
+  const [assignmentEditor, setAssignmentEditor] = useState<{ itemId: string; decisionId: string | null } | null>(null);
 
   // When the council moves on (a decision saved, the next discussion started),
   // the controller's broadcast moves with it, as the chair's own pick did before.
@@ -168,17 +173,21 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
     },
   } : undefined;
 
-  const assignmentList = assignments?.error ? <InlineMessage tone="error">{assignments.error}<Button variant="secondary" onClick={assignments.onRetry}>إعادة تحميل التكليفات</Button></InlineMessage> : assignments?.data ? (
+  const several = flow.decisions.length > 1;
+  const assignmentsOf = (decision: Decision) => assignments?.error ? <InlineMessage tone="error">{assignments.error}<Button variant="secondary" onClick={assignments.onRetry}>إعادة تحميل التكليفات</Button></InlineMessage> : assignments?.data ? (
     <ItemAssignments
-      key={`assignments-${selected.id}`}
-      editorOpen={assignmentEditorItemId === selected.id}
-      onEditorChange={(open) => setAssignmentEditorItemId(open ? selected.id : null)}
-      addFromDock={manager && !presenting}
-      assignments={assignments.data.assignments.filter((row) => row.agenda_item_id === selected.id)}
+      key={`assignments-${decision.id}`}
+      decisionId={decision.id}
+      decisions={flow.decisions}
+      askDecision={assignmentEditor?.decisionId === null}
+      editorOpen={assignmentEditor?.itemId === selected.id && (assignmentEditor.decisionId ?? flow.decision?.id) === decision.id}
+      onEditorChange={(open) => setAssignmentEditor(open ? { itemId: selected.id, decisionId: decision.id } : null)}
+      addFromDock={manager && !presenting && !several}
+      assignments={assignments.data.assignments.filter((row) => several ? row.decision_id === decision.id : row.agenda_item_id === selected.id)}
       viewer={assignments.data.viewer}
       options={presenting ? null : assignments.data.options}
       activity={assignments.activity}
-      onCreate={(input) => assignments.onCreate(selected.id, input)}
+      onCreate={(input, decisionId) => assignments.onCreate(selected.id, input, decisionId)}
       onSearchUsers={assignments.onSearchUsers}
       onPreview={assignments.onPreview ? (targets) => assignments.onPreview!(selected.id, targets) : undefined}
       onConfirm={assignments.onConfirm}
@@ -189,8 +198,9 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
   const decisionTools = assignmentNeedsDecision ? <div className="flex flex-wrap items-center gap-2">
     <Button variant="secondary" disabled>{assignments?.data?.viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>
     <span className="text-q-caption text-q-text-2">يرتبط التكليف بقرار البند؛ يُتاح بعد صياغة القرار.</span>
-  </div> : flow.decision && !presenting && assignments ? <div className="flex flex-wrap items-center gap-2">
-    {assignments.error ? <><span className="text-q-caption text-q-danger">{assignments.error}</span><Button variant="secondary" onClick={assignments.onRetry}>إعادة تحميل التكليفات</Button></> : assignments.data && (assignments.data.viewer.can_issue || assignments.data.viewer.can_propose) && assignments.data.options && <Button variant="secondary" disabled={busy} onClick={() => setAssignmentEditorItemId(selected.id)}>{assignments.data.viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>}
+  </div> : flow.decision && !presenting && (assignments || flow.decision.can_arrange) ? <div className="flex flex-wrap items-center gap-2">
+    {flow.decision.can_arrange && <Button variant="secondary" disabled={busy} onClick={() => onAddDecision(selected, flow.closed)}>إضافة قرار آخر</Button>}
+    {!assignments ? null : assignments.error ? <><span className="text-q-caption text-q-danger">{assignments.error}</span><Button variant="secondary" onClick={assignments.onRetry}>إعادة تحميل التكليفات</Button></> : assignments.data && (assignments.data.viewer.can_issue || assignments.data.viewer.can_propose) && assignments.data.options && <Button variant="secondary" disabled={busy} onClick={() => setAssignmentEditor({ itemId: selected.id, decisionId: several ? null : flow.decision?.id ?? null })}>{assignments.data.viewer.can_issue ? "إضافة تكليف" : "اقتراح تكليف"}</Button>}
   </div> : null;
 
   const topic = (
@@ -207,7 +217,13 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
       summaryDraft={summaryDrafts[selected.id]}
       onSummaryDraftChange={(text) => setSummaryDrafts((drafts) => ({ ...drafts, [selected.id]: text }))}
       onUpdateDiscussion={onUpdateDiscussion}
-      onEditDecision={(decision) => onEditDecision(decision, selected, flow.closed)}
+      decisionControls={{
+        onEdit: (decision) => onEditDecision(decision, selected, flow.closed),
+        onAdd: () => onAddDecision(selected, flow.closed),
+        onReorder: (ids) => onReorderDecisions(selected, ids),
+        onRemove: onRemoveDecision,
+        assignmentsOf,
+      }}
       ballot={ballot}
       panel={live ? live.panel : undefined}
       onPanelChange={controls && onBroadcast ? (panel) => onBroadcast(selected.id, panel) : undefined}
@@ -220,7 +236,6 @@ export function AgendaWorkspace({ structure, session, agenda, attachments, topic
       downloads={downloadControl}
       timer={timer}
       durationPlan={durationPlan}
-      assignments={assignmentList}
     />
   );
   const domainHeadings: Record<string, string> = {};

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { AgendaDiscussionItem, Decision, LiveMeetingSession, MeetingBroadcast, VotingRound } from "../../model/live-meeting";
+import type { AgendaDiscussionItem, Decision, LiveMeetingSession, MeetingAssignment, MeetingBroadcast, VotingRound } from "../../model/live-meeting";
 import { DecisionComposerDialog } from "../decision-composer-dialog";
 import { AgendaWorkspace } from "./agenda-workspace";
 import { MemberVoteCard } from "./member-vote-card";
@@ -27,7 +27,7 @@ const second: AgendaDiscussionItem = { id: "a2", agenda_order: 2, agenda_status:
 
 function setup(mode: "chair" | "rapporteur" | "member", overrides: Partial<Parameters<typeof AgendaWorkspace>[0]> = {}) {
   const handlers = {
-    onUpdateDiscussion: vi.fn(async () => true), onRequestPostpone: vi.fn(), onOpenRound: vi.fn(), onRequestUnanimous: vi.fn(), onCloseRound: vi.fn(), onCreateDecision: vi.fn(), onEditDecision: vi.fn(), onComplete: vi.fn(),
+    onUpdateDiscussion: vi.fn(async () => true), onRequestPostpone: vi.fn(), onOpenRound: vi.fn(), onRequestUnanimous: vi.fn(), onCloseRound: vi.fn(), onCreateDecision: vi.fn(), onEditDecision: vi.fn(), onAddDecision: vi.fn(), onReorderDecisions: vi.fn(), onRemoveDecision: vi.fn(), onComplete: vi.fn(),
   };
   const props = { session: sessionOf(mode), agenda: [second, first], attachments: [], topicHistory: {}, rounds: [], decisions: [], busy: false, presenting: false, ...handlers, ...overrides };
   return { handlers, props, view: render(<AgendaWorkspace {...props} />) };
@@ -557,7 +557,7 @@ describe("AgendaWorkspace assignments", () => {
       followUpId: "u2",
       requiresEvidence: false,
       clientRequestId: expect.any(String),
-    });
+    }, "d1");
   });
 
   it("offers no assignment before the decision is drafted, nor a form on the presentation screen", () => {
@@ -574,6 +574,94 @@ describe("AgendaWorkspace assignments", () => {
     expect(within(dock).getByText("تعذر تحميل التكليفات.")).toBeInTheDocument();
     await userEvent.click(within(dock).getByRole("button", { name: "إعادة تحميل التكليفات" }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("several decisions on one topic", () => {
+  const closed: VotingRound = { id: "r1", agenda_item_id: "a1", status: "closed", result: "approved", closed_at: "2026-10-16T09:00:00Z" };
+  const done = { ...first, agenda_status: "discussed" };
+  const one: Decision = { id: "d1", decision_no: "DEC-1", agenda_item_id: "a1", item_order: 1, decision_status: "ready_for_approval", decision_text: "اعتماد الخطة كما عُرضت.", updated_at: "t1", can_edit_text: true, can_arrange: true, can_remove: false, remove_blocked_reason: "لا يُحذف: سُجّل عليه تكليف." };
+  const two: Decision = { ...one, id: "d2", decision_no: "DEC-2", item_order: 2, decision_text: "تكليف اللجنة المالية بالموازنة.", updated_at: "t2", can_remove: true, remove_blocked_reason: null };
+  const row = (id: string, decisionId: string, title: string): MeetingAssignment => ({ id, agenda_item_id: "a1", decision_id: decisionId, title_ar: title, description: null, assigned_user_id: "u2", assigned_user_name_ar: "د. هدى", assigned_unit_id: null, assigned_unit_name_ar: null, follow_up_user_id: null, follow_up_user_name_ar: null, requires_evidence: false, due_date: null, status: "active", revision: 1, proposed_by_me: false, action_no: null, action_status: null });
+  const assignments = (onCreate = vi.fn(async () => true)) => ({
+    data: { viewer: { can_issue: true, can_propose: false }, assignments: [row("s1", "d1", "إبلاغ الكليات"), row("s2", "d2", "إعداد الموازنة")], options: { users: [{ id: "u2", name_ar: "د. هدى" }], units: [] } },
+    activity: { key: null, errorKey: null, error: null }, onCreate, onConfirm: vi.fn(), onWithdraw: vi.fn(),
+  });
+  const room = { agenda: [done], rounds: [closed], decisions: [two, one] };
+  const dock = () => within(screen.getByRole("region", { name: "شريط التحكم في الاجتماع" }));
+  const card = (place: number) => screen.getByRole("region", { name: `القرار ${place} من 2` });
+
+  it("lets a leader add another decision from the dock, and nobody the server does not allow", async () => {
+    const { handlers, props, view } = setup("chair", { ...room, decisions: [one] });
+    await userEvent.click(dock().getByRole("button", { name: "إضافة قرار آخر" }));
+    expect(handlers.onAddDecision).toHaveBeenCalledWith(done, closed);
+    expect(screen.queryByRole("button", { name: /^حذف القرار/ })).not.toBeInTheDocument();
+    view.rerender(<AgendaWorkspace {...props} decisions={[{ ...one, can_arrange: false }]} />);
+    expect(screen.queryByRole("button", { name: "إضافة قرار آخر" })).not.toBeInTheDocument();
+  });
+
+  it("lists them in the council's order, each with its own assignments", () => {
+    setup("chair", { ...room, assignments: assignments() });
+    expect(card(1)).toHaveTextContent("اعتماد الخطة كما عُرضت.");
+    expect(card(2)).toHaveTextContent("تكليف اللجنة المالية بالموازنة.");
+    const [firstList, secondList] = screen.getAllByRole("region", { name: "التكليفات" });
+    expect(firstList).toHaveTextContent("إبلاغ الكليات"); expect(firstList).not.toHaveTextContent("إعداد الموازنة");
+    expect(secondList).toHaveTextContent("إعداد الموازنة");
+  });
+
+  it("edits, moves and removes a decision on its own card, writing why one cannot be removed", async () => {
+    const { handlers } = setup("chair", room);
+    expect(dock().queryByRole("button", { name: "تعديل القرار" })).not.toBeInTheDocument();
+    await userEvent.click(within(card(2)).getByRole("button", { name: "تعديل القرار 2" }));
+    expect(handlers.onEditDecision).toHaveBeenCalledWith(two, done, closed);
+    expect(within(card(1)).getByRole("button", { name: "تقديم القرار 1" })).toBeDisabled();
+    await userEvent.click(within(card(2)).getByRole("button", { name: "تقديم القرار 2" }));
+    expect(handlers.onReorderDecisions).toHaveBeenCalledWith(done, ["d2", "d1"]);
+    expect(within(card(1)).getByRole("button", { name: "حذف القرار 1" })).toBeDisabled();
+    expect(card(1)).toHaveTextContent("لا يُحذف: سُجّل عليه تكليف.");
+    await userEvent.click(within(card(2)).getByRole("button", { name: "حذف القرار 2" }));
+    expect(handlers.onRemoveDecision).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "حذف القرار" }));
+    expect(handlers.onRemoveDecision).toHaveBeenCalledWith(two);
+  });
+
+  it("asks which decision an assignment follows when the form is opened from the dock", async () => {
+    const onCreate = vi.fn(async () => true);
+    setup("chair", { ...room, assignments: assignments(onCreate) });
+    await userEvent.click(dock().getByRole("button", { name: "إضافة تكليف" }));
+    const form = within(screen.getByRole("form", { name: "تكليف جديد" }));
+    expect(form.getByText("اختر القرار الذي يتبعه التكليف.")).toBeInTheDocument();
+    await userEvent.selectOptions(form.getByLabelText("القرار الذي يتبعه التكليف"), "d2");
+    await userEvent.type(form.getByLabelText("عنوان التكليف"), "متابعة الصرف");
+    await userEvent.type(form.getByLabelText("البحث عن إضافة شخص أو جهة"), "هدى");
+    await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "د. هدى" }));
+    await userEvent.click(form.getByRole("button", { name: "إصدار التكليف" }));
+    expect(onCreate).toHaveBeenCalledWith("a1", expect.objectContaining({ title: "متابعة الصرف" }), "d2");
+  });
+
+  it("starts from the decision whose own button was pressed", async () => {
+    setup("chair", { ...room, assignments: assignments() });
+    await userEvent.click(within(screen.getAllByRole("region", { name: "التكليفات" })[1]).getByRole("button", { name: "إضافة تكليف" }));
+    expect(screen.getByLabelText("القرار الذي يتبعه التكليف")).toHaveValue("d2");
+  });
+
+  it("shows a member and the hall screen the decisions without any control", () => {
+    const plain = [one, two].map((decision) => ({ ...decision, can_edit_text: false, can_arrange: false, can_remove: false, remove_blocked_reason: null }));
+    const { view, props } = setup("member", { ...room, decisions: plain });
+    expect(within(card(2)).queryAllByRole("button")).toHaveLength(0);
+    view.rerender(<AgendaWorkspace {...props} session={sessionOf("chair")} decisions={[one, two]} presenting />);
+    expect(within(card(2)).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("drafts the further decision from an empty text", async () => {
+    const onSubmit = vi.fn(async () => true); const onClose = vi.fn();
+    render(<DecisionComposerDialog item={done} round={closed} additional busy={false} isRapporteur={false} onClose={onClose} onSubmit={onSubmit} />);
+    const dialog = within(screen.getByRole("dialog", { name: "إضافة قرار آخر للموضوع" }));
+    expect(dialog.getByLabelText(/نص القرار/)).toHaveValue("");
+    expect(dialog.getByRole("button", { name: "إضافة القرار" })).toBeDisabled();
+    await userEvent.type(dialog.getByLabelText(/نص القرار/), "رفع تقرير ربعي إلى المجلس.");
+    await userEvent.click(dialog.getByRole("button", { name: "إضافة القرار" }));
+    expect(onSubmit).toHaveBeenCalledWith("رفع تقرير ربعي إلى المجلس.");
   });
 });
 

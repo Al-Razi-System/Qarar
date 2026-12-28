@@ -72,3 +72,18 @@ describe("minutesWordingFor", () => {
     expect(minutesWordingFor(minutes, { id: "x", decision_no: "DEC-9", decision_text: "قرار لا علاقة له بالمحضر إطلاقاً." })).toBeNull();
   });
 });
+
+describe("a topic with several decisions", () => {
+  const text = "qarar:markdown:v1\n**القرار (4-1):** اعتماد خطة البرنامج للعام القادم.\n\n- تكليف: إبلاغ الكليات. المكلَّف: أحمد. المتابع: هدى.\n\n**جهة التنفيذ:** أحمد\n\n**القرار (4-2):** اعتماد خطة البرنامج البديلة بعد المراجعة.\n\n**الموضوع الخامس:** آخر";
+  const main: MinutesDecision = { id: "a", decision_no: "DEC-1", decision_text: "اعتماد خطة البرنامج للعام القادم." };
+  const alternative: MinutesDecision = { id: "b", decision_no: "DEC-2", decision_text: "اعتماد خطة البرنامج البديلة." };
+
+  it("reads each numbered block on its own", () => {
+    expect(minutesWordingFor(text, alternative, [main, alternative])).toBe("اعتماد خطة البرنامج البديلة بعد المراجعة.");
+  });
+
+  it("never offers wording that is already the other decision's text", () => {
+    const onlyFirst = text.slice(0, text.indexOf("**القرار (4-2)"));
+    expect(minutesWordingFor(onlyFirst, alternative, [main, alternative])).toBeNull();
+  });
+});

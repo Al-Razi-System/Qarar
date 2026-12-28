@@ -92,3 +92,9 @@ describe("formatting written in the editor reaches the PDF", () => {
     expect(formatted[6]).toEqual({ type: "rule" });
   });
 });
+
+it("keeps the place of each decision of one topic in its label", () => {
+  const several = parseMinutesContent("qarar:markdown:v1\n**القرار (4-1):** اعتماد ما ورد.\n\n- تكليف: إبلاغ الكليات. المكلَّف: أحمد.\n\n**القرار (4-2):** تشكيل لجنة.");
+  expect(several.map((block) => block.type)).toEqual(["labelled", "list", "labelled"]);
+  expect(several.filter((block) => block.type === "labelled")).toMatchObject([{ label: "القرار (4-1)" }, { label: "القرار (4-2)", text: "تشكيل لجنة." }]);
+});

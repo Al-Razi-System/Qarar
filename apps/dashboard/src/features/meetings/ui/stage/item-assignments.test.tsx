@@ -18,7 +18,7 @@ const row = (patch: Partial<MeetingAssignment> = {}): MeetingAssignment => ({
 
 function setup(viewer: MeetingAssignments["viewer"], assignments: MeetingAssignment[] = [], extra: Partial<Parameters<typeof ItemAssignments>[0]> = {}) {
   const handlers = { onCreate: vi.fn(async () => true), onConfirm: vi.fn(), onWithdraw: vi.fn(), onSearchUsers: vi.fn(async (query: string) => query === "منى" ? [{ id: "outside", name_ar: "منى عبدالله", email: "mona@uni.test", job_title: "مديرة التخطيط" }] : []) };
-  const props = { assignments, viewer, options: viewer.can_issue || viewer.can_propose ? options : null, activity: idle, ...handlers, ...extra };
+  const props = { decisionId: "d1", assignments, viewer, options: viewer.can_issue || viewer.can_propose ? options : null, activity: idle, ...handlers, ...extra };
   const view = render(<ItemAssignments {...props} />);
   const add = screen.queryByRole("button", { name: "إضافة تكليف" }) ?? screen.queryByRole("button", { name: "اقتراح تكليف" });
   if (add) fireEvent.click(add);
@@ -27,7 +27,7 @@ function setup(viewer: MeetingAssignments["viewer"], assignments: MeetingAssignm
 
 describe("ItemAssignments", () => {
   it("offers a clear entry and opens the form in a dialog instead of burying it", () => {
-    render(<ItemAssignments assignments={[]} viewer={{ can_issue: true, can_propose: false }} options={options} activity={idle} onCreate={vi.fn()} onConfirm={vi.fn()} onWithdraw={vi.fn()} />);
+    render(<ItemAssignments decisionId="d1" assignments={[]} viewer={{ can_issue: true, can_propose: false }} options={options} activity={idle} onCreate={vi.fn()} onConfirm={vi.fn()} onWithdraw={vi.fn()} />);
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "إضافة تكليف" }));
     expect(screen.getByRole("dialog", { name: "إضافة تكليف" })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("ItemAssignments", () => {
     await userEvent.click(screen.getByLabelText("يتطلب أدلة إنجاز"));
     expect(screen.getByText("يُعتمد التكليف فور إصداره، ويُرسل إلى المكلَّف حين يرسل رئيس المجلس التكاليف بعد اعتماد المحضر.")).toBeInTheDocument();
     await userEvent.click(issue);
-    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "تحديث الخطة الدراسية", targets: [{ kind: "unit", id: "g1", label: "عمادة القبول" }], dueDate: null, followUpId: "u2", requiresEvidence: true, clientRequestId: expect.any(String) }));
+    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "تحديث الخطة الدراسية", targets: [{ kind: "unit", id: "g1", label: "عمادة القبول" }], dueDate: null, followUpId: "u2", requiresEvidence: true, clientRequestId: expect.any(String) }), "d1");
     expect(screen.getByLabelText("يتطلب أدلة إنجاز")).not.toBeChecked();
     expect(screen.getByLabelText("عنوان التكليف")).toHaveValue("");
   });
@@ -71,7 +71,7 @@ describe("ItemAssignments", () => {
     await userEvent.click((await screen.findAllByRole("option", { name: /منى عبدالله/ }))[0]);
     await userEvent.type(screen.getByLabelText("عنوان التكليف"), "إعداد التقرير التنفيذي");
     await userEvent.click(screen.getByRole("button", { name: "إصدار التكليف" }));
-    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ targets: [expect.objectContaining({ kind: "user", id: "outside" })], followUpId: "outside" }));
+    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ targets: [expect.objectContaining({ kind: "user", id: "outside" })], followUpId: "outside" }), "d1");
   });
 
   it("keeps the form on failure and shows why, and shows pending while saving", async () => {
@@ -144,7 +144,7 @@ describe("ItemAssignments", () => {
     await userEvent.type(screen.getByLabelText("البحث عن إضافة شخص أو جهة"), "عمادة");
     await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "عمادة القبول" }));
     await userEvent.click(screen.getByRole("button", { name: "إصدار التكليف" }));
-    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ followUpId: null }));
+    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ followUpId: null }), "d1");
   });
 
   it("closes an open people list when the user presses anywhere else", async () => {
@@ -170,7 +170,7 @@ describe("ItemAssignments", () => {
     await userEvent.click(screen.getByRole("button", { name: "إزالة د. منى" }));
     expect(screen.getByText(/سيُكلَّف 1 شخص/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "إصدار التكليف" }));
-    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ targets: [{ kind: "unit", id: "d1", label: "قسم الحاسوب" }] }));
+    expect(handlers.onCreate).toHaveBeenCalledWith(expect.objectContaining({ targets: [{ kind: "unit", id: "d1", label: "قسم الحاسوب" }] }), "d1");
   });
 
   it("will not issue while a unit without a responsible is still listed", async () => {

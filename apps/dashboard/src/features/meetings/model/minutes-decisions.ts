@@ -27,7 +27,7 @@ export function decisionsMissingFromMinutes(text: string, decisions: MinutesDeci
   return (decisions ?? []).filter((decision) => !content.includes(plainMinutesText(decision.decision_text)));
 }
 
-const DECISION_LABEL = /\*\*القرار \(\d+\):\*\*/g;
+const DECISION_LABEL = /\*\*القرار \(\d+(?:-\d+)?\):\*\*/g;
 // A generated assignment line ("- تكليف: ... المكلَّف: ...") follows the decision but is not part of it.
 const ASSIGNMENT_LINE = /^\s*-\s+تكليف:.*المكلَّف:/;
 
@@ -42,7 +42,7 @@ function decisionTextOf(block: string) {
   return lines.join("\n");
 }
 
-/** Each "القرار (n):" block of the minutes, up to the next labelled paragraph, heading or assignment line. */
+/** Each "القرار (n):" block (or "القرار (n-k):" when the topic has several) of the minutes, up to the next labelled paragraph, heading or assignment line. */
 function minutesDecisionBlocks(text: string) {
   const source = text.startsWith(MARKDOWN_PREFIX) ? text.slice(MARKDOWN_PREFIX.length) : text;
   const starts = [...source.matchAll(DECISION_LABEL)];
@@ -63,13 +63,16 @@ function commonPrefix(a: string, b: string) {
 /**
  * How the minutes word a decision whose record text they no longer carry: the decision block that starts most
  * like the recorded text, as plain decision text. Null when no block resembles it, so the rapporteur writes it.
+ * Wording that is already another decision's text is never offered: one topic may hold several that start alike.
  * The returned wording is always found in the minutes, so adopting it clears decisionsMissingFromMinutes.
  */
-export function minutesWordingFor(text: string, decision: MinutesDecision) {
+export function minutesWordingFor(text: string, decision: MinutesDecision, decisions: MinutesDecision[] = []) {
   const recorded = plainMinutesText(decision.decision_text);
   const content = plainMinutesText(text);
+  const taken = new Set(decisions.filter((other) => other.id !== decision.id).map((other) => plainMinutesText(other.decision_text)));
   let best: { wording: string; score: number } | null = null;
   for (const wording of minutesDecisionBlocks(text)) {
+    if (taken.has(plainMinutesText(wording))) continue;
     const score = commonPrefix(plainMinutesText(wording), recorded);
     if (score >= 12 && (!best || score > best.score) && content.includes(plainMinutesText(wording))) best = { wording, score };
   }

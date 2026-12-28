@@ -54,7 +54,8 @@ const ROOM_CONTRACTS = new Set([
   "override_attendance", "verify_attendance", "record_meeting_attendance_v2", "recalculate_meeting_quorum", "apply_quorum_failure",
   "update_agenda_discussion", "save_agenda_topic_instructions",
   "set_agenda_item_downloads_v2", "set_agenda_item_planned_minutes_v2", "refer_agenda_item_v2",
-  "create_decision_from_voting_round", "update_meeting_decision_text",
+  "create_decision_from_voting_round", "record_agenda_item_decision_v2", "update_meeting_decision_text",
+  "add_agenda_item_decision_v2", "reorder_agenda_item_decisions_v2", "remove_agenda_item_decision_v2", "propose_decision_assignment_batch_v2",
   "open_meeting_opening_item_v2", "confirm_meeting_opening_item_v2", "propose_meeting_assignment_v2", "confirm_meeting_assignment_v2", "withdraw_meeting_assignment_v2",
   "propose_meeting_assignment_batch_v2", "confirm_meeting_assignment_batch_v2", "withdraw_meeting_assignment_batch_v2",
 ]);

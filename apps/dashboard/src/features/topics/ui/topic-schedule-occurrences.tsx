@@ -20,6 +20,8 @@ export type TopicScheduleOccurrence = {
   discussed_on: string | null;
   meeting: { id: string; meeting_no: string | null; title_ar: string } | null;
   decision: { id: string; decision_no: string; decision_status: string } | null;
+  /** Every decision of the occurrence, in order. */
+  decisions?: Array<{ id: string; decision_no: string; decision_status: string }>;
 };
 
 type Tone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -68,7 +70,7 @@ export function TopicScheduleOccurrences({ topicId }: { topicId: string }) {
         {(item.meeting || item.discussed_on || item.decision) && <dl className="m-0 mt-2 grid gap-1 text-q-caption text-q-text-2 sm:grid-cols-3">
           {item.meeting && <div><dt className="font-bold">الاجتماع</dt><dd className="m-0"><Link href={`/admin/meetings/${item.meeting.id}`} className="text-q-link underline">{item.meeting.title_ar}</Link></dd></div>}
           {item.discussed_on && <div><dt className="font-bold">تاريخ المناقشة</dt><dd className="m-0">{dayLabel(item.discussed_on)}</dd></div>}
-          <div><dt className="font-bold">القرار</dt><dd className="m-0">{item.decision ? <bdi>{item.decision.decision_no}</bdi> : item.status === "completed" ? "يصدر مع اعتماد المحضر" : "لم يصدر بعد"}</dd></div>
+          <div><dt className="font-bold">{(item.decisions?.length ?? 0) > 1 ? "القرارات" : "القرار"}</dt><dd className="m-0">{item.decision ? (item.decisions?.length ? item.decisions : [item.decision]).map((decision) => <bdi key={decision.id} className="block">{decision.decision_no}</bdi>) : item.status === "completed" ? "يصدر مع اعتماد المحضر" : "لم يصدر بعد"}</dd></div>
         </dl>}
       </li>;
     })}</ul>

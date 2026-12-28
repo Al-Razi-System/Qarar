@@ -253,6 +253,13 @@ export type Decision = {
   updated_at?: string;
   /** Whether this viewer may edit the text now, as decided by the server. */
   can_edit_text?: boolean;
+  /** Place among the decisions of its item, from 1. */
+  item_order?: number;
+  /** Whether this viewer may now add, reorder and remove decisions of the item, as decided by the server. */
+  can_arrange?: boolean;
+  can_remove?: boolean;
+  /** Why a viewer who may arrange cannot remove this one. */
+  remove_blocked_reason?: string | null;
   quorum_continuation?: QuorumContinuation | null;
 };
 

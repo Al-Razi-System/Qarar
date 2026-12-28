@@ -254,3 +254,14 @@ describe("voteTallyLabel", () => {
     expect(voteTallyLabel({ resolution_method: "member_vote", result: "approved", approve_count: 7, reject_count: 2, abstain_count: null })).toBe("موافق 7 · غير موافق 2 · ممتنع 0");
   });
 });
+
+it("keeps every decision of the item in the council's order and edits none from the dock when there are several", () => {
+  const second = { ...decision, id: "d2", decision_no: "ق-2", item_order: 2, can_edit_text: true };
+  const done = item({ agenda_status: "discussed" });
+  const flow = itemFlow(done, session(), [approved], [second, { ...decision, item_order: 1, can_edit_text: true }]);
+  expect(flow.decisions.map((row) => row.id)).toEqual(["d1", "d2"]);
+  expect(flow.decision?.id).toBe("d1");
+  const { actions, note } = chairActions(done, session(), flow);
+  expect(actions).toEqual([]);
+  expect(note).toContain("عدد قرارات الموضوع: 2.");
+});
