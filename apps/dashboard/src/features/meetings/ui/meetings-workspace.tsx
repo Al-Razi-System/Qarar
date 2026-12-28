@@ -841,7 +841,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       </section>}
 
       {viewMode === "list" ? <>
-      {!focused && <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="حالات الاجتماعات">
+      {!focused && <nav className="flex flex-wrap gap-2" aria-label="حالات الاجتماعات">
         {[{ key: "all", label: "كل الاجتماعات" }, ...meetingGroups].map((group) => {
           // Counted on the server across every meeting the filters match.
           const count = group.key === "all"

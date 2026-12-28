@@ -469,7 +469,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
     <header className="overflow-hidden rounded-q-control border border-q-border bg-q-surface ">
       <div className="border-b border-q-border bg-q-surface-2 px-5 py-5 text-q-text sm:px-7">
         <p className="text-q-caption font-bold text-q-warning">تفاصيل الموضوع</p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h1 className="text-q-h3 font-bold sm:text-q-h2">{topic.title_ar}</h1>{topic.is_corrected && <span className="rounded-q-pill bg-q-surface px-2.5 py-1 text-q-caption font-bold text-q-primary">مصحح · {topic.correction_no}</span>}</div><p className="mt-1 text-q-caption text-q-on-primary/75">{topic.topic_no ?? "موضوع مسجل"} · أنشئ في {dateLabel(topic.created_at)}</p></div><span className="rounded-full bg-q-surface/15 px-3 py-1.5 text-q-caption font-bold text-q-on-primary">{topicDisplayStatus(topic.status, priorRouteRequest, Boolean(topic.topic_type_version_id && topic.routing_status === "routing_ready" && ["new", "under_review"].includes(topic.status)))}</span></div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h1 className="text-q-h3 font-bold sm:text-q-h2">{topic.title_ar}</h1>{topic.is_corrected && <span className="rounded-q-pill bg-q-surface px-2.5 py-1 text-q-caption font-bold text-q-primary">مصحح · {topic.correction_no}</span>}</div><p className="mt-1 text-q-caption text-q-text-2">{topic.topic_no ?? "موضوع مسجل"} · أنشئ في {dateLabel(topic.created_at)}</p></div><span className="rounded-full bg-q-surface px-3 py-1.5 text-q-caption font-bold text-q-link">{topicDisplayStatus(topic.status, priorRouteRequest, Boolean(topic.topic_type_version_id && topic.routing_status === "routing_ready" && ["new", "under_review"].includes(topic.status)))}</span></div>
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-4 text-q-caption font-bold text-q-link sm:px-7" aria-label="سلسلة حوكمة الموضوع">
         {headerPath.map((item, index) => <span key={`${item}-${index}`} className="flex items-center gap-2"><span className={index === 0 ? "text-q-text" : ""}>{item}</span>{index < headerPath.length - 1 && <span className="text-q-text-2">←</span>}</span>)}
@@ -477,7 +477,7 @@ export function TopicDetailsWorkspace({ topicId }: { topicId: string }) {
       </div>
     </header>
 
-    <Card className="flex gap-1 overflow-x-auto rounded-q-card border border-q-border bg-q-surface p-1.5 ">
+    <Card className="flex flex-wrap gap-1 rounded-q-card border border-q-border bg-q-surface p-1.5 ">
       {tabs.map(({ id, label, icon: Icon }) => <Button key={id} variant={activeTab === id ? "primary" : "ghost"} aria-pressed={activeTab === id} onClick={() => setActiveTab(id)} className="shrink-0"><Icon size={16} />{topic.topic_type_version_id && id === "regulation" ? "اللائحة والبنود" : topic.topic_type_version_id && id === "workflow" ? "مسار الموضوع" : label}</Button>)}
     </Card>
 

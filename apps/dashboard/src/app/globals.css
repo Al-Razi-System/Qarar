@@ -229,6 +229,47 @@
   box-sizing: border-box;
 }
 
+/*
+ * A grid cell may shrink below its content. Without this a single long unwrapped title widens the
+ * implicit one-column track of a phone layout and pushes the whole page off the screen.
+ * Zero specificity, in the base layer: any min-w-* class still wins.
+ */
+@layer base {
+  :where(.grid) > :where(*) { min-width: 0; }
+}
+
+/* Headings step down on phones so a page title does not take half the first screen. */
+@media (max-width: 40rem) {
+  :root {
+    --text-q-h1: 1.5rem;
+    --text-q-h2: 1.25rem;
+    --text-q-h3: 1.125rem;
+  }
+}
+
+/*
+ * A wide table becomes one card per row where its own container is too narrow for it, whatever the
+ * screen is: the navigation rail takes 256px on a laptop. Each cell names its column (data-label).
+ */
+.q-stack { container-type: inline-size; }
+
+@container (max-width: 59.99rem) {
+  .q-stack-table { display: block; min-width: 0; }
+  .q-stack-table > thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .q-stack-table > tbody { display: block; }
+  .q-stack-table > tbody > tr {
+    position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem 1rem; padding: 1rem;
+  }
+  .q-stack-table > tbody > tr > td { display: block; min-width: 0; max-width: none; padding: 0; overflow-wrap: anywhere; }
+  .q-stack-table > tbody > tr > td:first-child { grid-column: 1 / -1; }
+  .q-stack-table > tbody > tr > td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 0.125rem; color: var(--q-text-3); font-size: var(--text-q-caption); font-weight: 400;
+  }
+  .q-stack-table > tbody > tr > td.q-stack-action { position: absolute; inset-block-start: 0.75rem; inset-inline-end: 0.75rem; }
+}
+
 html,
 body {
   min-height: 100%;

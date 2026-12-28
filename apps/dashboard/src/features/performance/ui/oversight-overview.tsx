@@ -36,8 +36,8 @@ export function OversightOverview({ data }: { data: Overview }) {
         <div className="flex flex-wrap items-center gap-4"><RhythmLegend /><ExportButton report={() => overviewReport(data, rows)} /></div>
       </div>
       <section aria-label="المجالس" className="overflow-hidden rounded-q-card border border-q-border bg-q-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-q-ui">
+        <div className="q-stack overflow-x-auto">
+          <table className="q-stack-table w-full min-w-[960px] border-collapse text-q-ui">
             <thead>
               <tr className="bg-q-surface-2 text-q-text">
                 <th scope="col" className={`${head} ps-6`}>المجلس</th>
@@ -59,28 +59,28 @@ export function OversightOverview({ data }: { data: Overview }) {
                       <Link href={`/admin/performance/${council.id}`} className="inline-flex min-h-11 items-center font-semibold text-q-link hover:underline">{council.name_ar}</Link>
                       {council.parent_name_ar && <div className="text-q-caption text-q-text-3">{council.parent_name_ar}</div>}
                     </td>
-                    <td className={cell}>
+                    <td data-label="إيقاع الانعقاد" className={cell}>
                       {council.marks.length > 0 && <SessionRhythm sessions={compactRhythm(council)} summary={`إيقاع الانعقاد: ${sentence}`} className="mb-1" />}
                       <div className="text-q-caption text-q-text-3">{sentence}</div>
                     </td>
-                    <td className={cell}>{percent(council.attendance.present, council.attendance.recorded)}</td>
-                    <td className={cell}>
+                    <td data-label="الحضور" className={cell}>{percent(council.attendance.present, council.attendance.recorded)}</td>
+                    <td data-label="اعتماد المحضر" className={cell}>
                       {council.minutes.avg_days == null ? "—" : days(Math.round(council.minutes.avg_days))}
                       {council.minutes.pending > 0 && <div className="text-q-caption text-q-accent-text">{council.minutes.pending} بانتظار الاعتماد</div>}
                     </td>
-                    <td className={cell}>
+                    <td data-label="القرارات" className={cell}>
                       {council.decision_stats.total > 0 ? council.decision_stats.total : "—"}
                       {council.decision_stats.needs_execution > 0 && <div className="text-q-caption text-q-text-3">نُفّذ {council.decision_stats.executed} من {council.decision_stats.needs_execution}</div>}
                     </td>
-                    <td className={cell}>
+                    <td data-label="الموضوعات" className={cell}>
                       {council.topics.total > 0 ? council.topics.total : "—"}
                       {council.topics.ungoverned > 0 && <Link href={`/admin/performance/topics?council=${council.id}&governance=ungoverned`} className="block text-q-caption font-semibold text-q-accent-text hover:underline">{council.topics.ungoverned} غير محوكمة</Link>}
                     </td>
-                    <td className={cell}>
+                    <td data-label="التكليفات" className={cell}>
                       {council.tasks.total > 0 ? `${council.tasks.done} من ${council.tasks.total}` : "—"}
                       {council.tasks.overdue > 0 && <div className="text-q-caption text-q-accent-text">{council.tasks.overdue} متأخرة</div>}
                     </td>
-                    <td className={`${cell} max-w-56 pe-6`}><Badge tone={stateTone[council.state]}>{stateLabel[council.state]}</Badge>{council.state !== "regular" && council.state !== "inactive" && <div className="mt-1 text-q-caption text-q-text-2">{councilReasons(council).join("، ")}</div>}</td>
+                    <td data-label="الحالة" className={`${cell} max-w-56 pe-6`}><Badge tone={stateTone[council.state]}>{stateLabel[council.state]}</Badge>{council.state !== "regular" && council.state !== "inactive" && <div className="mt-1 text-q-caption text-q-text-2">{councilReasons(council).join("، ")}</div>}</td>
                   </tr>
                 );
               })}

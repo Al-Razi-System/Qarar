@@ -596,7 +596,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   const stageProps = { session, agenda, rounds, decisions, referrals: referrals?.referrals, profiles, profilesError };
 
   const sectionNav = !presenting && tabs.length > 1 ? (
-    <nav aria-label="أقسام غرفة الاجتماع" className="flex w-full gap-1 overflow-x-auto rounded-q-control bg-q-surface-2 p-1 sm:w-auto">
+    <nav aria-label="أقسام غرفة الاجتماع" className="flex w-full flex-wrap gap-1 rounded-q-control bg-q-surface-2 p-1 sm:w-auto">
       {tabs.map((entry) => (
         <button
           key={entry.value}

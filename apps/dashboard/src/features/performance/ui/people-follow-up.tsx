@@ -42,8 +42,8 @@ export function PeopleFollowUpView({ data, initialCouncilId = "" }: { data: Peop
           <ExportButton report={() => peopleReport(data, rows, councilId)} />
         </div>
         {rows.length === 0 ? <p className="m-0 border-t border-q-border p-6 text-q-ui text-q-text-2">لا أعضاء بهذه التصفية.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[940px] border-collapse text-q-ui">
+          <div className="q-stack overflow-x-auto">
+            <table className="q-stack-table w-full min-w-[940px] border-collapse text-q-ui">
               <thead>
                 <tr className="bg-q-surface-2 text-q-text">
                   <th scope="col" className={`${head} ps-6`}>العضو</th><th scope="col" className={head}>الحضور</th><th scope="col" className={head}>التصويت</th>
@@ -62,12 +62,12 @@ export function PeopleFollowUpView({ data, initialCouncilId = "" }: { data: Peop
                         <span className="font-semibold text-q-text">{person.full_name_ar}</span>
                         <div className="text-q-caption text-q-text-3">{first.role_name_ar}، {first.name_ar}{rest.length > 0 ? `، و${rest.length === 1 ? "مجلس آخر" : `${rest.length} مجالس أخرى`}` : ""}</div>
                       </td>
-                      <td className={cell}>{attendance.recorded > 0 ? `حضر ${attendance.present} من ${attendance.recorded}` : "—"}{attendance.recorded > 0 && <div className={`text-q-caption ${absent > 0 ? "font-semibold text-q-accent-text" : "text-q-text-3"}`}>{absent > 0 ? `غاب ${absent}، ` : ""}{percent(attendance.present, attendance.recorded)}</div>}</td>
-                      <td className={cell}>{of(person.votes.voted, person.votes.eligible)}</td>
-                      <td className={cell}>{of(person.minutes.signed, person.minutes.total)}{person.minutes.pending > 0 && <div className="text-q-caption font-semibold text-q-accent-text">{person.minutes.pending} بانتظاره</div>}</td>
-                      <td className={cell}>{of(person.tasks.done, person.tasks.total)}{person.tasks.overdue > 0 && <div className="text-q-caption font-semibold text-q-accent-text">{person.tasks.overdue} متأخرة</div>}</td>
-                      <td className={cell}>{person.topics_submitted > 0 ? person.topics_submitted : "—"}</td>
-                      <td className={`${cell} pe-6`}>
+                      <td data-label="الحضور" className={cell}>{attendance.recorded > 0 ? `حضر ${attendance.present} من ${attendance.recorded}` : "—"}{attendance.recorded > 0 && <div className={`text-q-caption ${absent > 0 ? "font-semibold text-q-accent-text" : "text-q-text-3"}`}>{absent > 0 ? `غاب ${absent}، ` : ""}{percent(attendance.present, attendance.recorded)}</div>}</td>
+                      <td data-label="التصويت" className={cell}>{of(person.votes.voted, person.votes.eligible)}</td>
+                      <td data-label="توقيع المحاضر" className={cell}>{of(person.minutes.signed, person.minutes.total)}{person.minutes.pending > 0 && <div className="text-q-caption font-semibold text-q-accent-text">{person.minutes.pending} بانتظاره</div>}</td>
+                      <td data-label="التكليفات" className={cell}>{of(person.tasks.done, person.tasks.total)}{person.tasks.overdue > 0 && <div className="text-q-caption font-semibold text-q-accent-text">{person.tasks.overdue} متأخرة</div>}</td>
+                      <td data-label="موضوعات قدّمها" className={cell}>{person.topics_submitted > 0 ? person.topics_submitted : "—"}</td>
+                      <td data-label="الحالة" className={`${cell} pe-6`}>
                         <Badge tone={personStateTone[person.state]}>{personStateLabel[person.state]}</Badge>
                         {reasons.length > 0 && <div className="mt-1 text-q-caption text-q-text-2">{reasons.join("، ")}</div>}
                       </td>

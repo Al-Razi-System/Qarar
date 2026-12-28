@@ -22,7 +22,7 @@ export function ChairAttendanceConsole({ session, busy, canLock, onOpenQr, onRef
 
   return (
     <div className="flex flex-col gap-4 font-sans text-q-text">
-      <dl className="m-0 grid gap-3 sm:grid-cols-3">
+      <dl className="m-0 grid grid-cols-3 gap-2 sm:gap-3">
         <Metric label="حاضر معتمد" value={session.quorum?.present_members ?? 0} />
         <Metric label="بانتظار التحقق" value={pendingClaims.length} />
         <Metric label="إجمالي المدعوين" value={session.quorum?.eligible_members ?? session.attendance.length} />
