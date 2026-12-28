@@ -73,7 +73,7 @@ services:
     volumes:
       - openwa_data:/app/data
     shm_size: 1g
-    mem_limit: 1g
+    mem_limit: 2g
     restart: unless-stopped
     logging: *logs
 
