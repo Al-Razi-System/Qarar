@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
@@ -190,17 +190,20 @@ export function ItemAssignments({ assignments, viewer, options, activity, decisi
   // People taken out of the list before issuing, by who they are (a person or a unit's responsible).
   const [removed, setRemoved] = useState<string[]>([]);
   const rowKey = (row: AssignmentPreviewRow) => row.target_kind === "user" ? `u:${row.target_user_id}` : `g:${row.target_unit_id}`;
+  // The room passes a new function on every refresh; only a new choice of people asks the server again.
+  const canPreview = Boolean(onPreview);
+  const askPreview = useEffectEvent((chosen: AssignmentTargetSelection[]) => onPreview ? onPreview(chosen) : Promise.reject(new Error("preview unavailable")));
   useEffect(() => {
-    if (!onPreview || targets.length === 0) return;
+    if (!canPreview || targets.length === 0) return;
     let current = true;
     const timer = window.setTimeout(() => {
       setPreview((last) => ({ state: "loading", data: last.data, forTargets: null }));
-      onPreview(targets).then((data) => { if (current) setPreview({ state: "ready", data, forTargets: targets }); })
+      askPreview(targets).then((data) => { if (current) setPreview({ state: "ready", data, forTargets: targets }); })
         .catch(() => { if (current) setPreview({ state: "error", data: null, forTargets: null }); });
     }, 250);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [onPreview, targets]);
-  const live = Boolean(onPreview) && targets.length > 0;
+  }, [canPreview, targets]);
+  const live = canPreview && targets.length > 0;
   const fresh = live && preview.state === "ready" && preview.forTargets === targets;
   const previewRows = fresh && preview.data ? preview.data.targets : [];
   const blockerOf = (row: AssignmentPreviewRow) => preview.data?.blockers.find((blocker) => row.target_kind === "unit" && blocker.target_unit_id === row.target_unit_id)?.reason ?? null;
