@@ -76,11 +76,11 @@ export function JourneyRail({ steps, label, compact = false, className, selected
           >
             {reached ? "✓" : index + 1}
           </span>
-          <span className={cn("max-w-full px-1 text-q-caption", step.state === "upcoming" ? "text-q-text-3" : "font-bold text-q-text")}>
+          <span className={cn("max-w-full text-q-caption sm:px-1", step.state === "upcoming" ? "text-q-text-3" : "font-bold text-q-text")}>
             {step.label}
             <span className="sr-only">{`: ${stateWords[step.state]}`}</span>
           </span>
-          {step.detail && <span className="max-w-full truncate px-1 text-q-caption text-q-text-2">{step.detail}</span>}
+          {step.detail && <span className="hidden max-w-full truncate px-1 text-q-caption text-q-text-2 sm:block">{step.detail}</span>}
         </>;
         return (
           <li key={step.label} aria-current={step.state === "current" || step.state === "blocked" ? "step" : undefined} className="relative flex min-w-0 flex-col items-center gap-2 text-center">
@@ -100,7 +100,7 @@ export function JourneyRail({ steps, label, compact = false, className, selected
               aria-pressed={selectedIndex === index}
               onClick={() => onSelect?.(index)}
               className={cn(
-                "relative z-10 flex min-h-20 w-full min-w-0 flex-col items-center gap-2 rounded-q-control p-2",
+                "relative z-10 flex min-h-16 w-full sm:min-h-20 min-w-0 flex-col items-center gap-2 rounded-q-control px-0 py-2 sm:px-2",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-q-focus",
                 selectedIndex === index && "bg-q-surface-2 ring-1 ring-q-border-strong",
                 disabled ? "cursor-not-allowed opacity-65" : "cursor-pointer hover:bg-q-surface-2",

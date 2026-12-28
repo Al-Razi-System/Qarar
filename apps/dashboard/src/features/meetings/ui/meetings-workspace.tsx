@@ -841,7 +841,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
       </section>}
 
       {viewMode === "list" ? <>
-      {!focused && <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="حالات الاجتماعات">
+      {!focused && <nav className="flex flex-wrap gap-2" aria-label="حالات الاجتماعات">
         {[{ key: "all", label: "كل الاجتماعات" }, ...meetingGroups].map((group) => {
           // Counted on the server across every meeting the filters match.
           const count = group.key === "all"
@@ -849,7 +849,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
             : stageCounts[group.key] ?? 0;
           const active = activeGroup === group.key;
           return <Button variant="ghost" key={group.key} type="button" aria-pressed={active} onClick={() => { setActiveGroup(group.key); setSelected(null); }}
-            className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 rounded-q-control border px-4 font-sans text-q-ui font-bold transition-colors", active ? "border-q-primary bg-q-primary text-q-on-primary" : "border-q-border bg-q-surface text-q-text hover:bg-q-surface-2", !count && !active && "text-q-text-3")}>
+            className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 rounded-q-control border px-4 font-sans text-q-ui font-bold transition-colors", active ? "border-q-primary bg-q-primary text-q-on-primary" : "border-q-border bg-q-surface text-q-text hover:bg-q-surface-2", !count && !active && "text-q-text-3 max-sm:hidden")}>
             {group.label}
             <span className={cn("min-w-6 rounded-full px-1.5 text-center text-q-caption", active ? "bg-q-on-primary/20" : "bg-q-surface-2 text-q-text-2")}>{count}</span>
           </Button>;
@@ -1043,7 +1043,7 @@ export function MeetingsWorkspace({ initialMeetingId, initialCouncilId }: { init
         />
       )}
       {createModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-q-scrim p-4" role="dialog" aria-modal="true" aria-label="إنشاء اجتماع جديد">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-q-scrim p-4" role="dialog" aria-modal="true" aria-label="إنشاء اجتماع جديد">
           <form onSubmit={handleCreate} className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-q-card bg-q-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-q-border px-6 py-5">
               <div className="flex items-center gap-3">

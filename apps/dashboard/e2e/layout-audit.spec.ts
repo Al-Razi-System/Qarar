@@ -7,7 +7,7 @@ import { dockerEnv } from "./fixture";
 import { assertIsolatedE2ETarget } from "../src/lib/e2e-target-guard";
 
 /**
- * Layout audit of every screen at desktop and phone width, run only on demand
+ * Layout audit of every screen from a 320px phone to a desktop, run only on demand
  * (QARAR_LAYOUT_AUDIT=1) against the isolated E2E stack. It reports what a font
  * or layout change breaks: sideways page scroll, text spilling out of its box,
  * clipped buttons and elements pushed off a phone screen.
@@ -16,7 +16,10 @@ test.skip(!process.env.QARAR_LAYOUT_AUDIT, "Run with QARAR_LAYOUT_AUDIT=1.");
 test.describe.configure({ mode: "serial" });
 
 const outputDirectory = path.resolve(process.cwd(), "test-results/layout-audit");
-const widths = [{ name: "desktop", width: 1440, height: 900 }, { name: "phone", width: 390, height: 844 }];
+const widths = [
+  { name: "desktop", width: 1440, height: 900 }, { name: "laptop", width: 1024, height: 768 }, { name: "tablet", width: 768, height: 1024 },
+  { name: "phone", width: 390, height: 844 }, { name: "small-phone", width: 320, height: 640 },
+];
 
 function decodeBase32(value: string) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -148,7 +151,7 @@ async function inspect(page: Page) {
   });
 }
 
-test("every screen keeps its layout at desktop and phone width", async ({ page }) => {
+test("every screen keeps its layout from phone to desktop width", async ({ page }) => {
   test.setTimeout(30 * 60_000);
   await mkdir(outputDirectory, { recursive: true });
   await signIn(page);

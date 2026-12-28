@@ -35,8 +35,8 @@ function minutesText(session: SessionRow) {
 function Table({ columns, empty, children, count }: { columns: string[]; empty: string; count: number; children: React.ReactNode }) {
   if (count === 0) return <p className="m-0 border-t border-q-border p-6 text-q-ui text-q-text-2">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-q-ui">
+    <div className="q-stack overflow-x-auto">
+      <table className="q-stack-table w-full min-w-[640px] border-collapse text-q-ui">
         <thead><tr className="bg-q-surface-2 text-q-text">{columns.map((column, index) => <th key={column} scope="col" className={`${head} ${index === 0 ? "ps-6" : ""} ${index === columns.length - 1 ? "pe-6" : ""}`}>{column}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
@@ -85,12 +85,12 @@ export function CouncilExplorer({ sessions, activity, view, onChange }: {
           {ledger.map((session) => (
             <tr key={session.meeting_id} className="border-t border-q-border">
               <td className={`${cell} ps-6`}><Link href={session.link} className={link}>{session.title_ar}</Link></td>
-              <td className={cell}>{shortDate(session.planned_on)}</td>
-              <td className={`${cell} ${heldTone[session.outcome]}`}>{heldText(session)}</td>
-              <td className={cell}>{session.recorded ? `${session.present ?? 0} من ${session.recorded}` : "—"}</td>
-              <td className={cell}>{minutesText(session)}</td>
-              <td className={cell}>{session.held_on ? session.decisions : "—"}</td>
-              <td className={`${cell} pe-6`}>
+              <td data-label="الموعد المخطط" className={cell}>{shortDate(session.planned_on)}</td>
+              <td data-label="الانعقاد" className={`${cell} ${heldTone[session.outcome]}`}>{heldText(session)}</td>
+              <td data-label="الحضور" className={cell}>{session.recorded ? `${session.present ?? 0} من ${session.recorded}` : "—"}</td>
+              <td data-label="المحضر" className={cell}>{minutesText(session)}</td>
+              <td data-label="القرارات" className={cell}>{session.held_on ? session.decisions : "—"}</td>
+              <td data-label="ما دار فيها" className={`${cell} pe-6`}>
                 {session.held_on
                   ? <button type="button" aria-label={`موضوعات ${session.title_ar}`} onClick={() => onChange({ ...view, tab: "topics", topics: "all", meetingId: session.meeting_id })} className="cursor-pointer border-0 bg-transparent p-0 font-sans text-q-ui font-semibold text-q-link hover:underline">موضوعاتها</button>
                   : "—"}
@@ -105,10 +105,10 @@ export function CouncilExplorer({ sessions, activity, view, onChange }: {
           {topics.map((topic) => (
             <tr key={`${topic.id}-${topic.meeting_id}`} className="border-t border-q-border">
               <td className={`${cell} ps-6`}><Link href={topic.link} className={link}>{topic.title_ar}</Link>{topic.topic_no && <div className="text-q-caption text-q-text-3">{topic.topic_no}</div>}</td>
-              <td className={cell}>{topic.meeting_title_ar}<div className="text-q-caption text-q-text-3">{shortDate(topic.meeting_date)}</div></td>
-              <td className={cell}><Badge tone={isGoverned(topic.governance_source) ? "info" : "warning"}>{governanceLabel(topic.governance_source)}</Badge></td>
-              <td className={cell}>{agendaLabel(topic.agenda_status)}</td>
-              <td className={`${cell} pe-6`}>{topic.decision_no ? <>{outcomeLabel(topic.outcome_kind)}<div className="text-q-caption text-q-text-3">{topic.decision_no}</div></> : "لم يصدر قرار"}</td>
+              <td data-label="الجلسة" className={cell}>{topic.meeting_title_ar}<div className="text-q-caption text-q-text-3">{shortDate(topic.meeting_date)}</div></td>
+              <td data-label="الحوكمة" className={cell}><Badge tone={isGoverned(topic.governance_source) ? "info" : "warning"}>{governanceLabel(topic.governance_source)}</Badge></td>
+              <td data-label="في الجلسة" className={cell}>{agendaLabel(topic.agenda_status)}</td>
+              <td data-label="ما تقرر" className={`${cell} pe-6`}>{topic.decision_no ? <>{outcomeLabel(topic.outcome_kind)}<div className="text-q-caption text-q-text-3">{topic.decision_no}</div></> : "لم يصدر قرار"}</td>
             </tr>
           ))}
         </Table>
@@ -122,10 +122,10 @@ export function CouncilExplorer({ sessions, activity, view, onChange }: {
                 {decision.link ? <Link href={decision.link} className={link}>{decision.decision_no ?? "قرار"}</Link> : <span className="font-semibold">{decision.decision_no ?? "قرار"}</span>}
                 <div className="line-clamp-2 text-q-caption text-q-text-2">{decision.decision_text}</div>
               </td>
-              <td className={cell}>{decision.topic_title_ar ?? "—"}</td>
-              <td className={cell}>{outcomeLabel(decision.outcome_kind)}{decision.type_name_ar && <div className="text-q-caption text-q-text-3">{decision.type_name_ar}</div>}</td>
-              <td className={cell}>{decision.meeting_title_ar ?? "—"}<div className="text-q-caption text-q-text-3">{shortDate(decision.issued_at.slice(0, 10))}</div></td>
-              <td className={`${cell} pe-6`}>
+              <td data-label="الموضوع" className={cell}>{decision.topic_title_ar ?? "—"}</td>
+              <td data-label="النتيجة" className={cell}>{outcomeLabel(decision.outcome_kind)}{decision.type_name_ar && <div className="text-q-caption text-q-text-3">{decision.type_name_ar}</div>}</td>
+              <td data-label="الجلسة" className={cell}>{decision.meeting_title_ar ?? "—"}<div className="text-q-caption text-q-text-3">{shortDate(decision.issued_at.slice(0, 10))}</div></td>
+              <td data-label="التنفيذ" className={`${cell} pe-6`}>
                 {decision.tasks === 0 ? "لا يحتاج تنفيذًا" : (
                   <button type="button" aria-label={`تكليفات ${decision.decision_no ?? "القرار"}`} onClick={() => onChange({ ...view, tab: "tasks", tasks: "all" })} className="cursor-pointer border-0 bg-transparent p-0 text-start font-sans text-q-ui font-semibold text-q-link hover:underline">
                     {decision.tasks_done === decision.tasks ? "نُفّذ كاملًا" : `أُنجز ${decision.tasks_done} من ${decision.tasks}`}
@@ -142,10 +142,10 @@ export function CouncilExplorer({ sessions, activity, view, onChange }: {
           {tasks.map((task) => (
             <tr key={task.id} className="border-t border-q-border">
               <td className={`${cell} ps-6`}><Link href={task.link} className={link}>{task.title_ar}</Link>{task.action_no && <div className="text-q-caption text-q-text-3">{task.action_no}</div>}</td>
-              <td className={cell}>{[task.assignee_name_ar, task.assignee_unit_ar].filter(Boolean).join("، ") || "—"}</td>
-              <td className={cell}>{task.due_date ? shortDate(task.due_date) : "بلا موعد"}</td>
-              <td className={cell}><Badge tone={taskDone(task.status) ? "success" : task.overdue ? "danger" : "neutral"}>{task.overdue ? "متأخر" : taskStatusLabel(task.status)}</Badge></td>
-              <td className={`${cell} pe-6`}>{task.decision_no ?? "—"}</td>
+              <td data-label="المكلَّف" className={cell}>{[task.assignee_name_ar, task.assignee_unit_ar].filter(Boolean).join("، ") || "—"}</td>
+              <td data-label="الموعد" className={cell}>{task.due_date ? shortDate(task.due_date) : "بلا موعد"}</td>
+              <td data-label="الحالة" className={cell}><Badge tone={taskDone(task.status) ? "success" : task.overdue ? "danger" : "neutral"}>{task.overdue ? "متأخر" : taskStatusLabel(task.status)}</Badge></td>
+              <td data-label="القرار" className={`${cell} pe-6`}>{task.decision_no ?? "—"}</td>
             </tr>
           ))}
         </Table>

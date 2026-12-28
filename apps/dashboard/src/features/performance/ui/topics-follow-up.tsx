@@ -93,8 +93,8 @@ export function TopicsFollowUpView({ data, initial }: { data: TopicsFollowUp; in
           </div>
         )}
         {rows.length === 0 ? <p className="m-0 border-t border-q-border p-6 text-q-ui text-q-text-2">لا موضوعات بهذه التصفية.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-q-ui">
+          <div className="q-stack overflow-x-auto">
+            <table className="q-stack-table w-full min-w-[920px] border-collapse text-q-ui">
               <thead>
                 <tr className="bg-q-surface-2 text-q-text">
                   <th scope="col" className={`${head} ps-6`}>الموضوع</th><th scope="col" className={head}>الحوكمة</th><th scope="col" className={head}>أين يقف الآن</th>
@@ -108,22 +108,22 @@ export function TopicsFollowUpView({ data, initial }: { data: TopicsFollowUp; in
                       <Link href={topic.link} className="font-semibold text-q-link hover:underline">{topic.title_ar}</Link>
                       <div className="text-q-caption text-q-text-3">{[topic.topic_no, topic.category_name_ar].filter(Boolean).join("، ")}</div>
                     </td>
-                    <td className={cell}><Badge tone={isGoverned(topic.governance_source) ? "info" : "warning"}>{governanceLabel(topic.governance_source)}</Badge></td>
-                    <td className={cell}>
+                    <td data-label="الحوكمة" className={cell}><Badge tone={isGoverned(topic.governance_source) ? "info" : "warning"}>{governanceLabel(topic.governance_source)}</Badge></td>
+                    <td data-label="أين يقف الآن" className={cell}>
                       {topic.at_council_name_ar ?? "—"}
                       {topic.waiting_days != null && <div className={`text-q-caption ${topic.state === "stalled" ? "font-semibold text-q-accent-text" : "text-q-text-3"}`}>منذ {days(topic.waiting_days)}</div>}
                     </td>
-                    <td className={cell}>
+                    <td data-label="المسار" className={cell}>
                       {topic.steps_total > 0 ? <>
                         <StepTrack total={topic.steps_total} done={topic.steps_done} held={topic.state === "stalled"} label={`أُنجزت ${topic.steps_done} من ${topic.steps_total} مراحل`} className="mb-1" />
                         <span className="text-q-caption text-q-text-3">{topic.steps_done} من {topic.steps_total}</span>
                       </> : <span className="text-q-caption text-q-text-3">بلا مسار</span>}
                     </td>
-                    <td className={cell}>{days(topic.age_days)}{topic.listed_count > 0 && <div className="text-q-caption text-q-text-3">أُدرج {topic.listed_count === 1 ? "مرة" : `${topic.listed_count} مرات`}</div>}</td>
-                    <td className={cell}>
+                    <td data-label="العمر" className={cell}>{days(topic.age_days)}{topic.listed_count > 0 && <div className="text-q-caption text-q-text-3">أُدرج {topic.listed_count === 1 ? "مرة" : `${topic.listed_count} مرات`}</div>}</td>
+                    <td data-label="ما تقرر" className={cell}>
                       {topic.decision_no ? <>{outcomeLabel(topic.outcome_kind)}<div className="text-q-caption text-q-text-3">{topic.tasks > 0 ? `نُفّذ ${topic.tasks_done} من ${topic.tasks}` : topic.decision_no}</div></> : "لم يصدر قرار"}
                     </td>
-                    <td className={`${cell} pe-6`}><Badge tone={topicStateTone[topic.state]}>{topicStateLabel[topic.state]}</Badge></td>
+                    <td data-label="الحالة" className={`${cell} pe-6`}><Badge tone={topicStateTone[topic.state]}>{topicStateLabel[topic.state]}</Badge></td>
                   </tr>
                 ))}
               </tbody>

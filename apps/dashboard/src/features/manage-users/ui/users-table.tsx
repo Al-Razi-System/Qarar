@@ -341,8 +341,8 @@ export function UsersTable({
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] border-collapse text-right">
+          <div className="q-stack overflow-x-auto">
+            <table className="q-stack-table w-full min-w-[800px] border-collapse text-right">
               <thead>
                 <tr className="bg-q-bg text-q-caption font-bold text-q-text-2">
                   <th className="px-5 py-3.5">المستخدم</th>
@@ -381,15 +381,15 @@ export function UsersTable({
                           </span>
                         </div>
                       </td>
-                      <td className="px-3 py-4 text-q-text">
+                      <td data-label="الدور" className="px-3 py-4 text-q-text">
                         {user.is_system_admin
                           ? "مدير النظام"
                           : (firstRole?.role_name_ar ?? "—")}
                       </td>
-                      <td className="px-3 py-4 text-q-text-2">
+                      <td data-label="النطاق" className="px-3 py-4 text-q-text-2">
                         {firstRole?.governance_unit_name_ar ?? "—"}
                       </td>
-                      <td className="px-3 py-4">
+                      <td data-label="الحالة" className="px-3 py-4">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-q-caption font-bold ${user.status === "active" ? "bg-q-success-soft text-q-success" : user.status === "suspended" ? "bg-q-warning-soft text-q-accent-text" : "bg-q-neutral-soft text-q-text-2"}`}
                         >
@@ -397,16 +397,16 @@ export function UsersTable({
                           {statusLabels[user.status]}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-q-text-2">
+                      <td data-label="المسمى الوظيفي" className="px-5 py-4 text-q-text-2">
                         {user.job_title ?? "—"}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="q-stack-action px-3 py-4">
                         <button
                           type="button"
                           onClick={(event) =>
                             openActions(user, event.currentTarget)
                           }
-                          className="grid h-8 w-8 place-items-center rounded-q-control text-q-text-2 hover:bg-q-surface-2 hover:text-q-primary"
+                          className="grid h-11 w-11 place-items-center rounded-q-control text-q-text-2 hover:bg-q-surface-2 hover:text-q-primary"
                           aria-label={`عمليات ${user.full_name_ar}`}
                         >
                           <Ellipsis size={18} />
@@ -532,7 +532,7 @@ export function UsersTable({
         </>
       )}
       {loadingEdit && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm">
           <div className="rounded-q-card bg-q-surface px-6 py-5 text-q-ui font-bold text-q-text shadow-2xl">
             جارٍ تحميل بيانات المستخدم…
           </div>
@@ -540,7 +540,7 @@ export function UsersTable({
       )}
       {editing && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-user-title"
@@ -688,7 +688,7 @@ export function UsersTable({
           const Icon = config.icon;
           return (
             <div
-              className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
+              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
             >

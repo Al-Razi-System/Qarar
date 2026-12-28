@@ -17,7 +17,7 @@ type Props<T extends string> = {
 /** A choice between a few mutually exclusive options that are all visible at once. */
 export function SegmentedControl<T extends string>({ label, options, value, onChange, disabled = false, className }: Props<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex gap-1 rounded-q-card bg-q-surface-2 p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-1 rounded-q-card bg-q-surface-2 p-1", className)}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
             disabled={disabled}
             onClick={() => { if (!selected) onChange(option.value); }}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-q-control px-4 font-sans text-q-ui font-semibold transition-colors disabled:cursor-not-allowed",
+              "min-h-11 flex-1 whitespace-nowrap rounded-q-control px-3 font-sans sm:px-4 text-q-ui font-semibold transition-colors disabled:cursor-not-allowed",
               selected ? "bg-q-primary text-q-on-primary" : "bg-transparent text-q-text hover:bg-q-surface",
             )}
           >
