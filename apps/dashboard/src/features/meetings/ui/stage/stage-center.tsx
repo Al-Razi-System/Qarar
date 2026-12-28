@@ -128,7 +128,7 @@ export function StageCenter({ phase, compact = false }: { phase: StagePhase; com
     return (
       <div className="flex flex-col items-center gap-1 text-center">
         <span className="text-q-h2 font-bold">اكتملت بنود الجلسة</span>
-        <span className="text-q-caption">يمكن لرئيس المجلس إنهاء الجلسة والانتقال إلى المحضر</span>
+        <span className="text-q-caption">يمكن لرئيس المجلس أو مقرره إنهاء الجلسة والانتقال إلى المحضر</span>
       </div>
     );
   }

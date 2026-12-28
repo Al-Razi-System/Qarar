@@ -4,7 +4,7 @@
 -- Impact map: docs/engineering/impact/MEETING_ITEM_TIMER_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(19);
+select plan(20);
 
 insert into public.organizations(id,code,name_ar) values
 ('a3000000-0000-0000-0000-000000000001','s102','Broadcast'),
@@ -113,11 +113,13 @@ select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0
 select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',241,1) $$,'22023',null,'a duration above four hours is refused');
 select is(api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',null,1)->>'planned_minutes',null,'the chair may clear the planned duration');
 
--- Only the chair plans; a member reads; another tenant sees nothing.
+-- The chair and the rapporteur plan; a member reads; another tenant sees nothing.
 select pg_temp.s102_as('a3000000-0000-0000-0000-000000000012');
-select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,2) $$,'42501',null,'the rapporteur cannot plan a duration');
+select is((api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,2)->>'planned_minutes')::integer,10,'the rapporteur plans a duration');
+select pg_temp.s102_as('a3000000-0000-0000-0000-000000000013');
+select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,3) $$,'42501',null,'a member cannot plan a duration');
 select pg_temp.s102_as('a3000000-0000-0000-0000-000000000015');
-select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,2) $$,'42501',null,'a system administrator cannot plan a duration');
+select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,3) $$,'42501',null,'a system administrator cannot plan a duration');
 select pg_temp.s102_as('a3000000-0000-0000-0000-000000000013');
 select ok(pg_temp.s102_timer('a3000000-0000-0000-0000-000000000091') is not null,'a member reads the timers');
 select pg_temp.s102_as('a3000000-0000-0000-0000-000000000016');
@@ -126,7 +128,7 @@ select throws_ok($$ select api_v2.list_meeting_item_timers_v2('a3000000-0000-000
 -- After the meeting is closed the plan is final.
 select pg_temp.s102_as('a3000000-0000-0000-0000-000000000011');
 select pg_temp.s102_close_meeting();
-select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,2) $$,'23514',null,'no duration is planned after the meeting is closed');
+select throws_ok($$ select api_v2.set_agenda_item_planned_minutes_v2('a3000000-0000-0000-0000-000000000092',10,3) $$,'23514',null,'no duration is planned after the meeting is closed');
 
 select * from finish();
 rollback;

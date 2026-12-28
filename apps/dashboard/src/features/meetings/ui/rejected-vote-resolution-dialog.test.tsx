@@ -12,9 +12,9 @@ it("offers the chair the two choices and requires a reason to return the topic d
  fireEvent.click(screen.getByRole("button",{name:/إعادته للمجلس الأدنى حتى مجلس القسم/}));
  expect(screen.getByText(/تُضاف ملحوظة الإعادة إلى محاضرها/)).toBeInTheDocument();
  fireEvent.change(screen.getByLabelText("سبب إعادة الموضوع"),{target:{value:"قصير"}});
- expect(screen.getByRole("button",{name:"تأكيد قرار الرئيس"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"تأكيد القرار"})).toBeDisabled();
  fireEvent.change(screen.getByLabelText("سبب إعادة الموضوع"),{target:{value:"مخالف لشروط اعتماد البرامج"}});
- fireEvent.click(screen.getByRole("button",{name:"تأكيد قرار الرئيس"}));
+ fireEvent.click(screen.getByRole("button",{name:"تأكيد القرار"}));
  expect(onSubmit).toHaveBeenCalledWith("return_to_origin","مخالف لشروط اعتماد البرامج");
 });
 
@@ -28,6 +28,6 @@ it("at the first council the return goes to the topic's submitter, and the route
 it("ends the topic without a reason",()=>{
  const onSubmit=vi.fn();
  render(<RejectedVoteResolutionDialog item={base} pending={false} error={null} onSubmit={onSubmit}/>);
- fireEvent.click(screen.getByRole("button",{name:"تأكيد قرار الرئيس"}));
+ fireEvent.click(screen.getByRole("button",{name:"تأكيد القرار"}));
  expect(onSubmit).toHaveBeenCalledWith("final_reject","");
 });

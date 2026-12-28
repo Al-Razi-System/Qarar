@@ -69,7 +69,7 @@ export function RoomTopBar({ session, startedAt, dark, onToggleTheme, presentati
   const clock = elapsedClock(startedAt, now);
   const manager = session.viewer.can_manage_session;
   const rapporteur = session.viewer.mode === "rapporteur";
-  const roleLabel = manager ? "لوحة رئيس المجلس" : rapporteur ? "لوحة مقرر المجلس" : "بوابة عضو المجلس";
+  const roleLabel = rapporteur ? "لوحة مقرر المجلس" : manager ? "لوحة رئيس المجلس" : "بوابة عضو المجلس";
   const quorum = session.quorum;
   const present = quorum?.present_members ?? 0;
   const eligible = quorum?.eligible_members ?? 0;
@@ -93,7 +93,7 @@ export function RoomTopBar({ session, startedAt, dark, onToggleTheme, presentati
         </div>
         {continuationReason && (
           <p className="m-0 line-clamp-2 text-q-caption font-bold text-q-warning" title={continuationReason}>
-            يُعقد بنصاب غير مكتمل بقرار رئيس المجلس، وتُتخذ قراراته كذلك. السبب: {continuationReason}
+            يُعقد بنصاب غير مكتمل بقرار موثق، وتُتخذ قراراته كذلك. السبب: {continuationReason}
           </p>
         )}
       </div>

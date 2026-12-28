@@ -1,11 +1,11 @@
--- Sent invitations produce one provider-neutral update per original invitee.
+-- A new schedule or a cancellation notifies each original invitee once; agenda edits notify nobody.
 -- Impact map: docs/engineering/impact/WHATSAPP_MESSAGE_CONTENT_20261027_AR.md
 begin;
 create extension if not exists pgtap;
 select plan(8);
 
 select has_trigger('qarar_meetings','meetings','meeting_record_change_notification_events','meeting schedule/cancellation trigger exists');
-select has_trigger('qarar_meetings','agenda_items','meeting_agenda_change_notification_events','agenda update trigger exists');
+select hasnt_trigger('qarar_meetings','agenda_items','meeting_agenda_change_notification_events','agenda edits have no notification trigger (owner decision, 2026-12-28)');
 select matches((select prosrc from pg_proc where oid='qarar_governance.claim_whatsapp_notification_outbox(uuid,uuid,integer,integer)'::regprocedure),'meeting\.invitation\.updated','WhatsApp worker can claim invitation updates');
 -- Behaviour, not source text: the shared event-to-template mapping resolves a cancellation (2026-11-12).
 select is(qarar_governance.notification_template_code('meeting.cancelled','{}'),'meeting_cancelled','cancellation template policy is resolved');
@@ -33,7 +33,7 @@ insert into qarar_governance.notification_outbox(organization_id,aggregate_type,
 insert into qarar_meetings.agenda_items(id,organization_id,meeting_id,topic_id,agenda_order) values
 ('bd000000-0000-0000-0000-000000000051','bd000000-0000-0000-0000-000000000001','bd000000-0000-0000-0000-000000000041','bd000000-0000-0000-0000-000000000031',1),
 ('bd000000-0000-0000-0000-000000000052','bd000000-0000-0000-0000-000000000001','bd000000-0000-0000-0000-000000000041','bd000000-0000-0000-0000-000000000032',2);
-select is((select count(*)::integer from qarar_governance.notification_outbox where aggregate_id='bd000000-0000-0000-0000-000000000041' and event_type='meeting.invitation.updated'),1,'one transaction with two agenda rows creates one update per invitee');
+select is((select count(*)::integer from qarar_governance.notification_outbox where aggregate_id='bd000000-0000-0000-0000-000000000041' and event_type='meeting.invitation.updated'),0,'adding agenda items sends the invitees nothing');
 
 update qarar_meetings.meetings set scheduled_date='2026-11-03',start_time='12:00' where id='bd000000-0000-0000-0000-000000000041';
 select is((select count(*)::integer from qarar_governance.notification_outbox where aggregate_id='bd000000-0000-0000-0000-000000000041' and event_type='meeting.postponed'),1,'schedule change notifies the original invitee once');

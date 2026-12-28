@@ -12,6 +12,7 @@ import { cn } from "@/shared/lib/utils";
 import type { AgendaDiscussionItem, AssignmentUserOption, Attendance, Decision, LiveMeetingSession, MeetingAssignment, MeetingAssignments, MeetingItemTimers, MeetingReferrals, NewAssignment, MemberProfiles, MyVote, Notice, PriorRouteRequest, TopicGovernanceHistory, TopicMeetingHistory, VotingRound, AssignmentPreview, AssignmentTargetSelection } from "../model/live-meeting";
 import type { MeetingTopicAttachment } from "../model/meeting";
 import { AttendanceQrDialog } from "./attendance-qr-dialog";
+import type { AttendanceChoice, AttendanceEntry } from "../model/attendance-roster";
 import { ChairAttendanceConsole } from "./chair-attendance-console";
 import { QuorumDecisionGate } from "./quorum-decision-gate";
 import { DecisionComposerDialog } from "./decision-composer-dialog";
@@ -46,7 +47,7 @@ function sessionStartedAt(detail: MeetingDetail) {
 type CheckInToken = { token: string; expires_at: string };
 type RoomTab = "my-attendance" | "attendance" | "agenda";
 /** An action that the minutes must explain, waiting for its reason. */
-type ReasonRequest = { kind: "postpone"; item: AgendaDiscussionItem } | { kind: "manual-attendance"; record: Attendance };
+type ReasonRequest = { item: AgendaDiscussionItem };
 type RoomSnapshot = {
   session: LiveMeetingSession; detail: MeetingDetail; my_votes: MyVote[]; decisions: Decision[]; rounds: VotingRound[];
   attachments: MeetingTopicAttachment[]; pending_rejections: PendingRejectedVoteResolutions;
@@ -370,19 +371,15 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     finally { setBusy(false); }
   }
 
-  function submitAttendance(record: Attendance, status: "present" | "absent" | "excused", note: string | null) {
-    return perform(() => roomRpc("verify_attendance", { p_attendance_record_id: record.id, p_status: status, p_note: note, p_expected_updated_at: record.updated_at }), status === "present" ? "تم اعتماد حضور العضو وتحديث النصاب." : status === "excused" ? "تم تسجيل اعتذار العضو." : "تم تسجيل غياب العضو.");
+  function saveAttendance(entries: AttendanceEntry[], lock: boolean) {
+    return perform(
+      () => roomRpc("record_meeting_attendance_v2", { p_meeting_id: meetingId, p_entries: entries, p_lock: lock }),
+      lock ? "حُفظ الحضور وثُبّت السجل واعتُمد النصاب." : "حُفظ الحضور وحُدّث النصاب.",
+    );
   }
 
-  function verifyAttendance(record: Attendance, status: "present" | "absent" | "excused") {
-    const claimedByQr = record.verification_status === "pending_verification";
-    // Marking a member present without their own check-in must carry a documented reason.
-    if (!claimedByQr && status === "present") {
-      setNotice(null);
-      setReasonRequest({ kind: "manual-attendance", record });
-      return;
-    }
-    void submitAttendance(record, status, null);
+  function verifyAttendance(records: Attendance[], status: AttendanceChoice) {
+    void saveAttendance(records.map((record) => ({ attendance_record_id: record.id, status, expected_updated_at: record.updated_at })), false);
   }
 
   async function updateDiscussion(item: AgendaDiscussionItem, status: DiscussionStatus, notes: string | null) {
@@ -410,8 +407,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
     return perform(
       () => roomRpc("declare_unanimous_decision_v2", { p_agenda_item_id: unanimousItem.id, p_outcome: outcome, p_reason: reason, p_expected_meeting_updated_at: session.meeting.updated_at }),
       outcome === "approved"
-        ? "سُجّلت الموافقة بالإجماع باسمك رئيساً للمجلس، وتحرك مسار الموضوع. صُغ نص القرار الآن."
-        : "سُجّل الرفض بالإجماع باسمك رئيساً للمجلس. تابع نتيجة الرفض وفق مسار الموضوع.",
+        ? "سُجّلت الموافقة بالإجماع باسمك، وتحرك مسار الموضوع. صُغ نص القرار الآن."
+        : "سُجّل الرفض بالإجماع باسمك. تابع نتيجة الرفض وفق مسار الموضوع.",
     );
   }
 
@@ -426,8 +423,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
   function submitReason(reason: string) {
     if (!reasonRequest) return Promise.resolve(false);
     // The current copy of the item, so the concurrency check uses its latest timestamp.
-    if (reasonRequest.kind === "postpone") return updateDiscussion(agenda.find((item) => item.id === reasonRequest.item.id) ?? reasonRequest.item, "postponed", reason);
-    return submitAttendance(session?.attendance.find((record) => record.id === reasonRequest.record.id) ?? reasonRequest.record, "present", reason);
+    return updateDiscussion(agenda.find((item) => item.id === reasonRequest.item.id) ?? reasonRequest.item, "postponed", reason);
   }
 
   function submitDecision(text: string) {
@@ -467,7 +463,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
       });
       await load(true, true);
     } catch (error) {
-      setResolutionError(messageOf(error, "تعذر توثيق قرار الرئيس. تحقّق من حالة التصويت ثم أعد المحاولة."));
+      setResolutionError(messageOf(error, "تعذر توثيق القرار. تحقّق من حالة التصويت ثم أعد المحاولة."));
     } finally {
       setBusy(false);
     }
@@ -658,8 +654,8 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           canLock={session.viewer.can_lock_attendance}
           onOpenQr={() => void createCheckInSession()}
           onRefreshQuorum={() => void perform(() => roomRpc("recalculate_meeting_quorum", { p_meeting_id: meetingId, p_record_snapshot: true }), "تم تحديث النصاب.")}
-          onVerify={verifyAttendance}
-          onLock={() => void perform(() => roomRpc("lock_attendance_roster", { p_meeting_id: meetingId, p_expected_updated_at: session.meeting.updated_at }), "تم تثبيت سجل الحضور واعتماد النصاب.")}
+          error={dialogError}
+          onSave={saveAttendance}
         />
       ) : (
         <div className={cn("min-h-0 flex-1", (presenting || fullscreen) && "overflow-y-auto")}>{inOpening && agendaStructure ? <OpeningStage meetingId={meetingId} items={agendaStructure.opening_items} canRun={agendaStructure.can_complete_opening} activity={openingActivity} onOpen={openOpeningItem} onConfirm={confirmOpeningItem} onAddTopic={agendaStructure.can_complete_opening ? () => setTopicDialog({ pending: false, error: null }) : undefined} topicsVersion={topicsVersion} aside={<RoomStage {...stageProps} compact />} /> : <AgendaWorkspace
@@ -676,16 +672,14 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           busy={busy}
           presenting={presenting}
           broadcast={live.broadcast}
-          broadcastPending={live.pending}
           broadcastError={live.error}
           onBroadcast={live.choose}
-          onHandOver={(toRole) => void live.handOver(toRole)}
           onBroadcastDocument={live.openDocument}
           timers={itemTimers}
           plannedMinutes={{ ...plannedState, onChange: (itemId, minutes, revision) => void setPlannedMinutes(itemId, minutes, revision) }}
           downloads={{ ...downloadState, onChange: (itemId, allowed, revision) => void setItemDownloads(itemId, allowed, revision) }}
           onUpdateDiscussion={updateDiscussion}
-          onRequestPostpone={(item) => { setNotice(null); setReasonRequest({ kind: "postpone", item }); }}
+          onRequestPostpone={(item) => { setNotice(null); setReasonRequest({ item }); }}
           referrals={referrals}
           assignments={{ data: assignments, error: assignmentsError, onRetry: () => void refreshAssignments(), activity: assignmentActivity, ...assignmentActions }}
           onRequestReferral={(item) => { setNotice(null); setReferralItem(item); }}
@@ -700,7 +694,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
         />}</div>
       )}
 
-      {checkIn && <AttendanceQrDialog meetingId={meetingId} token={checkIn.token} expiresAt={checkIn.expires_at} publicOrigin={publicCheckInOrigin} attendance={session.attendance} viewerUserId={session.viewer.user_id} busy={busy} onVerify={verifyAttendance} onClose={() => setCheckIn(null)} onRenew={() => void createCheckInSession()} />}
+      {checkIn && <AttendanceQrDialog meetingId={meetingId} token={checkIn.token} expiresAt={checkIn.expires_at} publicOrigin={publicCheckInOrigin} attendance={session.attendance} viewerUserId={session.viewer.user_id} canRecordSelf={session.viewer.mode !== "member"} busy={busy} error={dialogError} onVerify={(record, status) => verifyAttendance([record], status)} onVerifyAll={(records) => verifyAttendance(records, "present")} onClose={() => setCheckIn(null)} onRenew={() => void createCheckInSession()} />}
 
       {decisionDraft && <DecisionComposerDialog key={decisionDraft.decision?.id ?? decisionDraft.item.id} item={decisionDraft.item} round={decisionDraft.round} decision={decisionDraft.decision} busy={busy} error={dialogError} isRapporteur={rapporteur} onClose={() => setDecisionDraft(null)} onSubmit={submitDecision} />}
 
@@ -745,7 +739,7 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onSubmit={submitReferral}
         />
       )}
-      {reasonRequest?.kind === "postpone" && (
+      {reasonRequest && (
         <ReasonDialog
           title="تأجيل البند"
           description={`يُؤجَّل «${reasonRequest.item.topic?.title_ar ?? "البند"}» ويُسجَّل السبب في المحضر.`}
@@ -758,20 +752,6 @@ export function LiveMeetingRoom({ meetingId, publicCheckInOrigin }: { meetingId:
           onSubmit={submitReason}
         />
       )}
-      {reasonRequest?.kind === "manual-attendance" && (
-        <ReasonDialog
-          title="اعتماد الحضور يدوياً"
-          description={`لم يسجّل ${reasonRequest.record.full_name_ar} حضوره برمز الحضور، فيلزم سبب موثق لاعتماده حاضراً.`}
-          label="سبب اعتماد الحضور يدوياً"
-          initialValue="تحقق مباشر داخل القاعة"
-          confirmLabel="اعتماد العضو حاضراً"
-          busy={busy}
-          error={dialogError}
-          onClose={() => setReasonRequest(null)}
-          onSubmit={submitReason}
-        />
-      )}
-
       {completeConfirmation && (
         <Dialog
           title="إنهاء الجلسة وإعداد المحضر"

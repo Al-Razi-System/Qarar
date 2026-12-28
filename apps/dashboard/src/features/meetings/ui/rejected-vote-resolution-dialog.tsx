@@ -38,7 +38,7 @@ export function RejectedVoteResolutionDialog({
   return (
     <Dialog
       title="حسم نتيجة عدم الموافقة"
-      description={`انتهى تصويت «${item.topic_title}» بعدم الموافقة. يحدد رئيس المجلس الآن الأثر الرسمي على المسار.`}
+      description={`انتهى تصويت «${item.topic_title}» بعدم الموافقة. يحدد رئيس المجلس أو مقرره الآن الأثر الرسمي على المسار.`}
       onClose={() => undefined}
       closeDisabled
       footer={(
@@ -50,7 +50,7 @@ export function RejectedVoteResolutionDialog({
             disabled={!valid}
             onClick={() => onSubmit(resolution, resolution === "final_reject" ? "" : reason.trim())}
           >
-            تأكيد قرار الرئيس
+            تأكيد القرار
           </Button>
         </>
       )}

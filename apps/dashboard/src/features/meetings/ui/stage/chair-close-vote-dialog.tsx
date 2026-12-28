@@ -48,7 +48,7 @@ export function ChairCloseVoteDialog({ topicTitle, votedCount, waiting, busy, er
   }
   return (
     <Dialog
-      title="إغلاق التصويت بقرار الرئيس"
+      title="إغلاق التصويت قبل اكتمال الأصوات"
       description={`صوّت ${votedCount} من الأعضاء على «${topicTitle}»، ولم يصوّت ${waiting.length}. حدّد ما يُسجَّل لكل منهم، ثم اكتب سبب الإغلاق.`}
       onClose={onClose}
       closeDisabled={busy}

@@ -49,7 +49,7 @@ function broadcastFor(mode: RoomProps["mode"], agendaItemId: string | null = nul
   const chair = mode === "chair";
   return {
     meeting_id: "m1", active: true, controller_role: "chair", agenda_item_id: agendaItemId, panel: "instructions", revision: 3,
-    viewer_controls: chair, can_hand_over: chair, can_take_back: false, can_return: false,
+    viewer_controls: chair, can_hand_over: false, can_take_back: false, can_return: false,
   };
 }
 
@@ -140,7 +140,7 @@ function Room({ mode, agenda, rounds, decisions = [], presenting = false, voting
           stage={<RoomStage session={live} agenda={agenda} rounds={rounds} decisions={decisions} referrals={referralsFor(referred).referrals} profiles={profiles(mode)} />}
           compactStage={<RoomStage session={live} agenda={agenda} rounds={rounds} decisions={decisions} profiles={profiles(mode)} compact />}
           ballot={hasBallot ? <MemberVoteCard vote={{ voting_round_id: "r1", title_ar: "اعتماد الخطة الدراسية لبرنامج الذكاء الاصطناعي", has_voted: false }} busy={false} onCast={noop} /> : undefined}
-          broadcast={broadcast} onBroadcast={(agenda_item_id, panel) => setBroadcast(current => ({ ...current, agenda_item_id, panel }))} onHandOver={noop}
+          broadcast={broadcast} onBroadcast={(agenda_item_id, panel) => setBroadcast(current => ({ ...current, agenda_item_id, panel }))}
           onBroadcastDocument={(attachment_id, page) => setBroadcast(current => ({ ...current, attachment_id, page }))}
           timers={{ data: timers, clockOffsetMs: TIMERS_AT - FIXED_NOW }}
           plannedMinutes={{ pendingItemId: null, errorItemId: null, error: null, onChange: noop }}

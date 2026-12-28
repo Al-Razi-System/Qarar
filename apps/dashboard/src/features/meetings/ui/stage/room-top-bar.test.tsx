@@ -23,7 +23,7 @@ describe("the chair's room header", () => {
       continuationReason="اجتماع طارئ يجب تنفيذه" />);
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("navigation", { name: "أقسام غرفة الاجتماع" })).toBeVisible();
-    expect(within(header).getByText(/يُعقد بنصاب غير مكتمل بقرار رئيس المجلس.*اجتماع طارئ يجب تنفيذه/)).toBeVisible();
+    expect(within(header).getByText(/يُعقد بنصاب غير مكتمل بقرار موثق.*اجتماع طارئ يجب تنفيذه/)).toBeVisible();
   });
   it("leaves the recorded continuation to the header instead of a banner across the room", () => {
     const { container } = render(<QuorumDecisionGate session={session({ reason: "اجتماع طارئ يجب تنفيذه" })} busy={false} onChoose={vi.fn()} showContinuation={false} />);

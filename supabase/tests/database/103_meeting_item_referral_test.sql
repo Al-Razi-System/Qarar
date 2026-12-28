@@ -4,7 +4,7 @@
 -- Impact map: docs/engineering/impact/MEETING_ITEM_REFERRAL_AR.md
 begin;
 create extension if not exists pgtap;
-select plan(26);
+select plan(28);
 
 insert into public.organizations(id,code,name_ar) values
 ('a4000000-0000-0000-0000-000000000001','s103','Referral'),
@@ -93,6 +93,12 @@ create function pg_temp.s103_close_rounds() returns void language sql security d
 $$ set local session_replication_role=replica;
    update qarar_voting.voting_rounds set status='closed',result='rejected',closed_at=now() where meeting_id='a4000000-0000-0000-0000-000000000081';
    set local session_replication_role=origin $$;
+-- Refers the item, then undoes it, so the journey below still starts from an item that was not referred.
+create function pg_temp.s103_refer_and_undo() returns void language plpgsql as
+$$ declare v jsonb; begin
+   v := api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091'));
+   raise exception '%', coalesce(v->>'status','none') using errcode='ZZ001';
+end $$;
 -- Ends the session with only the vote-every-item rule active.
 create function pg_temp.s103_end_session() returns void language plpgsql security definer as
 $$ begin
@@ -128,10 +134,13 @@ select api_v1.update_agenda_discussion('a4000000-0000-0000-0000-000000000093','u
 -- The session cannot end with an item neither voted, referred nor postponed.
 select throws_ok($$ select pg_temp.s103_end_session() $$,'23514',null,'an undecided item still blocks ending the session');
 
--- Authority: only the active chair refers.
+-- Authority: the active chair and rapporteur refer.
 select pg_temp.s103_as('a4000000-0000-0000-0000-000000000012');
-select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'42501',null,'the rapporteur cannot refer an item');
-select is(api_v2.list_meeting_referrals_v2('a4000000-0000-0000-0000-000000000081')->'destinations','[]'::jsonb,'only the chair is offered destinations');
+select throws_ok($$ select pg_temp.s103_refer_and_undo() $$,'ZZ001','pending','the rapporteur refers an item');
+select isnt(api_v2.list_meeting_referrals_v2('a4000000-0000-0000-0000-000000000081')->'destinations','[]'::jsonb,'the rapporteur is offered destinations');
+select pg_temp.s103_as('a4000000-0000-0000-0000-000000000013');
+select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'42501',null,'a member cannot refer an item');
+select is(api_v2.list_meeting_referrals_v2('a4000000-0000-0000-0000-000000000081')->'destinations','[]'::jsonb,'a member is offered no destinations');
 select pg_temp.s103_as('a4000000-0000-0000-0000-000000000015');
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'42501',null,'a system administrator cannot refer an item');
 
@@ -151,7 +160,7 @@ select is(pg_temp.s103_audits('topics.referral.request'),1::bigint,'the referral
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000091','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000091')) $$,'23514',null,'an item is referred once');
 
 -- No vote on a referred item; no referral of an item under vote.
-select throws_ok($$ select pg_temp.s103_open_round('a4000000-0000-0000-0000-000000000091') $$,'23514','أحال رئيس المجلس هذا البند، فلا يُصوَّت عليه.','no vote opens on a referred item');
+select throws_ok($$ select pg_temp.s103_open_round('a4000000-0000-0000-0000-000000000091') $$,'23514','أُحيل هذا البند، فلا يُصوَّت عليه.','no vote opens on a referred item');
 select pg_temp.s103_open_round('a4000000-0000-0000-0000-000000000093');
 select throws_ok($$ select api_v2.refer_agenda_item_v2('a4000000-0000-0000-0000-000000000093','a4000000-0000-0000-0000-000000000023','Needs the committee study',pg_temp.s103_item_token('a4000000-0000-0000-0000-000000000093')) $$,'23514',null,'an item under vote is not referred');
 

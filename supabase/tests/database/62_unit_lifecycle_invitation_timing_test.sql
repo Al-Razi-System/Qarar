@@ -65,7 +65,7 @@ select is((api_v1.get_meeting_detail((select (payload->>'id')::uuid from meeting
 update qarar_meetings.agenda_items
 set discussion_instructions_override='تعليمات محدثة بعد تجهيز الدعوة'
 where meeting_id=(select (payload->>'id')::uuid from meeting_created);
-select is((select count(*)::integer from qarar_governance.notification_outbox where aggregate_id=(select (payload->>'id')::uuid from meeting_created) and event_type='meeting.invitation.updated'),1,'changing discussion instructions after invitation preparation queues one invitee update');
+select is((select count(*)::integer from qarar_governance.notification_outbox where aggregate_id=(select (payload->>'id')::uuid from meeting_created) and event_type='meeting.invitation.updated'),0,'changing discussion instructions after invitation preparation sends the invitees nothing');
 update qarar_governance.notification_outbox set status='processed',last_error='DISPATCH_FAILED',processed_at=clock_timestamp() where aggregate_id=(select (payload->>'id')::uuid from meeting_created);
 select is((api_v1.get_meeting_detail((select (payload->>'id')::uuid from meeting_created))#>>'{invitation_summary,failed_count}')::integer,1,'meeting detail reports a terminal invitation dispatch failure');
 select ok(not has_function_privilege('authenticated','qarar_governance.get_meeting_invitation_summary(uuid,uuid)','execute'),'private invitation summary reader is not client callable');

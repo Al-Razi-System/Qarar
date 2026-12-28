@@ -1,8 +1,8 @@
--- The council chair closes a vote before every eligible member voted, sets a vote for those who did not or leaves them
+-- The council chair or rapporteur closes a vote before every eligible member voted, sets a vote for those who did not or leaves them
 -- «did not vote», and the closure is kept on the council. Owner decisions 21 December 2026.
 begin;
 create extension if not exists pgtap;
-select plan(24);
+select plan(25);
 insert into public.organizations(id,code,name_ar) values('95100000-0000-0000-0000-000000000001','s195','إغلاق الرئيس للتصويت');
 insert into auth.users(id,email) select ('95100000-0000-0000-0000-00000000001'||g)::uuid,'u'||g||'@s195.test' from generate_series(1,5) g;
 insert into public.users(id,organization_id,email,full_name_ar) select ('95100000-0000-0000-0000-00000000001'||g)::uuid,'95100000-0000-0000-0000-000000000001','u'||g||'@s195.test',
@@ -34,6 +34,12 @@ insert into qarar_voting.votes(organization_id,meeting_id,topic_id,user_id,membe
 set local session_replication_role=origin;
 create function pg_temp.as_user(p uuid) returns void language sql as $$select set_config('request.jwt.claims', json_build_object('sub',p,'role','authenticated')::text, true)$$;
 create function pg_temp.close(p_reason text, p_assign jsonb) returns jsonb language sql as $$select api_v2.close_voting_round_by_chair_v2('95100000-0000-0000-0000-000000000063',p_reason,p_assign)$$;
+create function pg_temp.set_note() returns text language sql security definer as $$select vote_note from qarar_voting.votes where voting_round_id='95100000-0000-0000-0000-000000000063' and user_id='95100000-0000-0000-0000-000000000013'$$;
+-- Closes as the rapporteur, then undoes it, so the chair's journey below starts from the open vote.
+create function pg_temp.close_and_undo() returns void language plpgsql as $$begin
+  perform pg_temp.close('غادر بعض الأعضاء القاعة','[{"user_id":"95100000-0000-0000-0000-000000000013","vote":"approve"}]');
+  raise exception '%', pg_temp.set_note() using errcode='ZZ001';
+end$$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select has_function('api_v2','close_voting_round_by_chair_v2',array['uuid','text','jsonb'],'chair close contract exists');
@@ -44,7 +50,9 @@ set local role authenticated;
 select pg_temp.as_user('95100000-0000-0000-0000-000000000011');
 select throws_ok($$select api_v1.close_voting_round('95100000-0000-0000-0000-000000000063',null)$$,'23514',null,'the ordinary close still waits for every vote');
 select pg_temp.as_user('95100000-0000-0000-0000-000000000012');
-select throws_ok($$select pg_temp.close('غادر بعض الأعضاء القاعة','[]')$$,'42501',null,'the rapporteur cannot close the vote early');
+select throws_ok($$select pg_temp.close_and_undo()$$,'ZZ001','حدّده مقرر المجلس عند إغلاق التصويت قبل اكتمال الأصوات','the rapporteur closes the vote early, and the record names the rapporteur');
+select pg_temp.as_user('95100000-0000-0000-0000-000000000013');
+select throws_ok($$select pg_temp.close('غادر بعض الأعضاء القاعة','[]')$$,'42501',null,'a member cannot close the vote early');
 select pg_temp.as_user('95100000-0000-0000-0000-000000000011');
 select throws_ok($$select pg_temp.close('قصير','[]')$$,'22023',null,'a reason is required');
 select throws_ok($$select pg_temp.close('غادر بعض الأعضاء القاعة','[{"user_id":"95100000-0000-0000-0000-000000000012","vote":"approve"}]')$$,'22023',null,'a member who voted keeps their own vote');

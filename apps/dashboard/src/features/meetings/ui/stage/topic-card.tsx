@@ -104,7 +104,7 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
   const decision = flow.decision;
   // The chair already has the contextual action in the control dock. Keeping a
   // second identical button in the decision card made the next step ambiguous.
-  const canEditDecision = Boolean(decision?.can_edit_text) && !presenting && session.viewer.mode !== "chair";
+  const canEditDecision = Boolean(decision?.can_edit_text) && !manager && !presenting;
 
   const materials = <>
     {tab === "instructions" && <section aria-label="تعليمات المناقشة" className="q-instructions rounded-q-control border-s-4 border-q-primary bg-q-surface-2 p-4">
@@ -226,7 +226,7 @@ export function TopicCard({ item, total, flow, state, session, attachments, hist
           {flow.closed && <VoteResultPanel round={flow.closed} />}
           {!manager && !flow.closed && (
             <p className="m-0 text-q-ui text-q-text-2">
-              {flow.open ? "التصويت مفتوح الآن؛ يسجّل كل عضو صوته من بطاقة التصويت على شاشته." : "يُفتح التصويت بعد أن ينهي رئيس المجلس المناقشة."}
+              {flow.open ? "التصويت مفتوح الآن؛ يسجّل كل عضو صوته من بطاقة التصويت على شاشته." : "يُفتح التصويت بعد إنهاء المناقشة."}
             </p>
           )}
         </section>

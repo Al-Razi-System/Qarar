@@ -149,7 +149,7 @@ function isHeld(assignment: MeetingAssignment) {
 }
 
 function stateOf(assignment: MeetingAssignment): { label: string; tone: "warning" | "success" | "neutral" } {
-  if (assignment.status === "proposed") return { label: "مقترح بانتظار اعتماد الرئيس", tone: "warning" };
+  if (assignment.status === "proposed") return { label: "مقترح بانتظار اعتماد الرئيس أو المقرر", tone: "warning" };
   if (assignment.status === "withdrawn") return { label: "مسحوب", tone: "neutral" };
   // Confirmed in the session but not yet sent: the chair sends it to the executing party after the minutes are approved.
   if (isHeld(assignment)) return { label: "معتمد · يُرسل بعد اعتماد المحضر", tone: "warning" };
