@@ -25,7 +25,7 @@ export function UnitStatusDialog({ unit, target, onClose, onSaved }: {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر تحديث حالة الوحدة."); }
     finally { busy.current = false; setSaving(false); }
   }
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-q-neutral-soft/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unit-status-title">
+  return <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-q-neutral-soft/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unit-status-title">
     <form onSubmit={submit} className="max-h-[94vh] w-full max-w-lg overflow-y-auto rounded-q-card bg-q-surface p-5 shadow-2xl sm:p-7">
       <h2 id="unit-status-title" className="text-q-h3 font-black text-q-text">تأكيد {label}</h2><p className="mt-4 break-words text-q-ui font-bold text-q-text-2">{unit.name_ar}</p>
       <p className="mt-3 text-q-ui leading-7 text-q-text-2">{target === "archived" ? "تُزال الوحدة من القوائم والاستخدام الجديد، مع حفظ السجل والعلاقات السابقة. لا يمكن التراجع من هذه النافذة." : target === "inactive" ? "لن تظهر الوحدة للاختيار في ارتباطات جديدة. تبقى السجلات السابقة محفوظة ويمكن إعادة تفعيلها لاحقًا." : "تصبح الوحدة متاحة للاستخدام الجديد؛ يجب أن تكون الجهة التابعة لها نشطة."}</p>

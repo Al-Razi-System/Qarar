@@ -117,7 +117,7 @@ export function NotificationBell({ open, onOpenChange }: { open: boolean; onOpen
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="الإشعارات" className="absolute left-0 top-13 z-30 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-q-card border border-q-border bg-q-surface text-start shadow-xl">
+        <div role="dialog" aria-label="الإشعارات" className="fixed inset-x-4 top-[4.25rem] z-30 sm:absolute sm:inset-x-auto sm:left-0 sm:top-13 sm:w-96 overflow-hidden rounded-q-card border border-q-border bg-q-surface text-start shadow-xl">
           <div className="flex items-center justify-between gap-2 border-b border-q-border px-4 py-3">
             <strong className="text-q-ui text-q-text">الإشعارات</strong>
             {unread > 0 && <Button variant="ghost" onClick={() => void markAll()} pending={marking} pendingLabel="جارٍ التحديث…">تعليم الكل مقروءًا</Button>}

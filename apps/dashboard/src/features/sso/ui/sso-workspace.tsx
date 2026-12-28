@@ -117,7 +117,7 @@ export function SsoWorkspace() {
       </div>
 
       {modal === "provider" && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-q-scrim/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-q-scrim/55 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleProviderSubmit}
             className="w-full max-w-lg overflow-hidden rounded-q-card bg-q-surface shadow-2xl"

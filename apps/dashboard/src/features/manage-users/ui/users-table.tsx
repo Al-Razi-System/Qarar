@@ -532,7 +532,7 @@ export function UsersTable({
         </>
       )}
       {loadingEdit && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm">
           <div className="rounded-q-card bg-q-surface px-6 py-5 text-q-ui font-bold text-q-text shadow-2xl">
             جارٍ تحميل بيانات المستخدم…
           </div>
@@ -540,7 +540,7 @@ export function UsersTable({
       )}
       {editing && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-user-title"
@@ -688,7 +688,7 @@ export function UsersTable({
           const Icon = config.icon;
           return (
             <div
-              className="fixed inset-0 z-50 grid place-items-center bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
+              className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[var(--q-text)]/55 p-4 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
             >

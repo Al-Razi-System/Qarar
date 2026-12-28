@@ -53,7 +53,7 @@ export function OrganizationalUnitDialog({ options, onClose, onCreated, canManag
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر إضافة الوحدة. حاول مجددًا."); }
     finally { busy.current = false; setSaving(false); }
   }
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-q-neutral-soft/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unit-dialog-title">
+  return <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-q-neutral-soft/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unit-dialog-title">
     <form onSubmit={submit} className="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-q-card bg-q-surface p-5 shadow-2xl sm:p-7">
       <header className="mb-6 flex items-start justify-between gap-3"><div><h2 id="unit-dialog-title" className="text-q-h3 font-black text-q-text">{initialUnit ? "تعديل الوحدة التنظيمية" : "إضافة وحدة تنظيمية"}</h2><p className="mt-2 text-q-caption leading-6 text-q-text-2">كلية أو قسم أو إدارة؛ يُنشأ المرجع تلقائيًا دون إدخاله.</p></div><button type="button" disabled={saving || typeSaving} onClick={onClose} aria-label="إغلاق" className="rounded-q-control p-2 text-q-text-2 disabled:opacity-50"><X size={20} /></button></header>
       {error && <p role="alert" className="mb-4 rounded-q-control border border-q-danger bg-q-danger-soft p-3 text-q-ui text-q-danger">{error}</p>}
